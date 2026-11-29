@@ -111,6 +111,10 @@ message PseudonymServiceListResponse {
 // pseudonym in the (created_at desc, original_value desc) ordering, used for keyset/seek
 // pagination rather than an offset - this scales to hundreds of millions of rows per
 // namespace, where an offset-based token would degrade linearly with page depth.
+//
+// Clients never see this message in the clear: the server encrypts and authenticates it with its Data
+// Protection key ring before handing it out as next_page_token, because original_value is not
+// something a caller with only read access may learn. Treat page tokens as opaque.
 message PseudonymListPaginationToken {
   // created_at of the last-seen pseudonym in the previous page
   google.protobuf.Timestamp created_at = 1;

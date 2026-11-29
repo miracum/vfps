@@ -1,4 +1,5 @@
 using EntityFramework.Exceptions.Sqlite;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -151,8 +152,17 @@ public class ServiceTestBase : IDisposable
             namespaceRepository,
             pseudonymRepository,
             CreatePermissionChecker(config, grants),
-            new PseudonymizationMethodsLookup()
+            new PseudonymizationMethodsLookup(),
+            DataProtectionProvider
         );
+
+    /// <summary>
+    /// One in-memory key ring per test, shared by every app service the test creates - the
+    /// stand-in for the deployment-wide ring, so that a page token issued by one instance is
+    /// readable by another, as across replicas in production.
+    /// </summary>
+    protected IDataProtectionProvider DataProtectionProvider { get; } =
+        new EphemeralDataProtectionProvider();
 
     /// <summary>
     /// What every repository is constructed with - the test stand-in for the

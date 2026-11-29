@@ -385,6 +385,11 @@ public class PseudonymService(IPseudonymAppService pseudonymAppService)
         {
             throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
         }
+        catch (ArgumentException ex)
+        {
+            // An unreadable page_token - see PseudonymAppService.DecodeCursor.
+            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
+        }
 
         var response = new PseudonymServiceListResponse
         {
