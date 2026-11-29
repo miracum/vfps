@@ -62,7 +62,9 @@ public class HomeTests(PlaywrightFixture fixture) : VfpsPageTestBase(fixture)
     {
         // The figure's count, formatted with the page's (English) group
         // separator - which the invariant culture shares.
-        var text = await Page.GetByTestId("stat-namespaces").Locator(".figure-value").InnerTextAsync();
+        var text = await Page.GetByTestId("stat-namespaces")
+            .Locator(".figure-value")
+            .InnerTextAsync();
         return int.Parse(text, NumberStyles.AllowThousands, CultureInfo.InvariantCulture);
     }
 }
