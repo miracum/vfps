@@ -4810,6 +4810,9 @@ so treat it like a short-lived credential and don't log it.</p>
 pseudonym in the (created_at desc, original_value desc) ordering, used for keyset/seek
 pagination rather than an offset - this scales to hundreds of millions of rows per
 namespace, where an offset-based token would degrade linearly with page depth.</p>
+<p>Clients never see this message in the clear: the server encrypts and authenticates it with its Data
+Protection key ring before handing it out as next_page_token, because original_value is not
+something a caller with only read access may learn. Treat page tokens as opaque.</p>
 <table>
 <thead>
 <tr>
@@ -5039,7 +5042,7 @@ namespace, where an offset-based token would degrade linearly with page depth.</
 <tr>
 <td><code>page_size</code></td>
 <td><code>int32</code></td>
-<td>specify the maximum number of results to be returned by the server. If the page_size is 0, the server will decide the number of results to be returned.</td>
+<td>specify the maximum number of results to be returned by the server. If the page_size is 0, the server will decide the number of results to be returned. Values above 1000 are lowered to 1000.</td>
 </tr>
 <tr>
 <td><code>page_token</code></td>
