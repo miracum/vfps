@@ -11,7 +11,7 @@
 
 <div class="bb:space-y-3">
     <div>
-        <p class="bb:text-sm bb:font-semibold">@Namespace.Name</p>
+        <p class="detail-title">@Namespace.Name</p>
         @if (!string.IsNullOrWhiteSpace(Namespace.Description))
         {
             <p class="bb:text-sm bb:text-muted-foreground">@Namespace.Description</p>
@@ -34,12 +34,12 @@
         @if (!string.IsNullOrEmpty(Namespace.PseudonymPrefix))
         {
             <dt>@Localizer["App.Namespaces.Prefix"]</dt>
-            <dd class="bb:font-mono">@Namespace.PseudonymPrefix</dd>
+            <dd><PseudonymValue Value="@Namespace.PseudonymPrefix" /></dd>
         }
         @if (!string.IsNullOrEmpty(Namespace.PseudonymSuffix))
         {
             <dt>@Localizer["App.Namespaces.Suffix"]</dt>
-            <dd class="bb:font-mono">@Namespace.PseudonymSuffix</dd>
+            <dd><PseudonymValue Value="@Namespace.PseudonymSuffix" /></dd>
         }
         @if (!string.IsNullOrEmpty(Namespace.OriginalValueValidationRegex))
         {

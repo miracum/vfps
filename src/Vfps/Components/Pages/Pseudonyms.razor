@@ -17,9 +17,12 @@
         <div class="bb:space-y-1">
             <BackLink Href="/ui/namespaces">@Localizer["App.Pseudonyms.BackToNamespaces"]</BackLink>
             <div class="bb:flex bb:items-center bb:gap-2">
-                <LucideIcon aria-hidden="true" Name="fingerprint-pattern" Size="24" Class="bb:shrink-0 bb:text-primary" />
                 <h1 class="bb:text-2xl bb:font-semibold bb:tracking-tight">@Localizer["App.Pseudonyms.Heading", NamespaceName]</h1>
             </div>
+            @if (!string.IsNullOrWhiteSpace(_namespace?.Description))
+            {
+                <p class="page-lede">@_namespace.Description</p>
+            }
         </div>
         @* Only what this caller can actually do here, and nothing if the namespace can't be read
            at all: the buttons used to open dialogs that could only end in an access error. *@
@@ -61,6 +64,59 @@
             </div>
         }
     </div>
+
+    @* The settings every pseudonym below was made with, fixed when the namespace was created -
+       so what the list shows can be read against them without going back to the namespace page:
+       why these pseudonyms are this long, where their prefix comes from, which namespace's
+       pseudonyms are this one's original values. *@
+    @if (_namespace is { } ns)
+    {
+        <dl class="spec-row" data-testid="namespace-settings">
+            <div>
+                <dt>@Localizer["App.Namespaces.GenerationMethodColumn"]</dt>
+                <dd>@PseudonymGenerationMethodDisplay.FriendlyName(ns.PseudonymGenerationMethod)</dd>
+            </div>
+            <div>
+                <dt>@Localizer["App.Namespaces.LengthColumn"]</dt>
+                <dd class="bb:tabular-nums">@ns.PseudonymLength</dd>
+            </div>
+            @if (!string.IsNullOrEmpty(ns.PseudonymPrefix))
+            {
+                <div>
+                    <dt>@Localizer["App.Namespaces.Prefix"]</dt>
+                    <dd><PseudonymValue Value="@ns.PseudonymPrefix" /></dd>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(ns.PseudonymSuffix))
+            {
+                <div>
+                    <dt>@Localizer["App.Namespaces.Suffix"]</dt>
+                    <dd><PseudonymValue Value="@ns.PseudonymSuffix" /></dd>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(ns.OriginalValueValidationRegex))
+            {
+                <div>
+                    <dt>@Localizer["App.Namespaces.ValidationRegex"]</dt>
+                    <dd><code class="break-anywhere">@ns.OriginalValueValidationRegex</code></dd>
+                </div>
+            }
+            @if (ns.AllowsMultiplePseudonyms)
+            {
+                <div>
+                    <dt>@Localizer["App.Namespaces.AllowsMultiplePseudonymsColumn"]</dt>
+                    <dd>@Localizer["App.Common.Yes"]</dd>
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(ns.ParentName))
+            {
+                <div>
+                    <dt>@Localizer["App.Namespaces.ParentColumn"]</dt>
+                    <dd><a class="section-link" href="@($"/ui/namespaces/{Uri.EscapeDataString(ns.ParentName)}/pseudonyms")">@ns.ParentName</a></dd>
+                </div>
+            }
+        </dl>
+    }
 
     @* Results and errors stay inside each dialog: its overlay covers the page while it's open.
        Each dialog stays open after a success so the next value can go straight in. *@
@@ -105,7 +161,7 @@
                         <span>@Localizer["App.Pseudonyms.PseudonymLabel"]:</span>
                         @foreach (var p in _createResults)
                         {
-                            <code class="bb:rounded bb:bg-muted bb:px-1.5 bb:py-0.5">@p.PseudonymValue</code>
+                            <PseudonymValue Value="@p.PseudonymValue" Prefix="@_prefix" Suffix="@_suffix" />
                         }
                     </div>
                 }
@@ -150,7 +206,7 @@
                 @if (_lookupResult is not null)
                 {
                     <p class="bb:text-sm">
-                        @Localizer["App.Pseudonyms.OriginalValueLabel"]: <code class="bb:rounded bb:bg-muted bb:px-1.5 bb:py-0.5">@_lookupResult.OriginalValue</code>
+                        @Localizer["App.Pseudonyms.OriginalValueLabel"]: <OriginalValue Value="@_lookupResult.OriginalValue" />
                     </p>
                 }
                 <BbDialogFooter>
@@ -178,7 +234,7 @@
                 <form class="bb:space-y-4" @onsubmit="ChainPseudonymAsync">
                     <p class="bb:text-sm">
                         @Localizer["App.Pseudonyms.ChainOriginalValue"]:
-                        <code class="bb:rounded bb:bg-muted bb:px-1.5 bb:py-0.5 bb:text-sm">@chainSourceValue</code>
+                        <PseudonymValue Value="@chainSourceValue" Prefix="@_prefix" Suffix="@_suffix" />
                     </p>
                     <BbField>
                         <BbFieldLabel For="chainTarget">@Localizer["App.Pseudonyms.ChainTarget"]</BbFieldLabel>
@@ -205,7 +261,7 @@
                     {
                         <p class="bb:text-sm">
                             @Localizer["App.Pseudonyms.PseudonymLabel"]:
-                            <code class="bb:rounded bb:bg-muted bb:px-1.5 bb:py-0.5">@_chainResult.PseudonymValue</code>
+                            <PseudonymValue Value="@_chainResult.PseudonymValue" />
                             <BbButton
                                 Variant="ButtonVariant.Link"
                                 Size="ButtonSize.Small"
@@ -335,21 +391,20 @@
                     <Columns>
                         @* A property column with a cell template rather than a template column:
                            the pseudonym stays sortable and filterable like any other property,
-                           it just renders in the same <code> style as the original value beside
-                           it - the two are the same kind of value and read better matching. *@
+                           it just renders as a PseudonymValue, the way pseudonyms look everywhere. *@
                         <BbDataGridPropertyColumn
                             Property="@(p => p.PseudonymValue)"
                             Title="@Localizer["App.Pseudonyms.PseudonymLabel"]"
                         >
                             <CellTemplate Context="p">
-                                <code class="bb:rounded bb:bg-muted bb:px-1.5 bb:py-0.5 bb:text-sm">@p.PseudonymValue</code>
+                                <PseudonymValue Value="@p.PseudonymValue" Prefix="@_prefix" Suffix="@_suffix" />
                             </CellTemplate>
                         </BbDataGridPropertyColumn>
                         <BbDataGridTemplateColumn Title="@Localizer["App.Pseudonyms.OriginalValueLabel"]">
                             <ChildContent Context="p">
                                 @if (p.OriginalValue is { } revealed)
                                 {
-                                    <code class="bb:rounded bb:bg-muted bb:px-1.5 bb:py-0.5 bb:text-sm">@revealed</code>
+                                    <OriginalValue Value="@revealed" />
                                 }
                                 else
                                 {
@@ -492,6 +547,14 @@
     // action, which is hidden entirely when this namespace has no children.
     private IReadOnlyList<Vfps.Data.Models.Namespace> _children = [];
 
+    // The namespace itself, for the settings row under the heading. Null until loaded, and when
+    // it can't be read - the grid reports that.
+    private Vfps.Data.Models.Namespace? _namespace;
+
+    // The namespace's fixed pseudonym prefix and suffix, which PseudonymValue dims.
+    private string? _prefix;
+    private string? _suffix;
+
     private string? _chainSourceValue;
     private string _chainTargetNamespace = string.Empty;
     private bool _isChaining;
@@ -544,7 +607,10 @@
                 user,
                 CancellationToken.None
             );
+            _namespace = @namespace;
             _allowsMultiplePseudonyms = @namespace.AllowsMultiplePseudonyms;
+            _prefix = @namespace.PseudonymPrefix;
+            _suffix = @namespace.PseudonymSuffix;
         }
         catch (Exception ex) when (ex is NamespaceNotFoundException or ForbiddenException)
         {

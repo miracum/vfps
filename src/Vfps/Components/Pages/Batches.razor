@@ -42,7 +42,6 @@ else
     <div class="bb:mx-auto bb:space-y-6">
         <div class="bb:flex bb:flex-wrap bb:items-center bb:justify-between bb:gap-2">
             <div class="bb:flex bb:items-center bb:gap-2">
-                <LucideIcon aria-hidden="true" Name="file-spreadsheet" Size="24" Class="bb:shrink-0 bb:text-primary" />
                 <h1 class="bb:text-2xl bb:font-semibold bb:tracking-tight">@Localizer["App.Batches.PageTitle"]</h1>
             </div>
             <BbButton
@@ -601,8 +600,9 @@ else
                             <ChildContent Context="j">
                                 <div class="batch-subject">
                                     <div class="bb:text-sm bb:font-medium">@(BatchDisplay.Subject(j) ?? "—")</div>
-                                    <div class="bb:text-xs bb:text-muted-foreground">
-                                        @BatchDisplay.DirectionLabel(j.Direction, Localizer) · <code>@j.Id.ToString()[..8]</code>
+                                    <div class="meta-row">
+                                        <span>@BatchDisplay.DirectionLabel(j.Direction, Localizer)</span>
+                                        <code>@j.Id.ToString()[..8]</code>
                                     </div>
                                     @if (
                                         (j.Status == PseudonymizationJobStatus.Failed
@@ -619,6 +619,48 @@ else
                                                 Class="bb:mt-0.5 bb:shrink-0"
                                             />
                                             <span class="bb:min-w-0">@j.ErrorMessage</span>
+                                        </div>
+                                    }
+                                    @if (j.BadDataRowCount > 0 || j.MissingValueCount > 0 || j.UnresolvedValueCount > 0)
+                                    {
+                                        @* Where a failed batch's reason goes, so whatever is to be said
+                                           about a batch is always found under its name. One line of
+                                           amber text with one mark, not a pill per count: three stacked
+                                           pills made a batch that completed with a few skipped cells
+                                           look worse than one that failed. Each count keeps its own
+                                           explanation as a tooltip. *@
+                                        <div class="batch-notes">
+                                            <LucideIcon aria-hidden="true" Name="triangle-alert" Size="14" Class="bb:mt-0.5 bb:shrink-0" />
+                                            <ul>
+                                            @if (j.BadDataRowCount > 0)
+                                            {
+                                                <li title="@Localizer["App.Batches.BadDataRowTitle"]">
+                                                    @(j.BadDataRowCount == 1
+                                                        ? Localizer["App.Batches.WarningCountSingular", j.BadDataRowCount].Value
+                                                        : Localizer["App.Batches.WarningCountPlural", j.BadDataRowCount].Value)
+                                                </li>
+                                            }
+                                            @if (j.MissingValueCount > 0)
+                                            {
+                                                <li title="@Localizer["App.Batches.MissingValueTitle"]">
+                                                    @(j.MissingValueCount == 1
+                                                        ? Localizer["App.Batches.MissingValueCountSingular", j.MissingValueCount].Value
+                                                        : Localizer["App.Batches.MissingValueCountPlural", j.MissingValueCount].Value)
+                                                </li>
+                                            }
+                                            @* Its own count rather than folded into the missing-value one
+                                               above: both leave the cell as the input had it, and mean opposite
+                                               things - "the input had nothing here" versus "the input had a
+                                               value this namespace has never seen, and it is still there". *@
+                                            @if (j.UnresolvedValueCount > 0)
+                                            {
+                                                <li title="@Localizer["App.Batches.UnresolvedValueTitle"]">
+                                                    @(j.UnresolvedValueCount == 1
+                                                        ? Localizer["App.Batches.UnresolvedValueCountSingular", j.UnresolvedValueCount].Value
+                                                        : Localizer["App.Batches.UnresolvedValueCountPlural", j.UnresolvedValueCount].Value)
+                                                </li>
+                                            }
+                                            </ul>
                                         </div>
                                     }
                                 </div>
@@ -650,45 +692,6 @@ else
                                 {
                                     <div class="bb:mt-1 bb:text-xs bb:text-muted-foreground">
                                         @throughputText
-                                    </div>
-                                }
-                                @if (j.BadDataRowCount > 0 || j.MissingValueCount > 0 || j.UnresolvedValueCount > 0)
-                                {
-                                    <div class="batch-badges">
-                                        @if (j.BadDataRowCount > 0)
-                                        {
-                                            <div title="@Localizer["App.Batches.BadDataRowTitle"]">
-                                                <BbBadge Variant="BadgeVariant.Outline" Class="badge-warning-amber">
-                                                    @(j.BadDataRowCount == 1
-                                                        ? Localizer["App.Batches.WarningCountSingular", j.BadDataRowCount].Value
-                                                        : Localizer["App.Batches.WarningCountPlural", j.BadDataRowCount].Value)
-                                                </BbBadge>
-                                            </div>
-                                        }
-                                        @if (j.MissingValueCount > 0)
-                                        {
-                                            <div title="@Localizer["App.Batches.MissingValueTitle"]">
-                                                <BbBadge Variant="BadgeVariant.Outline" Class="badge-warning-amber">
-                                                    @(j.MissingValueCount == 1
-                                                        ? Localizer["App.Batches.MissingValueCountSingular", j.MissingValueCount].Value
-                                                        : Localizer["App.Batches.MissingValueCountPlural", j.MissingValueCount].Value)
-                                                </BbBadge>
-                                            </div>
-                                        }
-                                        @* Its own badge rather than folded into the missing-value one
-                                           above: both leave the cell as the input had it, and mean opposite
-                                           things - "the input had nothing here" versus "the input had a
-                                           value this namespace has never seen, and it is still there". *@
-                                        @if (j.UnresolvedValueCount > 0)
-                                        {
-                                            <div title="@Localizer["App.Batches.UnresolvedValueTitle"]">
-                                                <BbBadge Variant="BadgeVariant.Outline" Class="badge-warning-amber">
-                                                    @(j.UnresolvedValueCount == 1
-                                                        ? Localizer["App.Batches.UnresolvedValueCountSingular", j.UnresolvedValueCount].Value
-                                                        : Localizer["App.Batches.UnresolvedValueCountPlural", j.UnresolvedValueCount].Value)
-                                                </BbBadge>
-                                            </div>
-                                        }
                                     </div>
                                 }
                             </ChildContent>
@@ -1127,7 +1130,7 @@ else
                 );
             }
 
-            return string.Join(" · ", parts);
+            return string.Join(", ", parts);
         }
     }
 

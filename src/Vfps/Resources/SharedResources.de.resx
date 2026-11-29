@@ -595,14 +595,8 @@
   <data name="App.Home.ActiveBatchesCaption" xml:space="preserve">
     <value>In der Warteschlange oder laufend</value>
   </data>
-  <data name="App.Home.ActiveBatchesStat" xml:space="preserve">
-    <value>Aktive Batches</value>
-  </data>
   <data name="App.Home.ActiveTokensCaption" xml:space="preserve">
     <value>Ihre persönlichen Token</value>
-  </data>
-  <data name="App.Home.ActiveTokensStat" xml:space="preserve">
-    <value>Aktive Zugriffstoken</value>
   </data>
   <data name="App.Home.AttentionBatchFailed" xml:space="preserve">
     <value>Batch "{0}" ist {1} fehlgeschlagen.</value>
@@ -624,6 +618,30 @@
   </data>
   <data name="App.Home.ExpiringTokensCaption" xml:space="preserve">
     <value>davon {0} bald ablaufend</value>
+  </data>
+  <data name="App.Home.Figure.ActiveBatches.One" xml:space="preserve">
+    <value>aktiver Batch</value>
+  </data>
+  <data name="App.Home.Figure.ActiveBatches.Other" xml:space="preserve">
+    <value>aktive Batches</value>
+  </data>
+  <data name="App.Home.Figure.ActiveTokens.One" xml:space="preserve">
+    <value>aktives Zugriffstoken</value>
+  </data>
+  <data name="App.Home.Figure.ActiveTokens.Other" xml:space="preserve">
+    <value>aktive Zugriffstoken</value>
+  </data>
+  <data name="App.Home.Figure.Namespaces.One" xml:space="preserve">
+    <value>Namespace</value>
+  </data>
+  <data name="App.Home.Figure.Namespaces.Other" xml:space="preserve">
+    <value>Namespaces</value>
+  </data>
+  <data name="App.Home.Figure.Pseudonyms.One" xml:space="preserve">
+    <value>Pseudonym</value>
+  </data>
+  <data name="App.Home.Figure.Pseudonyms.Other" xml:space="preserve">
+    <value>Pseudonyme</value>
   </data>
   <data name="App.Home.NamespacesDescription" xml:space="preserve">
     <value>Ihre 5 größten Namespaces, nach Anzahl der Pseudonyme.</value>

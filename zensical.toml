@@ -49,6 +49,9 @@ extra_css = ["assets/extra.css"]
 
 [project.theme]
 language = "en"
+# The fonts are self-hosted in website/assets/fonts and set in assets/extra.css, the same faces as
+# the admin UI's. false stops the theme from loading its default ones from Google Fonts.
+font = false
 logo = "assets/logo.svg"
 favicon = "assets/logo.svg"
 features = [
@@ -72,7 +75,7 @@ features = [
   "toc.follow",
 ]
 
-# "custom" picks up the colors defined in assets/extra.css, which match the admin UI's theme.
+# "custom" picks up the colors defined in assets/extra.css, which follow the admin UI's theme.
 [[project.theme.palette]]
 media = "(prefers-color-scheme)"
 toggle.icon = "lucide/sun-moon"
