@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.31.2](https://github.com/miracum/vfps/compare/v1.31.1...v1.31.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* db migration and ui crash on regex validation error ([#456](https://github.com/miracum/vfps/issues/456)) ([d6665f8](https://github.com/miracum/vfps/commit/d6665f8f54efdc1aca6dafeaf2c5b381710f4336))
+* refactor error handling and fixed related errors ([#458](https://github.com/miracum/vfps/issues/458)) ([ff3f46f](https://github.com/miracum/vfps/commit/ff3f46f072f9363550c238c4288a023eac9508cf))
+
 ## [1.31.1](https://github.com/miracum/vfps/compare/v1.31.0...v1.31.1) (2026-11-29)
 
 
