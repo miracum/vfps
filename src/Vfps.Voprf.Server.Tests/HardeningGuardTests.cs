@@ -14,6 +14,13 @@ public class HardeningGuardTests
                 Base64 = "AA==",
                 KeyId = "v1",
             },
+            Authentication = new AuthenticationConfig
+            {
+                ClientCertificate = new ClientCertificateConfig
+                {
+                    TrustedCaCertificatesPath = "/secrets/client-ca/ca.crt",
+                },
+            },
         };
 
     [Fact]
@@ -88,6 +95,7 @@ public class HardeningGuardTests
     {
         var config = Valid();
         config.Authentication.Mode = AuthenticationMode.Jwt;
+        config.Authentication.Jwt.Audience = "vfps-voprf";
 
         HardeningGuard
             .Validate(config, isDevelopment: false)
@@ -123,6 +131,61 @@ public class HardeningGuardTests
         config.Hardening.RequireTls = false;
         config.Authentication.Mode = AuthenticationMode.Jwt;
         config.Authentication.Jwt.Authority = "https://idp.example/realms/vfps";
+        config.Authentication.Jwt.Audience = "vfps-voprf";
+
+        HardeningGuard.Validate(config, isDevelopment: false).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Jwt_authentication_without_an_audience_is_refused()
+    {
+        // Every token the issuer hands out - for any application in the realm - would otherwise
+        // unlock the key.
+        var config = Valid();
+        config.Authentication.Mode = AuthenticationMode.Jwt;
+        config.Authentication.Jwt.Authority = "https://idp.example/realms/vfps";
+
+        HardeningGuard
+            .Validate(config, isDevelopment: false)
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Contain("Jwt:Audience is empty");
+    }
+
+    [Fact]
+    public void Jwt_authentication_without_an_audience_is_allowed_once_authentication_is_off()
+    {
+        var config = Valid();
+        config.Hardening.RequireAuthentication = false;
+        config.Authentication.Mode = AuthenticationMode.Jwt;
+        config.Authentication.Jwt.Authority = "https://idp.example/realms/vfps";
+
+        HardeningGuard.Validate(config, isDevelopment: false).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Mutual_tls_without_a_trust_anchor_is_refused()
+    {
+        // Neither a CA bundle nor a thumbprint list leaves the operating system's public roots
+        // deciding who may call.
+        var config = Valid();
+        config.Authentication.ClientCertificate.TrustedCaCertificatesPath = string.Empty;
+
+        HardeningGuard
+            .Validate(config, isDevelopment: false)
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Contain("public roots");
+    }
+
+    [Fact]
+    public void Mutual_tls_pinned_to_thumbprints_alone_is_allowed()
+    {
+        var config = Valid();
+        config.Authentication.ClientCertificate.TrustedCaCertificatesPath = string.Empty;
+        config.Authentication.ClientCertificate.AllowedThumbprints = ["A1B2C3"];
 
         HardeningGuard.Validate(config, isDevelopment: false).Should().BeEmpty();
     }

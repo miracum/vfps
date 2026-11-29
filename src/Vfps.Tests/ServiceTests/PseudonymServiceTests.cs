@@ -1,3 +1,4 @@
+using Google.Protobuf;
 using Grpc.Core;
 
 namespace Vfps.Tests.ServiceTests;
@@ -478,6 +479,136 @@ public class PseudonymServiceTests : ServiceTestBase
         }
 
         allPseudonyms.Should().HaveCount(pseudonymsToCreateCount);
+    }
+
+    [Fact]
+    public async Task List_NextPageToken_ShouldNotRevealTheOriginalValue()
+    {
+        // List requires only read access, which does not include original values - so the token
+        // must not carry one a client could decode. Before page tokens were encrypted, a page
+        // size of 1 made every token the original value of the one pseudonym on its page.
+        const string originalValue = "page-token-must-not-leak-this-original-value";
+        await CreateInEmptyNamespaceAsync(originalValue, "page-token-second-value");
+
+        var response = await sut.List(
+            new PseudonymServiceListRequest { Namespace = "emptyNamespace", PageSize = 1 },
+            TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
+        );
+
+        response.NextPageToken.Should().NotBeNullOrEmpty();
+        var tokenBytes = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlDecode(
+            response.NextPageToken
+        );
+        var leaked = System.Text.Encoding.UTF8.GetBytes(originalValue);
+
+        response.NextPageToken.Should().NotContain(originalValue);
+        tokenBytes.AsSpan().IndexOf(leaked).Should().Be(-1);
+    }
+
+    [Fact]
+    public async Task List_WithAnUnencryptedPageToken_ShouldThrowInvalidArgument()
+    {
+        // A token in the readable format tokens used to have - and the one a caller would have
+        // to forge to steer the keyset position by hand.
+        var forged = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(
+            new PseudonymListPaginationToken
+            {
+                CreatedAt = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(
+                    DateTimeOffset.UtcNow
+                ),
+                OriginalValue = "forged",
+            }.ToByteArray()
+        );
+
+        var act = () =>
+            sut.List(
+                new PseudonymServiceListRequest
+                {
+                    Namespace = "existingNamespace",
+                    PageToken = forged,
+                },
+                TestServerCallContext.Create(
+                    cancellationToken: TestContext.Current.CancellationToken
+                )
+            );
+
+        var result = await act.Should().ThrowAsync<RpcException>();
+        result.Which.StatusCode.Should().Be(StatusCode.InvalidArgument);
+    }
+
+    [Fact]
+    public async Task List_WithAPageTokenIssuedForAnotherNamespace_ShouldThrowInvalidArgument()
+    {
+        await CreateInEmptyNamespaceAsync("foreign-token-first", "foreign-token-second");
+
+        var response = await sut.List(
+            new PseudonymServiceListRequest { Namespace = "emptyNamespace", PageSize = 1 },
+            TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
+        );
+
+        var act = () =>
+            sut.List(
+                new PseudonymServiceListRequest
+                {
+                    Namespace = "existingNamespace",
+                    PageToken = response.NextPageToken,
+                },
+                TestServerCallContext.Create(
+                    cancellationToken: TestContext.Current.CancellationToken
+                )
+            );
+
+        var result = await act.Should().ThrowAsync<RpcException>();
+        result.Which.StatusCode.Should().Be(StatusCode.InvalidArgument);
+    }
+
+    [Fact]
+    public async Task List_WithAPageTokenFromAnotherInstance_ShouldContinueTheListing()
+    {
+        // Another replica reads the token through the same shared key ring.
+        await CreateInEmptyNamespaceAsync("replica-token-first", "replica-token-second");
+
+        var first = await sut.List(
+            new PseudonymServiceListRequest { Namespace = "emptyNamespace", PageSize = 1 },
+            TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
+        );
+
+        var otherReplica = new Services.PseudonymService(
+            CreatePseudonymAppService(
+                new NamespaceRepository(ContextFactory),
+                new PseudonymRepository(ContextFactory)
+            )
+        );
+
+        var second = await otherReplica.List(
+            new PseudonymServiceListRequest
+            {
+                Namespace = "emptyNamespace",
+                PageSize = 1,
+                PageToken = first.NextPageToken,
+            },
+            TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
+        );
+
+        second.Pseudonyms.Should().ContainSingle();
+        second.Pseudonyms[0].PseudonymValue.Should().NotBe(first.Pseudonyms[0].PseudonymValue);
+    }
+
+    private async Task CreateInEmptyNamespaceAsync(params string[] originalValues)
+    {
+        foreach (var originalValue in originalValues)
+        {
+            await sut.Create(
+                new PseudonymServiceCreateRequest
+                {
+                    Namespace = "emptyNamespace",
+                    OriginalValue = originalValue,
+                },
+                TestServerCallContext.Create(
+                    cancellationToken: TestContext.Current.CancellationToken
+                )
+            );
+        }
     }
 
     [Fact]

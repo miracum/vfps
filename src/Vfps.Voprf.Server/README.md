@@ -46,7 +46,7 @@ cannot reach production by being forgotten - carrying it there takes deliberatel
 | --- | --- | --- |
 | TLS required | `Hardening:RequireTls` | `true` |
 | Callers authenticated | `Hardening:RequireAuthentication` | `true` |
-| Rate limit per caller | `Hardening:RateLimit` | 600 / minute |
+| Rate limit per authenticated caller | `Hardening:RateLimit` | 600 / minute |
 | Batch cap | `MaxBatchSize` | 128 |
 | Request size cap | `Hardening:MaxReceiveMessageSizeBytes` | 64 KiB |
 | gRPC reflection | `Hardening:EnableReflection` | `false` |
@@ -81,13 +81,20 @@ the caller is identified before the first byte of the body.
 ```jsonc
 "Authentication": {
   "Mode": "ClientCertificate",
-  "ClientCertificate": { "AllowedThumbprints": ["A1B2…"], "CheckRevocation": false }
+  "ClientCertificate": {
+    "TrustedCaCertificatesPath": "/secrets/client-ca/ca.crt",
+    "AllowedThumbprints": [],
+    "CheckRevocation": false
+  }
 }
 ```
 
-Leaving `AllowedThumbprints` empty accepts any certificate chaining to a trusted root, which is
-only as narrow as that root. Name a thumbprint per caller unless the root exists solely to issue
-certificates for this service.
+`TrustedCaCertificatesPath` names a PEM bundle of the CA(s) client certificates must chain to,
+and only those roots count - the container's public roots play no part. Point it at a CA that
+exists solely to issue certificates for this service. `AllowedThumbprints` narrows further, but
+a renewed certificate has a new thumbprint, so pin only certificates rotated by hand. The server
+refuses to start with neither set: the operating system's public roots would then decide who may
+call, and any client certificate a public CA sells would be accepted.
 
 **OIDC bearer tokens** match what the main vfps service already uses:
 
@@ -98,9 +105,9 @@ certificates for this service.
 }
 ```
 
-Set `Audience` - leaving it empty disables audience validation, which makes every token the
-issuer hands out, including ones minted for unrelated applications, a licence to use this key.
-`RequiredScope` narrows it further.
+`Audience` is required - the server refuses to start without it, since every token the issuer
+hands out, including ones minted for unrelated applications, would otherwise be a licence to use
+this key. `RequiredScope` narrows it further.
 
 ## The key
 

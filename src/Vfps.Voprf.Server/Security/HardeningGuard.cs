@@ -58,6 +58,47 @@ internal static class HardeningGuard
             );
         }
 
+        // Anyone who can call BlindEvaluate can compute the pseudonym of any value they can guess
+        // - and the identifiers this pseudonymizes are rarely hard to guess - so who may call is
+        // the whole security boundary. Both checks below close a way for that boundary to end up
+        // being "anyone the issuer or some public CA ever vouched for" without anybody choosing it.
+        if (
+            config.Hardening.IsEnabled
+            && config.Hardening.RequireAuthentication
+            && config.Authentication.Mode == AuthenticationMode.Jwt
+            && string.IsNullOrWhiteSpace(config.Authentication.Jwt.Audience)
+        )
+        {
+            errors.Add(
+                $"{VoprfServerConfig.SectionName}:Authentication:Mode is Jwt but "
+                    + "Authentication:Jwt:Audience is empty. Without an audience every token the "
+                    + "issuer hands out, including ones minted for unrelated applications, would be "
+                    + "accepted. Set it to the audience the issuer puts in tokens meant for this "
+                    + "service."
+            );
+        }
+
+        if (
+            config.Hardening.IsEnabled
+            && config.Hardening.RequireAuthentication
+            && config.Authentication.Mode == AuthenticationMode.ClientCertificate
+            && string.IsNullOrWhiteSpace(
+                config.Authentication.ClientCertificate.TrustedCaCertificatesPath
+            )
+            && config.Authentication.ClientCertificate.AllowedThumbprints.Count == 0
+        )
+        {
+            errors.Add(
+                $"{VoprfServerConfig.SectionName}:Authentication:Mode is ClientCertificate but "
+                    + "neither Authentication:ClientCertificate:TrustedCaCertificatesPath nor "
+                    + "Authentication:ClientCertificate:AllowedThumbprints is set. Client "
+                    + "certificates would then be checked against the operating system's public "
+                    + "roots, and any client certificate a public CA issues would be accepted. Point "
+                    + "TrustedCaCertificatesPath at the CA that issues this service's client "
+                    + "certificates."
+            );
+        }
+
         // A client certificate is presented during the TLS handshake, so there is no way to send
         // one over a plaintext connection. Left alone this starts, reports a healthy posture,
         // passes its probes - and refuses every call with 403, which reads exactly like an

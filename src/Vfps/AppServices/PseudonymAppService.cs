@@ -1,7 +1,9 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using EntityFramework.Exceptions.Common;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
 using Vfps.Authorization;
 using Vfps.Data;
@@ -15,10 +17,28 @@ public class PseudonymAppService(
     INamespaceRepository namespaceRepository,
     IPseudonymRepository pseudonymRepository,
     INamespacePermissionChecker permissionChecker,
-    PseudonymizationMethodsLookup methodsLookup
+    PseudonymizationMethodsLookup methodsLookup,
+    IDataProtectionProvider dataProtectionProvider
 ) : IPseudonymAppService
 {
     private const int DefaultPageSize = 25;
+
+    /// <summary>
+    /// The largest page <see cref="ListAsync"/> returns; a larger page_size is lowered to this
+    /// rather than refused (AIP-158). Without a ceiling, any caller with read access could ask
+    /// for int.MaxValue rows and have the whole namespace - hundreds of millions of rows at the
+    /// scale the keyset index is built for - loaded into one request's memory. Matches the batch
+    /// listing's limit.
+    /// </summary>
+    public const int MaxPageSize = 1000;
+
+    /// <summary>
+    /// Data Protection purpose for <see cref="ListAsync"/>'s page tokens. The namespace name is
+    /// added as a sub-purpose on top, so a token only ever decrypts for the namespace it was
+    /// issued for. Changing this string invalidates every token in circulation - harmless, since
+    /// a token only lives as long as one client's walk through a listing, but not free.
+    /// </summary>
+    private const string PageTokenPurpose = "Vfps.AppServices.PseudonymAppService.ListPageToken";
 
     /// <summary>
     /// The most pseudonyms a single Create may ask to store for one original value. Every
@@ -958,8 +978,8 @@ public class PseudonymAppService(
             );
         }
 
-        var effectivePageSize = pageSize <= 0 ? DefaultPageSize : pageSize;
-        var cursor = DecodeCursor(pageToken);
+        var effectivePageSize = pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
+        var cursor = DecodeCursor(namespaceName, pageToken);
 
         var pseudonyms = await pseudonymRepository.ListByNamespaceAsync(
             namespaceName,
@@ -977,6 +997,7 @@ public class PseudonymAppService(
         {
             var last = pseudonyms[^1];
             nextPageToken = EncodeCursor(
+                namespaceName,
                 new PseudonymPageCursor(last.CreatedAt, last.OriginalValue, last.SequenceNumber)
             );
         }
@@ -1364,24 +1385,49 @@ public class PseudonymAppService(
         }
     }
 
-    private static PseudonymPageCursor? DecodeCursor(string? pageToken)
+    /// <summary>
+    /// The page token's protector, scoped to one namespace. The cursor has to carry the last
+    /// row's original value - (created_at, original_value, sequence_number) is the only unique
+    /// ordering the keyset index supports, pseudonym_value not being unique - and List requires
+    /// only read access, which does not include seeing original values. Handed out as readable
+    /// protobuf, every token would reveal the original value behind the last pseudonym on its
+    /// page, and a page size of 1 would turn read access into a full reverse lookup. Encrypted
+    /// and authenticated with the deployment's shared key ring, the token is opaque to the
+    /// client and cannot be forged, while any replica can still read it back.
+    /// </summary>
+    private IDataProtector PageTokenProtector(string namespaceName) =>
+        dataProtectionProvider.CreateProtector(PageTokenPurpose, namespaceName);
+
+    private PseudonymPageCursor? DecodeCursor(string namespaceName, string? pageToken)
     {
         if (string.IsNullOrEmpty(pageToken))
         {
             return null;
         }
 
-        var token = new PseudonymListPaginationToken();
-        token.MergeFrom(WebEncoders.Base64UrlDecode(pageToken));
+        try
+        {
+            var token = PseudonymListPaginationToken.Parser.ParseFrom(
+                PageTokenProtector(namespaceName).Unprotect(WebEncoders.Base64UrlDecode(pageToken))
+            );
 
-        return new PseudonymPageCursor(
-            token.CreatedAt.ToDateTimeOffset(),
-            token.OriginalValue,
-            token.SequenceNumber
-        );
+            return new PseudonymPageCursor(
+                token.CreatedAt.ToDateTimeOffset(),
+                token.OriginalValue,
+                token.SequenceNumber
+            );
+        }
+        catch (Exception ex)
+            when (ex is FormatException or CryptographicException or InvalidProtocolBufferException)
+        {
+            // One answer for all of them - malformed, tampered with, issued for another namespace,
+            // or encrypted under a key that has since left the ring: the caller restarts the
+            // listing either way.
+            throw new ArgumentException("The page token is not valid.", nameof(pageToken), ex);
+        }
     }
 
-    private static string EncodeCursor(PseudonymPageCursor cursor)
+    private string EncodeCursor(string namespaceName, PseudonymPageCursor cursor)
     {
         var token = new PseudonymListPaginationToken
         {
@@ -1390,6 +1436,8 @@ public class PseudonymAppService(
             SequenceNumber = cursor.SequenceNumber,
         };
 
-        return WebEncoders.Base64UrlEncode(token.ToByteArray());
+        return WebEncoders.Base64UrlEncode(
+            PageTokenProtector(namespaceName).Protect(token.ToByteArray())
+        );
     }
 }

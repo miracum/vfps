@@ -899,6 +899,42 @@ public class PseudonymAppServiceTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task ListAsync_WithAPageSizeAboveTheMaximum_ShouldReturnAtMostTheMaximum()
+    {
+        var now = DateTimeOffset.UtcNow;
+        InMemoryPseudonymContext.Pseudonyms.AddRange(
+            Enumerable
+                .Range(0, PseudonymAppService.MaxPageSize + 5)
+                .Select(i => new Data.Models.Pseudonym
+                {
+                    NamespaceName = "emptyNamespace",
+                    OriginalValue = $"page-size-cap-{i}",
+                    PseudonymValue = $"pre-page-size-cap-{i}-suf",
+                    CreatedAt = now,
+                    LastUpdatedAt = now,
+                })
+        );
+        await InMemoryPseudonymContext.SaveChangesAsync(CancellationToken.None);
+
+        var sut = CreatePseudonymAppService(
+            new NamespaceRepository(ContextFactory),
+            new PseudonymRepository(ContextFactory)
+        );
+
+        var page = await sut.ListAsync(
+            "emptyNamespace",
+            int.MaxValue,
+            null,
+            includeTotalSize: false,
+            new System.Security.Claims.ClaimsPrincipal(),
+            CancellationToken.None
+        );
+
+        page.Items.Should().HaveCount(PseudonymAppService.MaxPageSize);
+        page.NextPageToken.Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task SearchAsync_WithoutReadAccess_ShouldThrowForbidden()
     {
         var namespaceRepository = new NamespaceRepository(ContextFactory);
