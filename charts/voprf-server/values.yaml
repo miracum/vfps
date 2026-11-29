@@ -68,15 +68,22 @@ auth:
   # -- `ClientCertificate` (mutual TLS) or `Jwt`.
   #
   # Mutual TLS suits a service called by other services: no identity provider to depend on, and
-  # the caller is identified before the first byte of the body. It needs the issuing CA in the
-  # container's trust store - mount it and point `SSL_CERT_FILE` at it via `extraEnv`.
+  # the caller is identified before the first byte of the body. It needs the CA that issues the
+  # client certificates - see `auth.clientCertificate.trustedCa`.
   mode: ClientCertificate
 
   clientCertificate:
-    # -- SHA-256 thumbprints allowed to call, hex encoded. Empty accepts any certificate chaining
-    # to a trusted root, which is only as narrow as that root.
+    trustedCa:
+      # -- name of a Secret holding the CA certificate(s), PEM encoded, that client certificates
+      # must chain to. Only these roots count - the container's public roots play no part. One
+      # of this or `allowedThumbprints` is required while authentication is on. A cert-manager CA
+      # issuer's certificate Secret carries it as `ca.crt`.
+      existingSecret: ""
+      # -- key within `existingSecret` holding the PEM bundle
+      key: ca.crt
+    # -- SHA-256 thumbprints allowed to call, hex encoded. Narrows on top of the chain check.
     #
-    # Leave it empty when the root is a CA issued for this service alone - a dedicated
+    # Leave it empty when `trustedCa` is a CA issued for this service alone - a dedicated
     # cert-manager CA issuer, say. **A thumbprint list does not survive certificate rotation**:
     # a renewed certificate has the same issuer and subject but a new thumbprint, so cert-manager
     # renewing behind your back would lock every caller out. Pin thumbprints only against
@@ -89,8 +96,8 @@ auth:
   jwt:
     # -- OIDC issuer, e.g. a Keycloak realm URL
     authority: ""
-    # -- audience the token must carry. Leaving it empty disables audience validation, which makes
-    # every token the issuer hands out a licence to use this key.
+    # -- audience the token must carry. Required: without it every token the issuer hands out
+    # would be a licence to use this key.
     audience: ""
     # -- scope a token must carry to call BlindEvaluate
     requiredScope: ""
@@ -224,7 +231,7 @@ tests:
   # -- configure the test pods resource requests and limits
   resources: {}
 
-# -- extra environment variables, e.g. `SSL_CERT_FILE` pointing at a mounted CA bundle for mTLS
+# -- extra environment variables
 extraEnv: []
 extraVolumes: []
 extraVolumeMounts: []

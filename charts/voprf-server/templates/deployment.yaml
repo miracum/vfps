@@ -116,6 +116,10 @@ spec:
             {{- else }}
             - name: VoprfServer__Authentication__ClientCertificate__CheckRevocation
               value: {{ .Values.auth.clientCertificate.checkRevocation | quote }}
+            {{- if .Values.auth.clientCertificate.trustedCa.existingSecret }}
+            - name: VoprfServer__Authentication__ClientCertificate__TrustedCaCertificatesPath
+              value: {{ printf "/secrets/client-ca/%s" .Values.auth.clientCertificate.trustedCa.key | quote }}
+            {{- end }}
             {{- range $index, $thumbprint := .Values.auth.clientCertificate.allowedThumbprints }}
             - name: {{ printf "VoprfServer__Authentication__ClientCertificate__AllowedThumbprints__%d" $index | quote }}
               value: {{ $thumbprint | quote }}
@@ -164,6 +168,11 @@ spec:
               mountPath: /secrets/tls
               readOnly: true
             {{- end }}
+            {{- if and (ne .Values.auth.mode "Jwt") .Values.auth.clientCertificate.trustedCa.existingSecret }}
+            - name: client-ca
+              mountPath: /secrets/client-ca
+              readOnly: true
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -181,6 +190,15 @@ spec:
           secret:
             secretName: {{ .Values.tls.existingSecret }}
             defaultMode: 0400
+        {{- end }}
+        {{- if and (ne .Values.auth.mode "Jwt") .Values.auth.clientCertificate.trustedCa.existingSecret }}
+        - name: client-ca
+          secret:
+            secretName: {{ .Values.auth.clientCertificate.trustedCa.existingSecret }}
+            items:
+              - key: {{ .Values.auth.clientCertificate.trustedCa.key }}
+                path: {{ .Values.auth.clientCertificate.trustedCa.key }}
+            defaultMode: 0444
         {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}

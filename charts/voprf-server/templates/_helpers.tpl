@@ -76,6 +76,12 @@ saying what to set, rather than leaving it to a CrashLoopBackOff and a container
 {{- if and .Values.hardening.enabled .Values.hardening.requireAuthentication (eq .Values.auth.mode "Jwt") (not .Values.auth.jwt.authority) }}
 {{- fail "auth.mode=Jwt requires auth.jwt.authority." }}
 {{- end }}
+{{- if and .Values.hardening.enabled .Values.hardening.requireAuthentication (eq .Values.auth.mode "Jwt") (not .Values.auth.jwt.audience) }}
+{{- fail "auth.mode=Jwt requires auth.jwt.audience: without it every token the issuer hands out, including ones minted for unrelated applications, would be accepted." }}
+{{- end }}
+{{- if and .Values.hardening.enabled .Values.hardening.requireAuthentication (eq .Values.auth.mode "ClientCertificate") (not .Values.auth.clientCertificate.trustedCa.existingSecret) (not .Values.auth.clientCertificate.allowedThumbprints) }}
+{{- fail "auth.mode=ClientCertificate requires auth.clientCertificate.trustedCa.existingSecret (or, for hand-rotated certificates, allowedThumbprints): without either, client certificates would be checked against the container's public roots and any client certificate a public CA issues would be accepted." }}
+{{- end }}
 {{- if and .Values.hardening.enabled .Values.hardening.requireAuthentication (eq .Values.auth.mode "ClientCertificate") (not .Values.hardening.requireTls) }}
 {{- fail "auth.mode=ClientCertificate needs hardening.requireTls=true: a client certificate is presented during the TLS handshake, so over plaintext no caller could ever authenticate and every request would be refused. Turn requireTls back on, or use auth.mode=Jwt, which a mesh terminating TLS in front of the pod can carry." }}
 {{- end }}

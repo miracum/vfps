@@ -248,10 +248,23 @@ public enum AuthenticationMode
 public class ClientCertificateConfig
 {
     /// <summary>
+    /// Path to a PEM file holding the CA certificate(s) client certificates must chain to - and
+    /// nothing else: with it set, the container's public root store plays no part in deciding
+    /// who may call. Typically the <c>ca.crt</c> of a CA issued for this service alone, such as
+    /// a dedicated cert-manager issuer.
+    ///
+    /// One of this or <see cref="AllowedThumbprints"/> is required while authentication is on.
+    /// Without either, the chain would be checked against the operating system's trust store,
+    /// and any client-auth certificate a public CA sells - to anyone - would unlock the key.
+    /// </summary>
+    public string TrustedCaCertificatesPath { get; set; } = string.Empty;
+
+    /// <summary>
     /// SHA-256 thumbprints of the client certificates allowed to call, hex encoded and case
-    /// insensitive. Empty accepts any certificate that chains to a trusted root, which is only
-    /// as narrow as that root - name a thumbprint per caller unless the root exists solely to
-    /// issue certificates for this service.
+    /// insensitive. Narrows on top of the chain check rather than replacing it. A renewed
+    /// certificate has a new thumbprint, so pin only certificates rotated by hand; with
+    /// automatically renewed ones, let <see cref="TrustedCaCertificatesPath"/> be the boundary
+    /// and leave this empty.
     /// </summary>
     public List<string> AllowedThumbprints { get; set; } = [];
 
@@ -269,7 +282,11 @@ public class JwtConfig
     /// <summary>The OIDC issuer/authority, for example a Keycloak realm URL.</summary>
     public string Authority { get; set; } = string.Empty;
 
-    /// <summary>Audience the token must carry.</summary>
+    /// <summary>
+    /// Audience the token must carry. Required: without it, every token the issuer hands out -
+    /// including those minted for unrelated applications in the same realm - would unlock the
+    /// key.
+    /// </summary>
     public string Audience { get; set; } = string.Empty;
 
     /// <summary>

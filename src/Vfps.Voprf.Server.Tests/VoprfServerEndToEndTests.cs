@@ -90,6 +90,7 @@ public class VoprfServerEndToEndTests
             // anything. HardeningGuard refuses that combination outright.
             ["VoprfServer:Authentication:Mode"] = "Jwt",
             ["VoprfServer:Authentication:Jwt:Authority"] = "https://idp.invalid/realms/test",
+            ["VoprfServer:Authentication:Jwt:Audience"] = "vfps-voprf",
             ["VoprfServer:Hardening:RateLimit:IsEnabled"] = "false",
         };
 

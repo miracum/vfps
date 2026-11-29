@@ -67,10 +67,39 @@ if (requireAuthentication)
     switch (config.Authentication.Mode)
     {
         case AuthenticationMode.ClientCertificate:
-            ConfigureClientCertificateAuthentication(
-                builder,
-                config.Authentication.ClientCertificate
-            );
+            var certificateConfig = config.Authentication.ClientCertificate;
+
+            // Read here rather than inside the handler's options callback, which runs lazily on
+            // the first request: an unreadable bundle has to stop the process at startup, the
+            // same as an unreadable key, not start a server that refuses every caller.
+            X509Certificate2Collection? trustedCas = null;
+            if (!string.IsNullOrWhiteSpace(certificateConfig.TrustedCaCertificatesPath))
+            {
+                try
+                {
+                    trustedCas = LoadTrustedCaCertificates(
+                        certificateConfig.TrustedCaCertificatesPath
+                    );
+                }
+                catch (Exception exception)
+                    when (exception
+                            is IOException
+                                or UnauthorizedAccessException
+                                or System.Security.Cryptography.CryptographicException
+                                or InvalidOperationException
+                    )
+                {
+                    Console.Error.WriteLine(
+                        "configuration error: could not load "
+                            + $"{VoprfServerConfig.SectionName}:Authentication:ClientCertificate:"
+                            + $"TrustedCaCertificatesPath '{certificateConfig.TrustedCaCertificatesPath}': "
+                            + exception.Message
+                    );
+                    return 1;
+                }
+            }
+
+            ConfigureClientCertificateAuthentication(builder, certificateConfig, trustedCas);
             break;
 
         case AuthenticationMode.Jwt:
@@ -102,16 +131,24 @@ if (hardened && config.Hardening.RateLimit.IsEnabled)
     {
         rateLimiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-        // Partitioned by caller identity so that one client exhausting its budget does not
-        // deny the service to the others. Unauthenticated callers - only possible with
-        // hardening off, where the limiter is not installed at all - would share the remote
-        // address partition.
+        // Partitioned by caller identity so that one client exhausting its budget does not deny
+        // the service to the others, and so that a caller cannot buy itself a fresh budget by
+        // connecting from another address. This only works because UseRateLimiter runs after
+        // UseAuthentication below - before it, User is always anonymous and every caller lands
+        // in its remote address's partition, which behind a mesh or ingress is one shared
+        // bucket. Unauthenticated callers (authentication delegated upstream, or a request about
+        // to be refused) still fall back to the remote address. The prefixes keep a username
+        // that happens to look like an address out of that address's partition.
         rateLimiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
         {
-            var partition =
-                context.User.Identity?.Name
-                ?? context.Connection.RemoteIpAddress?.ToString()
-                ?? "unknown";
+            var caller =
+                context.User.Identity?.IsAuthenticated == true
+                    ? context.User.Identity.Name ?? context.User.FindFirstValue("sub")
+                    : null;
+
+            var partition = caller is not null
+                ? $"caller:{caller}"
+                : $"address:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
 
             return RateLimitPartition.GetFixedWindowLimiter(
                 partition,
@@ -194,17 +231,19 @@ if (hardened && config.Hardening.RequireTls)
 
 app.UseRouting();
 
-if (hardened && config.Hardening.RateLimit.IsEnabled)
-{
-    app.UseRateLimiter();
-}
-
 // Only when a scheme was actually registered: the authentication middleware resolves services
 // that AddAuthentication puts in the container, and with authentication switched off for
 // development nothing has registered them.
 if (requireAuthentication)
 {
     app.UseAuthentication();
+}
+
+// After authentication, so the limiter can partition by who the caller is - see AddRateLimiter
+// above. Before authorization, so a caller over budget is refused without further work.
+if (hardened && config.Hardening.RateLimit.IsEnabled)
+{
+    app.UseRateLimiter();
 }
 
 app.UseAuthorization();
@@ -268,9 +307,23 @@ static AuthorizationPolicy BuildPolicy(AuthenticationConfig authentication)
     return policy.Build();
 }
 
+static X509Certificate2Collection LoadTrustedCaCertificates(string path)
+{
+    var certificates = new X509Certificate2Collection();
+    certificates.ImportFromPemFile(path);
+
+    if (certificates.Count == 0)
+    {
+        throw new InvalidOperationException("the file contains no PEM-encoded certificate.");
+    }
+
+    return certificates;
+}
+
 static void ConfigureClientCertificateAuthentication(
     WebApplicationBuilder builder,
-    ClientCertificateConfig certificateConfig
+    ClientCertificateConfig certificateConfig,
+    X509Certificate2Collection? trustedCas
 )
 {
     builder.WebHost.ConfigureKestrel(kestrel =>
@@ -279,6 +332,16 @@ static void ConfigureClientCertificateAuthentication(
         {
             https.ClientCertificateMode = ClientCertificateMode.RequireCertificate;
             https.CheckCertificateRevocation = certificateConfig.CheckRevocation;
+
+            // With a CA bundle of its own, the chain is validated by the certificate handler
+            // below, against that bundle alone. Kestrel's own handshake check would instead
+            // validate against the operating system's store - refusing a private CA's
+            // certificates, and accepting a public CA's. A certificate is still required to
+            // complete the handshake; one that fails the handler's check is refused there.
+            if (trustedCas is not null)
+            {
+                https.AllowAnyClientCertificate();
+            }
         });
     });
 
@@ -290,6 +353,14 @@ static void ConfigureClientCertificateAuthentication(
             options.RevocationMode = certificateConfig.CheckRevocation
                 ? X509RevocationMode.Online
                 : X509RevocationMode.NoCheck;
+
+            if (trustedCas is not null)
+            {
+                // Only these roots count: a certificate chaining to a public CA in the
+                // container's store is refused like any other unknown issuer.
+                options.ChainTrustValidationMode = X509ChainTrustMode.CustomRootTrust;
+                options.CustomTrustStore = trustedCas;
+            }
 
             options.Events = new CertificateAuthenticationEvents
             {
@@ -344,11 +415,10 @@ static void ConfigureJwtAuthentication(WebApplicationBuilder builder, JwtConfig 
             options.MapInboundClaims = false;
             options.TokenValidationParameters.NameClaimType = "preferred_username";
 
-            // An empty Audience would otherwise disable audience validation entirely, which
-            // makes any token from the issuer - including ones minted for other applications -
-            // good enough to use this key.
-            options.TokenValidationParameters.ValidateAudience = !string.IsNullOrWhiteSpace(
-                jwt.Audience
-            );
+            // Always on - HardeningGuard refuses to start without an Audience. Pinned explicitly
+            // rather than left to the default so no later edit can make it conditional again:
+            // without it, any token from the issuer, including ones minted for other
+            // applications, would be good enough to use this key.
+            options.TokenValidationParameters.ValidateAudience = true;
         });
 }

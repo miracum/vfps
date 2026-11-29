@@ -139,27 +139,17 @@ tls:
 auth:
   mode: ClientCertificate
   clientCertificate:
+    trustedCa:
+      existingSecret: voprf-server-tls   # cert-manager puts the issuing CA in its ca.crt
+      key: ca.crt
     allowedThumbprints: []   # the CA is the boundary - see below
-
-# The container trusts the public roots; a private CA has to be added. .NET on Linux honours
-# SSL_CERT_FILE for building the client certificate's chain.
-extraVolumes:
-  - name: client-ca
-    secret:
-      secretName: voprf-server-tls
-      items: [{ key: ca.crt, path: ca.crt }]
-extraVolumeMounts:
-  - name: client-ca
-    mountPath: /secrets/client-ca
-    readOnly: true
-extraEnv:
-  - name: SSL_CERT_FILE
-    value: /secrets/client-ca/ca.crt
 ```
 
-`SSL_CERT_FILE` *replaces* the trust store rather than adding to it. That is fine here because
-the server dials nothing outbound - but if you later switch to `auth.mode: Jwt`, its OIDC
-discovery call needs the public roots too, so supply a bundle containing both.
+Client certificates are validated against `trustedCa` and nothing else: the container's public
+roots play no part, so a certificate a public CA issued to somebody else is refused. The chart
+refuses to render `auth.mode: ClientCertificate` without either `trustedCa` or
+`allowedThumbprints`, and the server refuses to start without one - otherwise the public roots
+would decide who may call.
 
 #### Do not pin thumbprints against rotating certificates
 

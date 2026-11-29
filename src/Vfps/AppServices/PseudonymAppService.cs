@@ -24,6 +24,15 @@ public class PseudonymAppService(
     private const int DefaultPageSize = 25;
 
     /// <summary>
+    /// The largest page <see cref="ListAsync"/> returns; a larger page_size is lowered to this
+    /// rather than refused (AIP-158). Without a ceiling, any caller with read access could ask
+    /// for int.MaxValue rows and have the whole namespace - hundreds of millions of rows at the
+    /// scale the keyset index is built for - loaded into one request's memory. Matches the batch
+    /// listing's limit.
+    /// </summary>
+    public const int MaxPageSize = 1000;
+
+    /// <summary>
     /// Data Protection purpose for <see cref="ListAsync"/>'s page tokens. The namespace name is
     /// added as a sub-purpose on top, so a token only ever decrypts for the namespace it was
     /// issued for. Changing this string invalidates every token in circulation - harmless, since
@@ -969,7 +978,7 @@ public class PseudonymAppService(
             );
         }
 
-        var effectivePageSize = pageSize <= 0 ? DefaultPageSize : pageSize;
+        var effectivePageSize = pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
         var cursor = DecodeCursor(namespaceName, pageToken);
 
         var pseudonyms = await pseudonymRepository.ListByNamespaceAsync(
