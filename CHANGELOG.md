@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.1](https://github.com/miracum/vfps/compare/v1.31.0...v1.31.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* security review ([#454](https://github.com/miracum/vfps/issues/454)) ([ece3349](https://github.com/miracum/vfps/commit/ece3349bab2f26576245c0d7207b1c894afc8677))
+
 ## [1.31.0](https://github.com/miracum/vfps/compare/v1.30.0...v1.31.0) (2026-11-29)
 
 
