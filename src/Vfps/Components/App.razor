@@ -14,9 +14,10 @@
     <link rel="stylesheet" href="_content/BlazorBlueprint.Components/css/themes.css" />
     <link rel="stylesheet" href="_content/BlazorBlueprint.Components/blazorblueprint.css" />
     <link rel="stylesheet" href="app.css" />
-    <!-- Overrides the data-base-color/data-primary-color-scoped rules from themes.css above with
-         a single, always-on custom theme - see css/theme-midnight.css for provenance. -->
-    <link rel="stylesheet" href="css/theme-midnight.css" />
+    <!-- This app's own palette and type, overriding the library's theme variables above - see
+         css/theme-vfps.css. The UI face is preloaded so the first paint isn't in a fallback. -->
+    <link rel="preload" href="fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/theme-vfps.css" />
     <script>
         function vfpsApplyTheme() {
             var stored = localStorage.getItem("vfps-dark-mode");

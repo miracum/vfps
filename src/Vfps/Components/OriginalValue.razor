@@ -1,0 +1,17 @@
+@*
+    An original value - the identifying value a pseudonym stands in for - wherever one is revealed.
+    The counterpart of PseudonymValue.razor: the same mono face on a faint wash, amber (the theme's
+    --reveal) where a pseudonym's is teal, so the two read as a pair and a screen showing real values
+    says so at a glance. Wherever one of these is shown, a label or column heading also says what
+    it is, so color is not the only thing telling the two apart.
+
+    Rendered as a code element, which is what people copy values from and what the browser tests
+    find them by.
+*@
+
+<code class="original-value">@Value</code>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Value { get; set; }
+}

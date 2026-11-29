@@ -21,7 +21,6 @@
 <div class="bb:mx-auto bb:space-y-6">
     <div class="bb:flex bb:flex-wrap bb:items-center bb:justify-between bb:gap-2">
         <div class="bb:flex bb:items-center bb:gap-2">
-            <LucideIcon aria-hidden="true" Name="database" Size="24" Class="bb:shrink-0 bb:text-primary" />
             <h1 class="bb:text-2xl bb:font-semibold bb:tracking-tight">@Localizer["App.Nav.Namespaces"]</h1>
         </div>
         @if (_isAdmin)
@@ -536,11 +535,12 @@
                         }
                     </div>
 
-                    @* self-start: as tall as its own content, rather than an empty bordered box
-                       stretched to the height of a long tree beside it. Sticky, so the details of
-                       the namespace just selected stay in view while scrolling a tree that runs
-                       several screens long - the same pair the Access Tokens side card uses. *@
-                    <div id="namespaceDetails" class="bb:self-start bb:sticky bb:top-6 bb:rounded-md bb:border bb:border-border bb:p-4">
+                    @* A pane of the same card, set off from the tree by a rule (.detail-pane in
+                       wwwroot/app.css), not a second bordered box inside the first. self-start: as
+                       tall as its own content, rather than stretched to the height of a long tree
+                       beside it. Sticky, so the details of the namespace just selected stay in view
+                       while scrolling a tree that runs several screens long. *@
+                    <div id="namespaceDetails" class="detail-pane bb:self-start bb:sticky bb:top-6">
                         @if (SelectedNamespace is { } selected)
                         {
                             <NamespaceDetails
@@ -656,7 +656,7 @@
     private string _selectedMethod = Vfps
         .Protos
         .PseudonymGenerationMethod
-        .FullRandomBase62Encoded.ToString();
+        .FullRandomHexEncoded.ToString();
     private string? _errorMessage;
 
     // The value tried against the create form's validation regex. Kept here rather than in

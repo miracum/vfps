@@ -1,0 +1,44 @@
+@*
+    A pseudonym, wherever one is shown. The mono face (Atkinson Hyperlegible Mono, see
+    css/theme-vfps.css) in the theme's mask teal, so a pseudonym is recognizably the same kind of
+    thing on every page. The namespace's fixed prefix and suffix are dimmed: they are the same on
+    every pseudonym in the namespace, and what tells two apart is the part between them.
+
+    Rendered as a code element, which is what people copy pseudonyms from and what the browser
+    tests find them by.
+*@
+
+<code class="pseudonym" title="@Title">@if (Split is var (prefix, core, suffix))
+    {<span class="pseudonym-affix">@prefix</span>@core<span class="pseudonym-affix">@suffix</span>}
+    else
+    {@Value}</code>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Value { get; set; }
+
+    /// <summary>The namespace's pseudonym prefix, dimmed where the value starts with it.</summary>
+    [Parameter]
+    public string? Prefix { get; set; }
+
+    /// <summary>The namespace's pseudonym suffix, dimmed where the value ends with it.</summary>
+    [Parameter]
+    public string? Suffix { get; set; }
+
+    [Parameter]
+    public string? Title { get; set; }
+
+    private (string Prefix, string Core, string Suffix)? Split
+    {
+        get
+        {
+            var prefix = !string.IsNullOrEmpty(Prefix) && Value.StartsWith(Prefix, StringComparison.Ordinal) ? Prefix : "";
+            var rest = Value[prefix.Length..];
+            var suffix = !string.IsNullOrEmpty(Suffix) && rest.EndsWith(Suffix, StringComparison.Ordinal) && rest.Length > Suffix.Length ? Suffix : "";
+
+            return prefix.Length == 0 && suffix.Length == 0
+                ? null
+                : (prefix, rest[..(rest.Length - suffix.Length)], suffix);
+        }
+    }
+}

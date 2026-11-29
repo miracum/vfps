@@ -15,9 +15,9 @@ body {
 }
 
 /*
- * Plain, global CSS (not Tailwind utility classes) for a couple of specific badge/text colors
- * used on the CSV Jobs page (see Components/Pages/Batches.razor's BadgeClassFor). Tailwind
- * classes don't work here: blazorblueprint.css (linked above) is a pre-built Tailwind bundle
+ * Plain, global CSS (not Tailwind utility classes) for everything this app styles itself. Colors
+ * come from the theme's custom properties (css/theme-vfps.css), never hard-coded here. Tailwind
+ * classes don't work for this: blazorblueprint.css (linked above) is a pre-built Tailwind bundle
  * shipped by the BlazorBlueprint.Components NuGet package that only contains the utility classes
  * *that library's own components* reference internally - confirmed upstream by the maintainer,
  * https://github.com/blazorblueprintui/ui/issues/212#issuecomment-3467593659 ("The shipped CSS
@@ -35,37 +35,97 @@ body {
  * either - Class is the only styling hook it exposes. Plain global CSS is the only thing that
  * reliably reaches the actual rendered element here.
  */
-.badge-completed {
-  border-color: transparent;
-  background-color: #15803d; /* Tailwind green-700: white on it is 5.0:1, on green-600 only 3.3:1 */
-  color: #fff;
+
+/*
+ * A status - of a batch (BatchStatusBadge.razor) or a token (AccessTokenStatusBadge.razor) - as a
+ * word with a small mark before it rather than a filled pill. The normal states stay in the text
+ * color; only those that need someone to look are colored.
+ */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--bb-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.badge-completed:hover {
-  background-color: #166534; /* Tailwind green-800 */
+.status-mark {
+  display: inline-flex;
+  color: var(--muted-foreground);
 }
 
-/* Shared by the Stalled status badge and the "N malformed rows" warning badge - both are the
-   same amber "heads up, not necessarily broken" look. */
-.badge-warning-amber {
-  border-color: #fcd34d; /* Tailwind amber-300 */
-  background-color: #fffbeb; /* Tailwind amber-50 */
-  color: #92400e; /* Tailwind amber-800 */
+.status-failed,
+.status-failed .status-mark {
+  color: var(--destructive);
 }
 
-/* The same colors as .dark .reveal-note: the light-theme pill glared on the dark card. */
-.dark .badge-warning-amber {
-  border-color: color-mix(in oklch, #f59e0b 45%, transparent); /* Tailwind amber-500 */
-  background-color: color-mix(in oklch, #f59e0b 12%, transparent);
-  color: #fde68a; /* Tailwind amber-200 */
+.status-warning,
+.status-warning .status-mark {
+  color: var(--reveal);
+}
+
+.status-running .status-mark {
+  color: var(--foreground);
+}
+
+.status-quiet {
+  color: var(--muted-foreground);
+}
+
+.status-spin {
+  animation: status-spin 1.4s linear infinite;
+}
+
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-spin {
+    animation: none;
+  }
+}
+
+/*
+ * A batch's skipped-row and missing-value counts: one line of amber text under one mark, under the
+ * file name where a failed batch's reason goes, and spaced the same as that reason (bb:mt-1,
+ * bb:gap-1.5) so the two line up from row to row.
+ */
+.batch-notes {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--bb-spacing) * 1.5);
+  margin-top: var(--bb-spacing);
+  color: var(--reveal);
+  font-size: var(--bb-text-xs);
+}
+
+.batch-notes ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Facts about one thing set side by side - a batch's direction and id, its direction and age -
+ * spaced apart rather than strung together with middle dots.
+ */
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-xs);
 }
 
 .issue-text-stalled {
-  color: #b45309; /* Tailwind amber-700 */
-}
-
-.dark .issue-text-stalled {
-  color: #fbbf24; /* Tailwind amber-400: amber-700 is too dark to read on the dark card */
+  color: var(--reveal);
 }
 
 /*
@@ -73,16 +133,11 @@ body {
  * dialog's validation-regex checker (Namespaces.razor). Its counterpart, the rejection, uses
  * BlazorBlueprint's own text-destructive - there is no matching "text-success" in the shipped
  * bundle to pair with it (see the note at the top of this file on why an invented Tailwind class
- * would silently do nothing), so the affirmative half is defined here. Unlike the amber rules
- * above, this one carries a dark-theme override: green-700 on the dark background is legible but
- * muddy, and a verdict is exactly the wrong thing to have to squint at.
+ * would silently do nothing), so the affirmative half is defined here, in the theme's own
+ * --success (css/theme-vfps.css).
  */
 .regex-check-ok {
-  color: #15803d; /* Tailwind green-700 */
-}
-
-.dark .regex-check-ok {
-  color: #4ade80; /* Tailwind green-400 */
+  color: var(--success);
 }
 
 /*
@@ -138,6 +193,27 @@ body {
 }
 
 /*
+ * A token in a list (Access Tokens and Service Accounts pages): rows divided by a rule rather than
+ * a bordered box each, inside a card that already has a border of its own. The status sits at the
+ * right with the actions, apart from the name it used to run into.
+ */
+.token-list {
+  border-top: 1px solid var(--border);
+}
+
+.token-row {
+  border-bottom: 1px solid var(--border);
+  padding-block: 0.875rem;
+}
+
+.token-access-full {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 500;
+}
+
+/*
  * The created/expires/last-used line under each token on the Access Tokens and Service Accounts
  * pages. Wider between items than between wrapped lines, which no single bb:gap-* can say and the
  * shipped bundle carries no gap-x/gap-y utilities for - see the note at the top of this file.
@@ -164,9 +240,58 @@ h3 {
   text-wrap: balance;
 }
 
-/* A page title can quote a name someone chose, which can be one long unbroken run of characters. */
+/*
+ * One type scale for the whole app - 24 / 18 / 14 / 12 - with weight doing the rest: page titles
+ * and card titles used to come from each page's own utility classes and drifted apart. Slightly
+ * tightened at display sizes, where Atkinson's open spacing reads loose.
+ */
 main h1 {
   min-width: 0;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere; /* a page title can quote a name someone chose, one long unbroken run */
+}
+
+main h2 {
+  letter-spacing: -0.005em;
+}
+
+/* Identifiers read in the mono face whatever element carries them; see css/theme-vfps.css. */
+code,
+kbd,
+samp {
+  font-variant-ligatures: none;
+}
+
+/*
+ * The two kinds of identifier this app exists for (PseudonymValue.razor, OriginalValue.razor).
+ * A pseudonym is mask teal on a faint wash of the same, an original value reveal amber on a wash
+ * of its own: the same shape in two colors, so they read as a pair. Both in the mono face, both
+ * selectable as one run of text for copying.
+ */
+.pseudonym {
+  border-radius: 3px;
+  background-color: color-mix(in oklch, var(--mask) 8%, transparent);
+  padding: 0.0625rem 0.3125rem;
+  color: var(--mask);
+  font-size: 0.875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pseudonym-affix {
+  opacity: 0.55;
+}
+
+.original-value {
+  border-radius: 3px;
+  background-color: color-mix(in oklch, var(--reveal) 8%, transparent);
+  padding: 0.0625rem 0.3125rem;
+  color: var(--reveal); /* 4.9:1 on the card through the wash, 6.3:1 in the dark theme */
+  font-size: 0.875rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -182,6 +307,7 @@ p {
  */
 .main-nav {
   display: none;
+  align-self: stretch;
 }
 
 .main-nav ul,
@@ -202,25 +328,81 @@ p {
   gap: 0.25rem;
 }
 
+/*
+ * In the header row the links run the bar's full height, and the current page is marked by a bar of
+ * ink along the header's bottom edge - where the page under it starts - rather than a tinted pill
+ * around the word. The sheet's links, stacked, mark it with a bar on the leading edge instead.
+ */
+.main-nav ul,
+.main-nav li {
+  height: 100%;
+}
+
 .nav-link {
-  display: block;
-  border-radius: calc(var(--radius) - 2px);
-  padding: 0.375rem 0.75rem;
-  color: var(--foreground);
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 0.75rem;
+  color: var(--muted-foreground);
   font-size: 0.875rem;
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
 }
 
+.nav-link:hover {
+  color: var(--foreground);
+}
+
+.nav-link.active {
+  box-shadow: inset 0 -3px 0 var(--foreground);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
 .sheet-nav .nav-link {
+  border-radius: 4px;
   padding-block: 0.625rem; /* a comfortable touch target: the sheet is mostly used on touch screens */
 }
 
-.nav-link:hover,
-.nav-link.active {
+.sheet-nav .nav-link.active {
+  box-shadow: inset 3px 0 0 var(--foreground);
   background-color: var(--accent);
-  color: var(--accent-foreground);
+}
+
+/* The mark and the lowercase name beside it - the product's name is always lowercase. */
+.brand-link {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-end: 0.75rem;
+  color: var(--foreground);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.brand-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* Lined up with the content above it, not centered under a page whose content starts at the left. */
+.page-footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  padding: 0.75rem calc(var(--bb-spacing) * 6);
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-xs);
+}
+
+@media (width < 40rem) {
+  .page-footer {
+    padding-inline: 1rem;
+  }
 }
 
 @media (width >= 78rem) {
@@ -411,6 +593,16 @@ h1:focus {
 }
 
 /*
+ * Controls - buttons, inputs, selects, badges - are squared off to 4px, a step below the 8px of
+ * the sheet they sit on, so the radius says what is a control and what is a surface. rounded-md
+ * is what the library draws every control with; rounded-lg (the sheet) keeps --radius.
+ */
+[class~="bb:rounded-md"],
+select:not([multiple]) {
+  border-radius: 4px;
+}
+
+/*
  * BbButton's Small size pairs its 36px control with 12px text - smaller than the 14px body copy
  * and inputs beside it, which made every small button read as puffy. Button labels are one role at
  * 14px whatever the size. Keyed off the Small size's own utility pair (only Small carries both), so
@@ -420,6 +612,59 @@ h1:focus {
 :is(button, a)[class~="bb:h-9"][class~="bb:text-xs"] {
   font-size: var(--bb-text-sm);
   line-height: 1.25rem; /* text-sm's own; the library's variable for it isn't kebab-case */
+}
+
+/*
+ * The details beside a list on the same card (the namespace tree's): a rule between the two
+ * columns where they sit side by side, and above the details once they stack.
+ */
+.detail-pane {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+
+@media (width >= 48rem) {
+  .detail-pane {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    padding-top: 0;
+    padding-left: 1.5rem;
+  }
+}
+
+/* A line saying what the page's subject is, under its title - a namespace's description. */
+.page-lede {
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-sm);
+}
+
+/*
+ * A row of a thing's fixed settings under a page's title (the pseudonym list's namespace): each
+ * a small label over its value, wrapping onto more lines as the width runs out.
+ */
+.spec-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.5rem; /* row, column */
+  margin-inline: 0; /* the top margin is the page's space-y spacing, not to be reset here */
+}
+
+.spec-row dt {
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-xs);
+}
+
+.spec-row dd {
+  margin: 0.25rem 0 0;
+  font-size: var(--bb-text-sm);
+  font-weight: 500;
+}
+
+.detail-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 /*
@@ -469,26 +714,17 @@ h1:focus {
  * rather than the destructive red: nothing is destroyed, something is disclosed.
  */
 .reveal-mark {
-  color: #b45309; /* Tailwind amber-700, 5.0:1 on white */
-}
-
-.dark .reveal-mark {
-  color: #fbbf24; /* Tailwind amber-400 */
+  color: var(--reveal);
 }
 
 .reveal-note {
-  border: 1px solid #fcd34d; /* Tailwind amber-300 */
-  border-radius: calc(var(--radius) - 2px);
-  background-color: #fffbeb; /* Tailwind amber-50 */
-  color: #78350f; /* Tailwind amber-900 */
+  border: 1px solid var(--reveal-border);
+  border-radius: 4px;
+  background-color: var(--reveal-surface);
+  color: var(--foreground);
   padding: 0.5rem 0.75rem;
 }
 
-.dark .reveal-note {
-  border-color: color-mix(in oklch, #f59e0b 45%, transparent); /* Tailwind amber-500 */
-  background-color: color-mix(in oklch, #f59e0b 12%, transparent);
-  color: #fde68a; /* Tailwind amber-200 */
-}
 
 /*
  * The column mappings a de-pseudonymization is about to run, in the CSV job dialog's review
@@ -700,14 +936,6 @@ h1:focus {
   white-space: nowrap;
 }
 
-.batch-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  margin-top: 0.25rem;
-  white-space: nowrap;
-}
-
 .batch-created {
   white-space: nowrap;
 }
@@ -834,39 +1062,209 @@ h1:focus {
   word-break: break-all; /* not overflow-wrap: that moves the long URL to a line of its own, past its indent */
 }
 
+/* The home page (Home.razor): attention, then the figures, then the two lists. */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* not auto: a long name would widen the page past the screen */
+  gap: 1.75rem;
+}
+
 /*
- * The home page's stat tiles on a phone: two across where a large count still fits, so the page's
- * lists aren't pushed a whole screen down. An enormous count wraps rather than leaving its tile.
+ * What needs acting on, as a list on the page itself rather than inside a tinted alert box: each
+ * item carries its own mark and color - red for a failed batch, amber for a stalled one or an
+ * expiring token - so one box no longer gives every kind the same weight.
  */
-.stat-value {
+.attention-title {
+  margin-bottom: 0.5rem;
+  font-size: var(--bb-text-sm);
+  font-weight: 600;
+}
+
+.attention ul {
+  margin: 0;
+  border-top: 1px solid var(--border);
+  padding: 0;
+  list-style: none;
+}
+
+.attention-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  border-bottom: 1px solid var(--border);
+  padding-block: 0.625rem;
+}
+
+.attention-mark {
+  display: inline-flex;
+  margin-top: 0.125rem;
+}
+
+.attention-failed .attention-mark {
+  color: var(--destructive);
+}
+
+.attention-warning .attention-mark {
+  color: var(--reveal);
+}
+
+.attention-link {
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentcolor 35%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.attention-link:hover {
+  text-decoration-color: currentcolor;
+}
+
+.attention-detail {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The figures: counted nouns in a row that wraps, "9 namespaces" read as one phrase on one
+ * baseline. The count carries the weight; the noun and the note stay quiet.
+ */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem; /* row, column */
+}
+
+.figure {
+  display: grid;
+  gap: 0.125rem;
+  border-radius: 4px;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.figure-phrase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+}
+
+.figure-value {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
-@media (24rem <= width < 40rem) {
-  .stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.figure-label {
+  font-size: 1rem;
+  font-weight: 500;
+}
 
-  .stat-value {
+.figure-caption {
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-xs);
+}
+
+.figure:hover .figure-label {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.figure:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+
+@media (width < 40rem) {
+  .figure-value {
     font-size: 1.5rem;
-    line-height: 2rem;
   }
+}
+
+/* The card header's way to the full list - a plain link, not a button with an arrow. */
+.section-link {
+  flex-shrink: 0;
+  color: var(--foreground);
+  font-size: var(--bb-text-sm);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentcolor 35%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.section-link:hover {
+  text-decoration-color: currentcolor;
 }
 
 /*
- * A row of the home page's recent jobs. The status moves onto a line of its own once it would leave
- * too little of the file name to recognize - in a two-column page that happens well above phone
- * widths, which is why this goes by the room there is rather than by a breakpoint.
+ * The home page's two lists: rows divided by a rule, the name and what it is on the left and its
+ * figure or status at the right edge. No icon per row - each repeated the list's own heading.
  */
-.recent-batch {
+.home-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.home-list a {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin-inline: -0.5rem;
+  border-radius: 4px;
+  padding: 0.625rem 0.5rem;
+  color: inherit;
+  text-decoration: none;
 }
 
-.recent-batch-text {
+.home-list a:hover {
+  background-color: var(--accent);
+}
+
+.home-list a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.home-list-text {
+  display: grid;
   flex: 1 1 12rem;
+  min-width: 0;
 }
 
+.home-list-title {
+  font-size: var(--bb-text-sm);
+  font-weight: 600;
+}
+
+.home-list-meta {
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-xs);
+}
+
+.home-list-figure {
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The status moves onto a line of its own once it would leave too little of the name. */
 .recent-batch-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin-inline-start: auto;
 }
 

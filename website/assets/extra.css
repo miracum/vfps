@@ -1,40 +1,176 @@
 /*
- * Colors follow the admin UI's "Midnight" theme (src/Vfps/wwwroot/css/theme-midnight.css), so
- * the documentation and the application read as the same product.
+ * The documentation's look follows the admin UI's own theme (src/Vfps/wwwroot/css/theme-vfps.css),
+ * so the docs and the application read as the same product: the logo's navy as ink on a cool,
+ * faintly green-grey paper, Atkinson Hyperlegible Next for prose and Atkinson Hyperlegible Mono
+ * for code. When a color changes there, change it here too.
+ *
+ * The fonts are self-hosted (assets/fonts/, SIL Open Font License) rather than fetched from Google
+ * Fonts, which is what the theme does by default - "font = false" in zensical.toml turns that off.
  */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-mono.woff2") format("woff2");
+}
 
 /* The theme's variable names use BEM-style "--modifier" suffixes, which aren't ours to rename. */
 /* stylelint-disable custom-property-pattern */
-:root > * {
-  --md-primary-fg-color: oklch(47.21% 0.0927 237.7893deg);
-  --md-primary-fg-color--light: oklch(56% 0.09 237deg);
-  --md-primary-fg-color--dark: oklch(38.18% 0.0757 237.4085deg);
-  --md-primary-bg-color: oklch(100% 0 0deg);
-  --md-primary-bg-color--light: oklch(100% 0 0deg / 70%);
-  --md-accent-fg-color: oklch(50.51% 0.0989 237.3787deg);
-  --md-accent-fg-color--transparent: oklch(50.51% 0.0989 237.3787deg / 10%);
-  --md-typeset-a-color: oklch(47.21% 0.0927 237.7893deg);
+:root {
+  --md-text-font: "Atkinson Hyperlegible Next";
+  --md-code-font: "Atkinson Hyperlegible Mono";
+}
+
+[data-md-color-scheme="default"] {
+  color-scheme: light;
+
+  --md-default-bg-color: #f3f6f5;
+  --md-default-bg-color--light: rgb(243 246 245 / 70%);
+  --md-default-bg-color--lighter: rgb(243 246 245 / 30%);
+  --md-default-bg-color--lightest: rgb(243 246 245 / 12%);
+  --md-default-fg-color: #1d3557;
+  --md-default-fg-color--light: rgb(29 53 87 / 75%);
+  --md-default-fg-color--lighter: rgb(29 53 87 / 40%);
+  --md-default-fg-color--lightest: rgb(29 53 87 / 10%);
+  --md-primary-fg-color: #1d3557;
+  --md-primary-fg-color--light: #3a5f8f;
+  --md-primary-fg-color--dark: #142640;
+  --md-primary-bg-color: #fff;
+  --md-primary-bg-color--light: rgb(255 255 255 / 70%);
+  --md-accent-fg-color: #3a5f8f;
+  --md-accent-fg-color--transparent: rgb(58 95 143 / 10%);
+  --md-typeset-a-color: #1d3557;
+  --md-code-bg-color: #e4eae8;
+  --md-code-bg-color--light: rgb(228 234 232 / 70%);
+  --md-code-bg-color--lighter: rgb(228 234 232 / 30%);
+  --md-code-fg-color: #1d3557;
+  --md-code-hl-color: #3a5f8f;
+  --md-code-hl-color--light: rgb(58 95 143 / 10%);
+  --md-code-hl-keyword-color: #2f5a8a;
+  --md-code-hl-string-color: #0e6b68;
+  --md-code-hl-number-color: #a35400;
+  --md-code-hl-constant-color: #a35400;
+  --md-code-hl-function-color: #6a3d8f;
+  --md-code-hl-special-color: #b42318;
+  --md-footer-bg-color: #1d3557;
+  --md-footer-bg-color--dark: #142640;
 }
 
 /*
- * Dark scheme. color-scheme is what the logos' own prefers-color-scheme rule follows, so setting
- * it here makes them switch with the theme toggle rather than only with the OS setting.
+ * Dark scheme: the same navy taken down to a night background. color-scheme is what the logos' own
+ * prefers-color-scheme rule follows, so setting it here makes them switch with the theme toggle
+ * rather than only with the OS setting.
  */
-[data-md-color-scheme="default"] {
-  color-scheme: light;
-}
-
 [data-md-color-scheme="slate"] {
   color-scheme: dark;
 
-  --md-default-bg-color: oklch(18.84% 0.0128 248.5103deg);
-  --md-primary-fg-color: oklch(73.13% 0.0733 235.1459deg);
-  --md-primary-fg-color--light: oklch(80% 0.06 235deg);
-  --md-primary-fg-color--dark: oklch(62% 0.08 236deg);
-  --md-primary-bg-color: oklch(18.84% 0.0128 248.5103deg);
-  --md-accent-fg-color: oklch(83.3% 0.0499 230.3705deg);
-  --md-accent-fg-color--transparent: oklch(73.13% 0.0733 235.1459deg / 10%);
-  --md-typeset-a-color: oklch(73.13% 0.0733 235.1459deg);
+  --md-default-bg-color: #142130;
+  --md-default-bg-color--light: rgb(20 33 48 / 70%);
+  --md-default-bg-color--lighter: rgb(20 33 48 / 30%);
+  --md-default-bg-color--lightest: rgb(20 33 48 / 12%);
+  --md-default-fg-color: #dce4ea;
+  --md-default-fg-color--light: rgb(220 228 234 / 72%);
+  --md-default-fg-color--lighter: rgb(220 228 234 / 40%);
+  --md-default-fg-color--lightest: rgb(220 228 234 / 10%);
+  --md-primary-fg-color: #a9c9e0;
+  --md-primary-fg-color--light: #c4dbeb;
+  --md-primary-fg-color--dark: #86afcc;
+  --md-primary-bg-color: #142130;
+  --md-primary-bg-color--light: rgb(20 33 48 / 70%);
+  --md-accent-fg-color: #c4dbeb;
+  --md-accent-fg-color--transparent: rgb(169 201 224 / 10%);
+  --md-typeset-a-color: #a9c9e0;
+  --md-code-bg-color: #1a2a3b;
+  --md-code-bg-color--light: rgb(26 42 59 / 90%);
+  --md-code-bg-color--lighter: rgb(26 42 59 / 54%);
+  --md-code-fg-color: #dce4ea;
+  --md-code-hl-keyword-color: #a9c9e0;
+  --md-code-hl-string-color: #74cbc3;
+  --md-code-hl-number-color: #f2b55e;
+  --md-code-hl-constant-color: #f2b55e;
+  --md-code-hl-function-color: #c9a6e8;
+  --md-code-hl-special-color: #f08072;
+  --md-footer-bg-color: #112030;
+  --md-footer-bg-color--dark: #0d1926;
+}
+
+/* A slashed zero in code, unmistakable for an O - the same as the admin UI's identifiers. */
+.md-typeset code,
+.md-typeset kbd,
+.md-typeset pre {
+  font-feature-settings: "zero" 1;
+  font-variant-ligatures: none;
+}
+
+/* Prose links underlined, as in the admin UI: navy text alone doesn't say "link" next to navy text. */
+.md-typeset a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentcolor 35%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.md-typeset a:hover {
+  text-decoration-color: currentcolor;
+}
+
+.md-typeset .md-button,
+.md-typeset .grid.cards a {
+  text-decoration: none;
+}
+
+/*
+ * Buttons squared off to 4px and cards to 8px, the admin UI's radius for a control and a surface,
+ * instead of the theme's pill buttons. Cards are white sheets on the paper, flat: no shadow
+ * rising under them on hover.
+ */
+.md-typeset .md-button {
+  border-radius: 4px;
+}
+
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid > .card {
+  border-color: var(--md-default-fg-color--lightest);
+  border-radius: 8px;
+  background-color: var(--md-code-bg-color--lighter);
+}
+
+[data-md-color-scheme="default"] .md-typeset .grid.cards > ul > li,
+[data-md-color-scheme="default"] .md-typeset .grid > .card {
+  background-color: #fff;
+}
+
+.md-typeset .grid.cards > ul > li:hover,
+.md-typeset .grid.cards > ul > li:focus-within,
+.md-typeset .grid > .card:hover,
+.md-typeset .grid > .card:focus-within {
+  border-color: var(--md-default-fg-color--lighter);
+  box-shadow: none;
+}
+
+/* Headings in the same weight and slight tightening as the admin UI's page titles. */
+.md-typeset h1,
+.md-typeset h2 {
+  color: var(--md-default-fg-color);
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
 /* Landing page hero */
@@ -76,8 +212,11 @@
   text-align: center;
 }
 
+/* The benchmark figures in ink, as the admin UI's home page sets its counts - not in link color. */
 .vfps-stats strong {
   display: block;
+  color: var(--md-default-fg-color);
   font-size: 1.6rem;
-  color: var(--md-typeset-a-color);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }

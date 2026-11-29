@@ -28,7 +28,6 @@
 <div class="bb:mx-auto bb:space-y-6">
     <div class="bb:flex bb:flex-wrap bb:items-center bb:justify-between bb:gap-2">
         <div class="bb:flex bb:items-center bb:gap-2">
-            <LucideIcon aria-hidden="true" Name="key-round" Size="24" Class="bb:shrink-0 bb:text-primary" />
             <h1 class="bb:text-2xl bb:font-semibold bb:tracking-tight">@Localizer["App.Nav.AccessTokens"]</h1>
         </div>
         @if (IsUsable && _tab == ServiceAccountsTab)
@@ -587,13 +586,12 @@
             }
             else
             {
-                <div class="bb:space-y-2">
+                <div class="token-list">
                     @foreach (var token in tokens)
                     {
-                        <div class="bb:rounded-md bb:border bb:border-border bb:p-3">
+                        <div class="token-row">
                             <div class="bb:flex bb:flex-wrap bb:items-center bb:justify-between bb:gap-2">
                                 <div class="bb:flex bb:flex-wrap bb:items-center bb:gap-2">
-                                    <AccessTokenStatusBadge Token="token" />
                                     <span class="break-anywhere bb:text-sm bb:font-medium">@token.Name</span>
                                     @if (showOwner)
                                     {
@@ -606,7 +604,8 @@
                                     }
                                     <code class="bb:text-xs bb:text-muted-foreground">@token.TokenId</code>
                                 </div>
-                                <div class="bb:flex bb:items-center bb:gap-2">
+                                <div class="bb:flex bb:items-center bb:gap-3">
+                                    <AccessTokenStatusBadge Token="token" />
                                     @if (token.RevokedAt is null)
                                     {
                                         <BbButton
@@ -652,7 +651,12 @@
                 <span class="bb:font-medium">@Localizer["App.AccessTokens.AccessLabel"]:</span>
                 @if (access.IsAdmin)
                 {
-                    <BbBadge Variant="BadgeVariant.Warning">@Localizer["App.AccessTokens.AccessFull"]</BbBadge>
+                    @* Plain text with a mark, not a yellow highlighter pill: on an admin's tokens it is on every
+                       row, and a warning repeated on every row stops being read. *@
+                    <span class="token-access-full">
+                        <LucideIcon aria-hidden="true" Name="shield" Size="14" />
+                        @Localizer["App.AccessTokens.AccessFull"]
+                    </span>
                 }
                 else if (AccessEntries(access) is { Count: > 0 } entries)
                 {

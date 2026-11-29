@@ -1,0 +1,185 @@
+/*
+ * The vfps theme: BlazorBlueprint's custom properties set to this app's own palette and type,
+ * loaded after the library's stylesheets in App.razor so these :root/.dark declarations win by
+ * source order. It replaces the stock "Midnight" export from the theme playground this app used to
+ * ship, which every app on that preset shares.
+ *
+ * The palette starts from the logo's navy (#1d3557, img/logo.svg). Each of the two colors outside
+ * the navy-and-grey base has one meaning, and only that one:
+ *
+ *   --mask    teal   a pseudonym - the value that stands in for a person
+ *   --reveal  amber  an original value, or an action or permission that hands one back
+ *
+ * Warnings (a stalled or partly failed batch, a token about to expire) use the amber too, as they
+ * always have here: both say "look before you go on". The two are told apart by their shape - a
+ * revealed value carries the eye-slot mark and an underline (.original-value in app.css), a warning
+ * a triangle icon and a sentence - never by color alone.
+ *
+ * Type is Atkinson Hyperlegible Next for everything people read and Atkinson Hyperlegible Mono for
+ * identifiers only: pseudonyms, original values, token ids. Both come from the Braille Institute,
+ * which drew them so that I, l and 1, and O and 0, can't be mistaken for one another - the one
+ * property a typeface must have where people read pseudonyms off a screen. Self-hosted (fonts/),
+ * since hospital networks commonly block font CDNs. SIL Open Font License, see fonts/OFL.txt.
+ */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-mono.woff2") format("woff2");
+}
+
+:root {
+  /* Base: navy ink on a cool, faintly green-grey paper - the stock of hospital forms rather than
+     the warm cream or flat white of every other admin template. */
+  --background: #f3f6f5;
+  --foreground: #1d3557;
+  --card: #fff;
+  --card-foreground: #1d3557;
+  --popover: #fff;
+  --popover-foreground: #1d3557;
+  --primary: #1d3557;
+  --primary-foreground: #fff;
+  --secondary: #e4eae8;
+  --secondary-foreground: #1d3557;
+  --muted: #e4eae8;
+  --muted-foreground: #52636e; /* 6.2:1 on white, 5.7:1 on the paper */
+  --accent: #e2eaee;
+  --accent-foreground: #1d3557;
+  --destructive: #b42318;
+  --destructive-foreground: #fff;
+  --border: #cdd6d3;
+  --input: #86948f; /* 3.2:1 on white: a field's edge has to be visible, not only its text */
+  --ring: #1d3557;
+
+  /* The two meanings described at the top of this file. */
+  --mask: #0e6b68; /* 6.4:1 on white */
+  --reveal: #a35400; /* 5.5:1 on white, 5.0:1 on the paper */
+  --reveal-surface: #fdf4e6;
+  --reveal-border: #e9c48f;
+  --success: #2f6b3a;
+
+  /* BbAlert's own palette, tied to the colors above so a notice never brings in a hue of its
+     own. Info - the most common, a plain heads-up - is the quietest. */
+  --alert-info: #52636e;
+  --alert-info-bg: #eaf0f1;
+  --alert-info-foreground: #1d3557;
+  --alert-warning: var(--reveal);
+  --alert-warning-bg: var(--reveal-surface);
+  --alert-warning-foreground: #1d3557;
+  --alert-danger: var(--destructive);
+  --alert-danger-bg: #fcefee;
+  --alert-danger-foreground: #1d3557;
+  --alert-success: var(--success);
+  --alert-success-bg: #edf5ef;
+  --alert-success-foreground: #1d3557;
+  --chart-1: #1d3557;
+  --chart-2: #0e6b68;
+  --chart-3: #52636e;
+  --chart-4: #a35400;
+  --chart-5: #b4c0bd;
+  --sidebar: #eaefee;
+  --sidebar-foreground: #1d3557;
+  --sidebar-primary: #1d3557;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-accent: #e2eaee;
+  --sidebar-accent-foreground: #1d3557;
+  --sidebar-border: #cdd6d3;
+  --sidebar-ring: #1d3557;
+  --font-sans:
+    "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", roboto, "Noto Sans",
+    arial, sans-serif;
+  --font-mono:
+    "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", "SF Mono", menlo, consolas,
+    monospace;
+  --bb-default-mono-font-feature-settings: "zero" 1; /* a slashed zero, unmistakable for an O */
+
+  /* Radius follows the hierarchy instead of being one value on everything: --radius is the page's
+     sheet (rounded-lg); controls are squared off to 4px in app.css. */
+  --radius: 0.5rem;
+
+  /* Flat in the light theme: surfaces are told apart by tint, not by a drop shadow under each. */
+  --bb-card-shadow: none;
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: 0 1px 2px rgb(29 53 87 / 6%);
+  --shadow: 0 1px 2px rgb(29 53 87 / 6%);
+  --shadow-md: 0 4px 12px rgb(29 53 87 / 10%);
+  --shadow-lg: 0 8px 24px rgb(29 53 87 / 12%);
+  --shadow-xl: 0 12px 32px rgb(29 53 87 / 14%);
+  --shadow-2xl: 0 16px 40px rgb(29 53 87 / 16%);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+}
+
+.dark {
+  /* The same navy taken down to a night background, not a tinted black. */
+  --background: #142130;
+  --foreground: #dce4ea;
+  --card: #1a2a3b;
+  --card-foreground: #dce4ea;
+  --popover: #203347;
+  --popover-foreground: #dce4ea;
+  --primary: #a9c9e0;
+  --primary-foreground: #142130;
+  --secondary: #23374b;
+  --secondary-foreground: #dce4ea;
+  --muted: #23374b;
+  --muted-foreground: #9aabb8;
+  --accent: #283e54;
+  --accent-foreground: #eef3f6;
+  --destructive: #f08072;
+  --destructive-foreground: #2a0d0a;
+  --border: #2c4157;
+  --input: #62798e; /* 3.2:1 on the card */
+  --ring: #a9c9e0;
+  --mask: #74cbc3;
+  --reveal: #f2b55e;
+  --reveal-surface: color-mix(in oklch, #f2b55e 10%, transparent);
+  --reveal-border: color-mix(in oklch, #f2b55e 40%, transparent);
+  --success: #8fd19e;
+  --alert-info: #9aabb8;
+  --alert-info-bg: #1d3044;
+  --alert-info-foreground: #dce4ea;
+  --alert-warning-foreground: #dce4ea;
+  --alert-danger-bg: color-mix(in oklch, #f08072 10%, transparent);
+  --alert-danger-foreground: #dce4ea;
+  --alert-success-bg: color-mix(in oklch, #8fd19e 10%, transparent);
+  --alert-success-foreground: #dce4ea;
+  --chart-1: #a9c9e0;
+  --chart-2: #74cbc3;
+  --chart-3: #9aabb8;
+  --chart-4: #f2b55e;
+  --chart-5: #3d5469;
+  --sidebar: #112030;
+  --sidebar-foreground: #dce4ea;
+  --sidebar-primary: #a9c9e0;
+  --sidebar-primary-foreground: #142130;
+  --sidebar-accent: #23374b;
+  --sidebar-accent-foreground: #eef3f6;
+  --sidebar-border: #23374b;
+  --sidebar-ring: #a9c9e0;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 35%);
+  --shadow-lg: 0 8px 24px rgb(0 0 0 / 40%);
+  --shadow-xl: 0 12px 32px rgb(0 0 0 / 45%);
+  --shadow-2xl: 0 16px 40px rgb(0 0 0 / 50%);
+}

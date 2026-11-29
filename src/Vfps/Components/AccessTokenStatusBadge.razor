@@ -5,11 +5,10 @@
 @inject IStringLocalizer<SharedResources> Localizer
 
 @*
-    A token's state as a single badge. Shared by the Access Tokens and Service Accounts pages,
-    which list the same rows for different owners and must never disagree about what they mean.
-
-    "Expiring soon" uses the same amber look as the CSV Jobs page's warnings rather than
-    BadgeVariant.Warning, whose colors aren't in the pre-built stylesheet - see wwwroot/app.css.
+    A token's state: a word with a small mark before it, the same treatment as a batch's status
+    (BatchStatusBadge.razor). Shared by the Access Tokens and Service Accounts pages, which list the
+    same rows for different owners and must never disagree about what they mean. Active is the
+    normal case and stays plain; expiring soon is amber, revoked red, expired muted.
 *@
 
 @{
@@ -18,21 +17,31 @@
 
 @if (Token.RevokedAt is not null)
 {
-    <BbBadge Variant="BadgeVariant.Destructive">@Localizer["App.AccessTokens.StatusRevoked"]</BbBadge>
+    <span class="status status-failed">
+        <span class="status-mark" aria-hidden="true"><LucideIcon Name="circle-x" Size="14" /></span>
+        @Localizer["App.AccessTokens.StatusRevoked"]
+    </span>
 }
 else if (!Token.IsActiveAt(now))
 {
-    <BbBadge Variant="BadgeVariant.Secondary">@Localizer["App.AccessTokens.StatusExpired"]</BbBadge>
+    <span class="status status-quiet">
+        <span class="status-mark" aria-hidden="true"><LucideIcon Name="clock" Size="14" /></span>
+        @Localizer["App.AccessTokens.StatusExpired"]
+    </span>
 }
 else if (Token.IsExpiringSoonAt(now, AuthorizationConfigOptions.Value.AccessTokens.ExpiryWarningPeriod))
 {
-    <BbBadge Variant="BadgeVariant.Outline" Class="badge-warning-amber">
+    <span class="status status-warning">
+        <span class="status-mark" aria-hidden="true"><LucideIcon Name="triangle-alert" Size="14" /></span>
         @Localizer["App.AccessTokens.StatusExpiringSoon"]
-    </BbBadge>
+    </span>
 }
 else
 {
-    <BbBadge Variant="BadgeVariant.Default">@Localizer["App.AccessTokens.StatusActive"]</BbBadge>
+    <span class="status">
+        <span class="status-mark" aria-hidden="true"><LucideIcon Name="check" Size="14" /></span>
+        @Localizer["App.AccessTokens.StatusActive"]
+    </span>
 }
 
 @code {

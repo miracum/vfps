@@ -56,7 +56,7 @@ public class BatchesTests(PlaywrightFixture fixture) : VfpsPageTestBase(fixture)
 
         var summary = Page.Locator("#fileFormatSummary");
         await Expect(Page.Locator("#delimiter")).ToBeHiddenAsync();
-        await Expect(summary).ToContainTextAsync("utf-8");
+        await Expect(summary).ToContainTextAsync("UTF-8");
 
         await Page.Locator(".file-format summary").ClickAsync();
         await FillInputAsync("#delimiter", ";");

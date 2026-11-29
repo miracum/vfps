@@ -21,8 +21,10 @@
    the screen on anything from a tablet to a small laptop. Plain links in a list, plus a sheet of
    the same links below the breakpoint in .main-nav's rule in wwwroot/app.css. *@
 <header class="bb:flex bb:h-16 bb:shrink-0 bb:items-center bb:gap-4 bb:border-b bb:bg-background bb:px-4">
-    <a href="/ui" class="bb:flex bb:shrink-0 bb:items-center bb:gap-2 bb:font-semibold">
-        <img src="img/logo.svg" alt="vfps" class="bb:h-6 bb:w-6 bb:shrink-0" />
+    @* The mark and the name together: the name is the link's text, so the image is decorative. *@
+    <a href="/ui" class="brand-link">
+        <img src="img/logo.svg" alt="" class="bb:h-6 bb:w-6 bb:shrink-0" />
+        <span>vfps</span>
     </a>
 
     <nav class="main-nav" aria-label="@Localizer["App.MainLayout.MainNavigation"]">
@@ -216,8 +218,8 @@
     </ErrorBoundary>
 </main>
 
-<footer class="bb:shrink-0 bb:border-t bb:px-4 bb:py-3 bb:text-center bb:text-xs bb:text-muted-foreground">
-    vfps v@(AppVersion)
+<footer class="page-footer">
+    <div class="content-width">vfps v@(AppVersion)</div>
 </footer>
 
 <BbToastProvider Position="ToastPosition.BottomRight" />

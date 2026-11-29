@@ -12,12 +12,17 @@
     so the whole tree is grouped in memory rather than costing a request per level.
 *@
 
-@* The icon in the label rather than through BbTreeItem's Icon parameter, which renders it with
-   role="img" and no way to mark it as decorative. *@
+@* Only a child carries a mark, the turn-down arrow that shows it hangs off the row above: a
+   database icon on every top-level row said nothing the page's own heading doesn't. In the label
+   rather than through BbTreeItem's Icon parameter, which renders it with role="img" and no way to
+   mark it as decorative. *@
 <BbTreeItem Value="@Node.Name" IsLeaf="@(Children.Count == 0)">
     <LabelTemplate>
         <span class="bb:flex bb:min-w-0 bb:items-center bb:gap-2">
-            <LucideIcon aria-hidden="true" Name="@Icon" Size="16" Class="bb:shrink-0 bb:text-muted-foreground" />
+            @if (Depth > 0)
+            {
+                <LucideIcon aria-hidden="true" Name="corner-down-right" Size="16" Class="bb:shrink-0 bb:text-muted-foreground" />
+            }
             <span data-namespace-label class="bb:truncate">@Node.Name</span>
         </span>
     </LabelTemplate>
@@ -62,8 +67,6 @@
     /// </summary>
     [Parameter]
     public IReadOnlySet<string> Ancestry { get; set; } = new HashSet<string>(StringComparer.Ordinal);
-
-    private string Icon => Depth == 0 ? "database" : "corner-down-right";
 
     private HashSet<string> NodeAncestry =>
         new(Ancestry, StringComparer.Ordinal) { Node.Name };

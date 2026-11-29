@@ -14,7 +14,7 @@
 
 <PageTitle>vfps</PageTitle>
 
-<div class="bb:mx-auto bb:space-y-6">
+<div class="home">
     @* Visually hidden rather than left out: the dashboard needs no title on screen, but a page
        without an h1 has no top-level heading for a screen reader to land on - and nothing for
        Routes.razor's FocusOnNavigate to move focus to after a navigation. *@
@@ -24,18 +24,45 @@
     {
         var now = DateTimeOffset.UtcNow;
 
-        <div class="stat-grid bb:grid bb:grid-cols-1 bb:gap-4 @StatGridClass(summary)">
+        @* What needs acting on comes first, ahead of the figures: it is the one part of this page
+           that asks something of the reader. Each kind has its own mark, so a failed batch doesn't
+           read like a token that merely expires next week. *@
+        @if (summary.Attention.Count > 0)
+        {
+            <section class="attention" data-testid="attention" aria-labelledby="attention-title">
+                <h2 id="attention-title" class="attention-title">@Localizer["App.Home.AttentionTitle"]</h2>
+                <ul>
+                    @foreach (var item in summary.Attention)
+                    {
+                        <li class="attention-item @AttentionClass(item.Kind)">
+                            <span class="attention-mark" aria-hidden="true">
+                                <LucideIcon Name="@AttentionIcon(item.Kind)" Size="16" />
+                            </span>
+                            <div class="bb:min-w-0">
+                                <a class="attention-link" href="@AttentionHref(item.Kind)">@AttentionText(item, now)</a>
+                                @if (item.ErrorMessage is not null)
+                                {
+                                    <p class="attention-detail" title="@item.ErrorMessage">@item.ErrorMessage</p>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @* The figures as a line of counted nouns - "9 namespaces", "311,313 pseudonyms" - each a
+           link to where it comes from, rather than a row of identical tiles. *@
+        <div class="figures">
             <HomeStatTile
-                Label="@Localizer["App.Nav.Namespaces"]"
                 Value="@summary.NamespaceCount.ToString("N0")"
-                Icon="database"
+                Label="@Plural(summary.NamespaceCount, "App.Home.Figure.Namespaces")"
                 Href="/ui/namespaces"
                 TestId="stat-namespaces"
             />
             <HomeStatTile
-                Label="@Localizer["App.Nav.Pseudonyms"]"
                 Value="@(summary.PseudonymTotal?.ToString("N0") ?? "—")"
-                Icon="fingerprint-pattern"
+                Label="@Plural(summary.PseudonymTotal ?? 0, "App.Home.Figure.Pseudonyms")"
                 Href="/ui/namespaces"
                 Caption="@PseudonymsCaption(summary, now)"
                 TestId="stat-pseudonyms"
@@ -43,9 +70,8 @@
             @if (summary.RecentJobs is not null)
             {
                 <HomeStatTile
-                    Label="@Localizer["App.Home.ActiveBatchesStat"]"
                     Value="@summary.ActiveJobCount.ToString("N0")"
-                    Icon="file-spreadsheet"
+                    Label="@Plural(summary.ActiveJobCount, "App.Home.Figure.ActiveBatches")"
                     Href="/ui/batches"
                     Caption="@Localizer["App.Home.ActiveBatchesCaption"]"
                     TestId="stat-batches"
@@ -54,9 +80,8 @@
             @if (summary.ActiveTokenCount is { } activeTokenCount)
             {
                 <HomeStatTile
-                    Label="@Localizer["App.Home.ActiveTokensStat"]"
                     Value="@activeTokenCount.ToString("N0")"
-                    Icon="key-round"
+                    Label="@Plural(activeTokenCount, "App.Home.Figure.ActiveTokens")"
                     Href="/ui/access-tokens"
                     Caption="@(summary.ExpiringTokenCount > 0
                         ? Localizer["App.Home.ExpiringTokensCaption", summary.ExpiringTokenCount]
@@ -65,36 +90,6 @@
                 />
             }
         </div>
-
-        @if (summary.Attention.Count > 0)
-        {
-            <BbAlert Variant="AlertVariant.Warning" data-testid="attention">
-                <Icon>
-                    <LucideIcon aria-hidden="true" Name="triangle-alert" Size="16" />
-                </Icon>
-                <ChildContent>
-                    <BbAlertTitle As="p">@Localizer["App.Home.AttentionTitle"]</BbAlertTitle>
-                    <BbAlertDescription>
-                        <ul class="bb:mt-2 bb:space-y-2">
-                            @foreach (var item in summary.Attention)
-                            {
-                                <li class="bb:min-w-0">
-                                    <a href="@AttentionHref(item.Kind)" class="bb:underline-offset-4 bb:hover:underline">
-                                        @AttentionText(item, now)
-                                    </a>
-                                    @if (item.ErrorMessage is not null)
-                                    {
-                                        <span class="bb:block bb:truncate bb:text-xs" title="@item.ErrorMessage">
-                                            @item.ErrorMessage
-                                        </span>
-                                    }
-                                </li>
-                            }
-                        </ul>
-                    </BbAlertDescription>
-                </ChildContent>
-            </BbAlert>
-        }
 
         @* grid-cols-1 rather than the implicit single column: that one is sized to its content, so a
            long namespace description or job name would push the cards off a narrow screen. *@
@@ -108,10 +103,7 @@
                             <SectionTitle>@Localizer["App.Nav.Namespaces"]</SectionTitle>
                             <BbCardDescription>@Localizer["App.Home.NamespacesDescription"]</BbCardDescription>
                         </div>
-                        <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="bb:shrink-0" Href="/ui/namespaces">
-                            @Localizer["App.Home.ViewAll"]
-                            <LucideIcon aria-hidden="true" Name="arrow-right" Size="14" />
-                        </BbButton>
+                        <a class="section-link" href="/ui/namespaces">@Localizer["App.Home.ViewAll"]</a>
                     </div>
                 </BbCardHeader>
                 <BbCardContent>
@@ -131,35 +123,23 @@
                     }
                     else
                     {
-                        <BbItemGroup>
+                        <ul class="home-list">
                             @foreach (var ns in summary.TopNamespaces)
                             {
-                                @* BbItemGroup is role="list"; a link can't be its item directly. *@
-                                <div role="listitem">
-                                <BbItem
-                                    AsChild="a"
-                                    Href="@($"/ui/namespaces/{Uri.EscapeDataString(ns.Name)}/pseudonyms")"
-                                    Size="ItemSize.Sm"
-                                >
-                                    <BbItemMedia Variant="ItemMediaVariant.Icon">
-                                        <LucideIcon aria-hidden="true" Name="database" Size="16" />
-                                    </BbItemMedia>
-                                    <BbItemContent Class="bb:min-w-0">
-                                        <BbItemTitle>@ns.Name</BbItemTitle>
-                                        @if (!string.IsNullOrWhiteSpace(ns.Description))
-                                        {
-                                            <BbItemDescription>@ns.Description</BbItemDescription>
-                                        }
-                                    </BbItemContent>
-                                    <BbItemActions>
-                                        <span class="bb:text-sm bb:tabular-nums bb:text-muted-foreground">
-                                            @(ns.PseudonymCount?.ToString("N0") ?? "—")
+                                <li>
+                                    <a href="@($"/ui/namespaces/{Uri.EscapeDataString(ns.Name)}/pseudonyms")">
+                                        <span class="home-list-text">
+                                            <span class="home-list-title">@ns.Name</span>
+                                            @if (!string.IsNullOrWhiteSpace(ns.Description))
+                                            {
+                                                <span class="home-list-meta">@ns.Description</span>
+                                            }
                                         </span>
-                                    </BbItemActions>
-                                </BbItem>
-                                </div>
+                                        <span class="home-list-figure">@(ns.PseudonymCount?.ToString("N0") ?? "—")</span>
+                                    </a>
+                                </li>
                             }
-                        </BbItemGroup>
+                        </ul>
                     }
                 </BbCardContent>
             </BbCard>
@@ -177,10 +157,7 @@
                                         : Localizer["App.Home.RecentBatchesDescription"])
                                 </BbCardDescription>
                             </div>
-                            <BbButton Variant="ButtonVariant.Ghost" Size="ButtonSize.Small" Class="bb:shrink-0" Href="/ui/batches">
-                                @Localizer["App.Home.ViewAll"]
-                                <LucideIcon aria-hidden="true" Name="arrow-right" Size="14" />
-                            </BbButton>
+                            <a class="section-link" href="/ui/batches">@Localizer["App.Home.ViewAll"]</a>
                         </div>
                     </BbCardHeader>
                     <BbCardContent>
@@ -204,31 +181,29 @@
                         }
                         else
                         {
-                            <BbItemGroup>
+                            <ul class="home-list">
                                 @foreach (var job in recentJobs)
                                 {
-                                    <div role="listitem">
-                                    <BbItem AsChild="a" Href="/ui/batches" Size="ItemSize.Sm" Class="recent-batch">
-                                        <BbItemMedia Variant="ItemMediaVariant.Icon">
-                                            <LucideIcon aria-hidden="true" Name="file-spreadsheet" Size="16" />
-                                        </BbItemMedia>
-                                        <BbItemContent Class="recent-batch-text bb:min-w-0">
-                                            <BbItemTitle Class="bb:truncate">@(job.Subject ?? "—")</BbItemTitle>
-                                            <BbItemDescription>
-                                                @BatchDisplay.DirectionLabel(job.Direction, Localizer) · @job.CreatedAt.Humanize(now)
-                                            </BbItemDescription>
-                                        </BbItemContent>
-                                        <BbItemActions Class="recent-batch-status">
-                                            @if (job.Status == PseudonymizationJobStatus.Running && job.ProgressPercent is { } progress)
-                                            {
-                                                <BbProgress Value="@BatchDisplay.ProgressValue(progress)" Class="bb:w-16" aria-label="@Localizer["App.Batches.Progress"]" />
-                                            }
-                                            <BatchStatusBadge Status="job.Status" />
-                                        </BbItemActions>
-                                    </BbItem>
-                                    </div>
+                                    <li>
+                                        <a href="/ui/batches">
+                                            <span class="home-list-text">
+                                                <span class="home-list-title bb:truncate">@(job.Subject ?? "—")</span>
+                                                <span class="home-list-meta meta-row">
+                                                    <span>@BatchDisplay.DirectionLabel(job.Direction, Localizer)</span>
+                                                    <span>@job.CreatedAt.Humanize(now)</span>
+                                                </span>
+                                            </span>
+                                            <span class="recent-batch-status">
+                                                @if (job.Status == PseudonymizationJobStatus.Running && job.ProgressPercent is { } progress)
+                                                {
+                                                    <BbProgress Value="@BatchDisplay.ProgressValue(progress)" Class="bb:w-16" aria-label="@Localizer["App.Batches.Progress"]" />
+                                                }
+                                                <BatchStatusBadge Status="job.Status" />
+                                            </span>
+                                        </a>
+                                    </li>
                                 }
-                            </BbItemGroup>
+                            </ul>
                         }
                     </BbCardContent>
                 </BbCard>
@@ -416,19 +391,21 @@
             ].Value
         : null;
 
-    private static string StatGridClass(HomeSummary summary)
-    {
-        var tiles = 2 + (summary.RecentJobs is null ? 0 : 1) + (summary.ActiveTokenCount is null ? 0 : 1);
+    // A counted noun, singular for exactly one: "1 namespace", "9 namespaces". Two keys per noun
+    // rather than a pluralization library, as English and German both only need the two forms.
+    private string Plural(long count, string key) =>
+        Localizer[count == 1 ? $"{key}.One" : $"{key}.Other"].Value;
 
-        // Never more than two side by side below lg: a large pseudonym count wouldn't fit a third
-        // of a small screen.
-        return tiles switch
+    private static string AttentionClass(AttentionKind kind) =>
+        kind == AttentionKind.JobFailed ? "attention-failed" : "attention-warning";
+
+    private static string AttentionIcon(AttentionKind kind) =>
+        kind switch
         {
-            4 => "bb:sm:grid-cols-2 bb:lg:grid-cols-4",
-            3 => "bb:sm:grid-cols-2 bb:lg:grid-cols-3",
-            _ => "bb:sm:grid-cols-2",
+            AttentionKind.JobFailed => "circle-x",
+            AttentionKind.JobStalled => "triangle-alert",
+            _ => "clock",
         };
-    }
 
     private string AttentionText(AttentionItem item, DateTimeOffset now)
     {
