@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/miracum/vfps/compare/v1.30.0...v1.31.0) (2026-11-29)
+
+
+### Features
+
+* **ui:** ui overhaul ([#452](https://github.com/miracum/vfps/issues/452)) ([0870c43](https://github.com/miracum/vfps/commit/0870c43c1986331a83417cbf81cc072a19f91b55))
+
 ## [1.30.0](https://github.com/miracum/vfps/compare/v1.29.2...v1.30.0) (2026-11-22)
 
 
