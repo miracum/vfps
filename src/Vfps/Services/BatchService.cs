@@ -1,7 +1,6 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Vfps.AppServices;
-using Vfps.Authorization;
 using Vfps.CsvProcessing;
 using Vfps.Data.Models;
 using Vfps.Protos;
@@ -29,65 +28,52 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
             ? null
             : request.OriginalFileName;
 
-        try
+        switch (request.KindCase)
         {
-            switch (request.KindCase)
+            case BatchServiceCreateRequest.KindOneofCase.Export:
             {
-                case BatchServiceCreateRequest.KindOneofCase.Export:
+                var spec = request.Export;
+                if (string.IsNullOrEmpty(spec.Namespace))
                 {
-                    var spec = request.Export;
-                    if (string.IsNullOrEmpty(spec.Namespace))
-                    {
-                        throw InvalidArgument("export.namespace is required.");
-                    }
-
-                    var (encoding, delimiter, _) = ResolveFormat(spec.Format);
-                    var job = await jobAppService.CreateExportJobAsync(
-                        new CreateCsvExportJobRequest(
-                            spec.Namespace,
-                            encoding,
-                            delimiter,
-                            OrDefault(spec.OriginalValueColumn, CsvNamespaceColumns.OriginalValue),
-                            OrDefault(spec.PseudonymValueColumn, CsvNamespaceColumns.PseudonymValue)
-                        ),
-                        user,
-                        context.CancellationToken
-                    );
-
-                    return new BatchServiceCreateResponse { Batch = ToProto(job) };
+                    throw InvalidArgument("export.namespace is required.");
                 }
 
-                case BatchServiceCreateRequest.KindOneofCase.Transform:
-                case BatchServiceCreateRequest.KindOneofCase.Import:
-                {
-                    var (job, upload) = await jobAppService.CreateJobAsync(
-                        request.KindCase == BatchServiceCreateRequest.KindOneofCase.Transform
-                            ? ToTransformRequest(request.Transform, originalFileName)
-                            : ToImportRequest(request.Import, originalFileName),
-                        user,
-                        context.CancellationToken
-                    );
+                var (encoding, delimiter, _) = ResolveFormat(spec.Format);
+                var job = await jobAppService.CreateExportJobAsync(
+                    new CreateCsvExportJobRequest(
+                        spec.Namespace,
+                        encoding,
+                        delimiter,
+                        OrDefault(spec.OriginalValueColumn, CsvNamespaceColumns.OriginalValue),
+                        OrDefault(spec.PseudonymValueColumn, CsvNamespaceColumns.PseudonymValue)
+                    ),
+                    user,
+                    context.CancellationToken
+                );
 
-                    return new BatchServiceCreateResponse
-                    {
-                        Batch = ToProto(job),
-                        Upload = ToProto(upload),
-                    };
-                }
-
-                default:
-                    throw InvalidArgument(
-                        "Exactly one of transform, import or export must be set."
-                    );
+                return new BatchServiceCreateResponse { Batch = ToProto(job) };
             }
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
+
+            case BatchServiceCreateRequest.KindOneofCase.Transform:
+            case BatchServiceCreateRequest.KindOneofCase.Import:
+            {
+                var (job, upload) = await jobAppService.CreateJobAsync(
+                    request.KindCase == BatchServiceCreateRequest.KindOneofCase.Transform
+                        ? ToTransformRequest(request.Transform, originalFileName)
+                        : ToImportRequest(request.Import, originalFileName),
+                    user,
+                    context.CancellationToken
+                );
+
+                return new BatchServiceCreateResponse
+                {
+                    Batch = ToProto(job),
+                    Upload = ToProto(upload),
+                };
+            }
+
+            default:
+                throw InvalidArgument("Exactly one of transform, import or export must be set.");
         }
     }
 
@@ -100,23 +86,20 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
         var batchId = ParseBatchId(request.BatchId);
         var user = context.GetUser();
 
-        return await TranslateErrorsAsync(async () =>
+        var job = await jobAppService.PollAsync(batchId, user, context.CancellationToken);
+        var response = new BatchServiceGetResponse { Batch = ToProto(job) };
+
+        if (job.Status == PseudonymizationJobStatus.Completed)
         {
-            var job = await jobAppService.PollAsync(batchId, user, context.CancellationToken);
-            var response = new BatchServiceGetResponse { Batch = ToProto(job) };
+            var download = await jobAppService.GetDownloadUrlAsync(
+                batchId,
+                user,
+                context.CancellationToken
+            );
+            response.Download = ToProto(download);
+        }
 
-            if (job.Status == PseudonymizationJobStatus.Completed)
-            {
-                var download = await jobAppService.GetDownloadUrlAsync(
-                    batchId,
-                    user,
-                    context.CancellationToken
-                );
-                response.Download = ToProto(download);
-            }
-
-            return response;
-        });
+        return response;
     }
 
     /// <inheritdoc/>
@@ -130,22 +113,19 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
             throw InvalidArgument("page_size must not be negative.");
         }
 
-        return await TranslateErrorsAsync(async () =>
-        {
-            var page = await jobAppService.ListPageAsync(
-                context.GetUser(),
-                request.PageSize,
-                request.PageToken,
-                context.CancellationToken
-            );
+        var page = await jobAppService.ListPageAsync(
+            context.GetUser(),
+            request.PageSize,
+            request.PageToken,
+            context.CancellationToken
+        );
 
-            var response = new BatchServiceListResponse
-            {
-                NextPageToken = page.NextPageToken ?? string.Empty,
-            };
-            response.Batches.AddRange(page.Jobs.Select(ToProto));
-            return response;
-        });
+        var response = new BatchServiceListResponse
+        {
+            NextPageToken = page.NextPageToken ?? string.Empty,
+        };
+        response.Batches.AddRange(page.Jobs.Select(ToProto));
+        return response;
     }
 
     /// <inheritdoc/>
@@ -157,11 +137,8 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
         var batchId = ParseBatchId(request.BatchId);
         var user = context.GetUser();
 
-        return await TranslateErrorsAsync(async () =>
-        {
-            var job = await jobAppService.CancelAsync(batchId, user, context.CancellationToken);
-            return new BatchServiceCancelResponse { Batch = ToProto(job) };
-        });
+        var job = await jobAppService.CancelAsync(batchId, user, context.CancellationToken);
+        return new BatchServiceCancelResponse { Batch = ToProto(job) };
     }
 
     /// <inheritdoc/>
@@ -172,35 +149,8 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
     {
         var batchId = ParseBatchId(request.BatchId);
 
-        return await TranslateErrorsAsync(async () =>
-        {
-            await jobAppService.DeleteAsync(batchId, context.GetUser(), context.CancellationToken);
-            return new BatchServiceDeleteResponse();
-        });
-    }
-
-    private static async Task<T> TranslateErrorsAsync<T>(Func<Task<T>> action)
-    {
-        try
-        {
-            return await action();
-        }
-        catch (PseudonymizationJobNotFoundException ex)
-        {
-            throw new RpcException(new Status(StatusCode.NotFound, ex.Message));
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (InvalidOperationException ex)
-        {
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
+        await jobAppService.DeleteAsync(batchId, context.GetUser(), context.CancellationToken);
+        return new BatchServiceDeleteResponse();
     }
 
     private static CreateCsvJobRequest ToTransformRequest(
@@ -328,13 +278,9 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
         var delimiter = OrDefault(format?.Delimiter, DefaultDelimiter);
         var hasHeaderRow = format is null || !format.HasHasHeaderRow || format.HasHeaderRow;
 
-        try
+        if (!CsvJobFormat.TryParseDelimiter(delimiter, out _))
         {
-            CsvJobFormat.ParseDelimiter(delimiter);
-        }
-        catch (InvalidOperationException ex)
-        {
-            throw InvalidArgument($"format.delimiter: {ex.Message}");
+            throw InvalidArgument($"format.delimiter: {CsvJobFormat.InvalidDelimiterMessage}");
         }
 
         return (encoding, delimiter, hasHeaderRow);

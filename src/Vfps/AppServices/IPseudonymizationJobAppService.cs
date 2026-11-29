@@ -87,7 +87,7 @@ public interface IPseudonymizationJobAppService
     /// One page of <see cref="ListAsync"/>, newest first. <paramref name="pageToken"/> is the
     /// <see cref="PseudonymizationJobPage.NextPageToken"/> of the previous page, or null/empty for
     /// the first one; a <paramref name="pageSize"/> of 0 or less picks a default. Throws
-    /// <see cref="ArgumentException"/> for a token this service did not issue.
+    /// <see cref="InvalidArgumentException"/> for a token this service did not issue.
     /// </summary>
     Task<PseudonymizationJobPage> ListPageAsync(
         ClaimsPrincipal user,
@@ -135,7 +135,7 @@ public interface IPseudonymizationJobAppService
     /// Deletes a single job in a terminal state - the one-job counterpart of
     /// <see cref="ClearFinishedAsync"/>, leaving its S3 objects to the retention rule just the
     /// same. Requires the caller to be the job's creator, or an admin. Throws
-    /// <see cref="InvalidOperationException"/> for a job that is still awaiting its upload,
+    /// <see cref="PseudonymizationJobStateException"/> for a job that is still awaiting its upload,
     /// queued or running: deleting it would orphan a Hangfire job processing a row that no
     /// longer exists, so it must be cancelled first.
     /// </summary>
@@ -211,7 +211,15 @@ public static class CsvNamespaceColumns
 }
 
 public class PseudonymizationJobNotFoundException(Guid jobId)
-    : Exception($"The requested batch '{jobId}' does not exist.")
+    : VfpsException(VfpsErrorKind.NotFound, $"The requested batch '{jobId}' does not exist.")
 {
     public Guid JobId { get; } = jobId;
 }
+
+/// <summary>
+/// Thrown when a batch exists but isn't in a state that allows what was asked of it - downloading
+/// one that hasn't completed, deleting one that is still running, starting one whose input never
+/// arrived.
+/// </summary>
+public class PseudonymizationJobStateException(string message)
+    : VfpsException(VfpsErrorKind.FailedPrecondition, message);

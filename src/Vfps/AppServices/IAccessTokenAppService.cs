@@ -67,7 +67,7 @@ public interface IAccessTokenAppService
     /// Issues a personal access token for the caller, capturing the identity they hold right now
     /// - subject, verified email and roles.
     /// </summary>
-    /// <exception cref="ArgumentException">The label is blank, or the lifetime is out of range.</exception>
+    /// <exception cref="InvalidArgumentException">The label is blank, or the lifetime is out of range.</exception>
     /// <exception cref="Authorization.ForbiddenException">
     /// The caller is not a signed-in user: access tokens are off, authorization is off (so there
     /// is no identity to capture), the caller is a service account, or the request is itself
@@ -110,7 +110,7 @@ public interface IAccessTokenAppService
 
 /// <summary>Thrown when addressing a token that doesn't exist.</summary>
 public class AccessTokenNotFoundException(Guid id)
-    : Exception($"No access token with the id '{id}' exists.")
+    : VfpsException(VfpsErrorKind.NotFound, $"No access token with the id '{id}' exists.")
 {
     public Guid Id { get; } = id;
 }

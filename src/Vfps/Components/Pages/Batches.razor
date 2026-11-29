@@ -1222,11 +1222,7 @@ else
                 await StartUploadJobAsync(user);
             }
         }
-        catch (ForbiddenException ex)
-        {
-            _createError = ex.Message;
-        }
-        catch (InvalidOperationException ex)
+        catch (VfpsException ex)
         {
             _createError = ex.Message;
         }
@@ -1431,7 +1427,7 @@ else
     /// against: a job another tab already cancelled/cleared, or one that no longer exists
     /// (PseudonymizationJobNotFoundException), the caller no longer owning it
     /// (ForbiddenException), or a download requested before the job finished
-    /// (InvalidOperationException). Left uncaught, any of those propagates out of a Blazor
+    /// (PseudonymizationJobStateException). Left uncaught, any of those propagates out of a Blazor
     /// @onclick handler as an unhandled exception, which is fatal to the whole circuit - not just
     /// this one action - exactly the failure mode StartUploadJobAsync's own JS interop call had
     /// to be fixed for.
@@ -1447,12 +1443,7 @@ else
         {
             await action();
         }
-        catch (Exception ex)
-            when (ex
-                is ForbiddenException
-                    or PseudonymizationJobNotFoundException
-                    or InvalidOperationException
-            )
+        catch (VfpsException ex)
         {
             Toast.Error(ex.Message, Localizer["App.Batches.BatchActionFailedTitle"].Value);
         }

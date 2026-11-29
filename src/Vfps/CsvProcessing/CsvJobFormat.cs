@@ -64,28 +64,39 @@ internal static class CsvJobFormat
             ValidateFieldCount = false,
         };
 
+    /// <summary>Why <see cref="TryParseDelimiter"/> refused a delimiter, worded for whoever chose it.</summary>
+    public const string InvalidDelimiterMessage =
+        "The delimiter must be a single ASCII character or a tab, and not a double quote.";
+
     /// <summary>
     /// A job's delimiter as the one character CsvHelper takes: printable ASCII or a tab, and not
-    /// the quote. Called when a job is created, so a bad one is an error the person creating it
-    /// sees rather than a job that fails later; an InvalidOperationException because that is what
-    /// the job form shows to them. The same check guards a job already stored with a delimiter
-    /// from before this limit existed, which then fails like any other unprocessable job.
+    /// the quote. Checked when a job is created, so a bad one is an error the person creating it
+    /// sees rather than a job that fails later.
     /// </summary>
-    public static char ParseDelimiter(string delimiter)
+    public static bool TryParseDelimiter(string delimiter, out char character)
     {
         if (
-            delimiter is [var character]
-            && (character == '\t' || character is >= ' ' and <= '~')
-            && character != '"'
+            delimiter is [var single]
+            && (single == '\t' || single is >= ' ' and <= '~')
+            && single != '"'
         )
         {
-            return character;
+            character = single;
+            return true;
         }
 
-        throw new InvalidOperationException(
-            "The delimiter must be a single ASCII character or a tab, and not a double quote."
-        );
+        character = default;
+        return false;
     }
+
+    /// <summary>
+    /// <see cref="TryParseDelimiter"/> for a job already stored, where a delimiter from before
+    /// this limit existed fails the job like any other unprocessable one.
+    /// </summary>
+    public static char ParseDelimiter(string delimiter) =>
+        TryParseDelimiter(delimiter, out var character)
+            ? character
+            : throw new InvalidOperationException(InvalidDelimiterMessage);
 
     /// <summary>
     /// How much of the input object to pull per read of the underlying stream.

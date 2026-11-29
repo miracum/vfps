@@ -36,7 +36,10 @@ public class NamespaceAppService(
         // address it in a URL and no per-namespace access grant can name it.
         if (string.IsNullOrWhiteSpace(namespaceToCreate.Name))
         {
-            throw new ArgumentException("A namespace name is required.", nameof(namespaceToCreate));
+            throw new InvalidArgumentException(
+                "A namespace name is required.",
+                nameof(namespaceToCreate)
+            );
         }
 
         // An external namespace stores its pseudonyms verbatim, so there is no length to speak of.
@@ -47,9 +50,9 @@ public class NamespaceAppService(
             )
         )
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(namespaceToCreate),
-                "Pseudonym length must be larger than 0."
+            throw new InvalidArgumentException(
+                "Pseudonym length must be larger than 0.",
+                nameof(namespaceToCreate)
             );
         }
 
@@ -75,7 +78,7 @@ public class NamespaceAppService(
             )
         )
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 $"The '{namespaceToCreate.PseudonymGenerationMethod}' pseudonym generation method "
                     + "derives the pseudonym from the original value, so a value has exactly one "
                     + "pseudonym. It cannot be combined with allowing multiple pseudonyms per "
@@ -92,10 +95,10 @@ public class NamespaceAppService(
         );
         if (fixedLength is not null && namespaceToCreate.PseudonymLength != fixedLength)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(namespaceToCreate),
+            throw new InvalidArgumentException(
                 $"The '{namespaceToCreate.PseudonymGenerationMethod}' pseudonym generation "
-                    + $"method requires a pseudonym length of exactly {fixedLength}."
+                    + $"method requires a pseudonym length of exactly {fixedLength}.",
+                nameof(namespaceToCreate)
             );
         }
 
@@ -109,7 +112,7 @@ public class NamespaceAppService(
         );
         if (patternError is not null)
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 $"The original value validation regex '{namespaceToCreate.OriginalValueValidationRegex}' "
                     + $"is not a valid regular expression: {patternError}",
                 nameof(namespaceToCreate)
@@ -125,7 +128,7 @@ public class NamespaceAppService(
             && string.IsNullOrEmpty(namespaceToCreate.ParentName)
         )
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "A parent validation mode requires a parent namespace to validate against.",
                 nameof(namespaceToCreate)
             );
@@ -138,7 +141,7 @@ public class NamespaceAppService(
             // rule can't silently introduce a one-node cycle.
             if (namespaceToCreate.ParentName == namespaceToCreate.Name)
             {
-                throw new ArgumentException(
+                throw new InvalidArgumentException(
                     "A namespace cannot be its own parent.",
                     nameof(namespaceToCreate)
                 );
@@ -265,7 +268,7 @@ public class NamespaceAppService(
         );
         if (patternError is not null)
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 $"The original value validation regex '{originalValueValidationRegex}' "
                     + $"is not a valid regular expression: {patternError}",
                 nameof(originalValueValidationRegex)

@@ -1,9 +1,7 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Vfps.AppServices;
-using Vfps.Authorization;
 using Vfps.Protos;
-using Vfps.PseudonymGenerators;
 
 namespace Vfps.Services;
 
@@ -19,61 +17,13 @@ public class PseudonymService(IPseudonymAppService pseudonymAppService)
     {
         var count = request.HasCount ? request.Count : 1;
 
-        IReadOnlyList<Data.Models.Pseudonym> upsertedPseudonyms;
-        try
-        {
-            upsertedPseudonyms = await pseudonymAppService.CreateAsync(
-                request.Namespace,
-                request.OriginalValue,
-                count,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Namespace } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (OriginalValueValidationException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (MultiplePseudonymsNotAllowedException ex)
-        {
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
-        catch (ParentPseudonymNotFoundException ex)
-        {
-            // FailedPrecondition rather than the InvalidArgument used for a regex mismatch: the
-            // value can be perfectly well-formed and simply absent from the parent namespace.
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
-        catch (PseudonymGenerationMethodNotSupportedException ex)
-        {
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
-        catch (PseudonymUpsertFailedException ex)
-        {
-            var metadata = new Metadata { { "Namespace", request.Namespace } };
-
-            throw new RpcException(new Status(StatusCode.Internal, ex.Message), metadata);
-        }
+        var upsertedPseudonyms = await pseudonymAppService.CreateAsync(
+            request.Namespace,
+            request.OriginalValue,
+            count,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         var response = new PseudonymServiceCreateResponse
         {
@@ -106,65 +56,13 @@ public class PseudonymService(IPseudonymAppService pseudonymAppService)
             requestId = parsed;
         }
 
-        Data.Models.Pseudonym appended;
-        try
-        {
-            appended = await pseudonymAppService.AppendAsync(
-                request.Namespace,
-                request.OriginalValue,
-                requestId,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Namespace } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (OriginalValueValidationException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (MultiplePseudonymsNotAllowedException ex)
-        {
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
-        catch (ParentPseudonymNotFoundException ex)
-        {
-            // FailedPrecondition for the same reason as in Create.
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
-        catch (PseudonymGenerationMethodNotSupportedException ex)
-        {
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
-        catch (AppendRequestIdConflictException ex)
-        {
-            // A client bug - the same id for two different requests - that retrying won't fix.
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (PseudonymUpsertFailedException ex)
-        {
-            var metadata = new Metadata { { "Namespace", request.Namespace } };
-
-            throw new RpcException(new Status(StatusCode.Internal, ex.Message), metadata);
-        }
+        var appended = await pseudonymAppService.AppendAsync(
+            request.Namespace,
+            request.OriginalValue,
+            requestId,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new PseudonymServiceAppendResponse { Pseudonym = ToProto(appended) };
     }
@@ -175,60 +73,13 @@ public class PseudonymService(IPseudonymAppService pseudonymAppService)
         ServerCallContext context
     )
     {
-        Data.Models.Pseudonym imported;
-        try
-        {
-            imported = await pseudonymAppService.ImportAsync(
-                request.Namespace,
-                request.OriginalValue,
-                request.PseudonymValue,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Namespace } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (OriginalValueValidationException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (NamespaceNotExternalException ex)
-        {
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
-        catch (ParentPseudonymNotFoundException ex)
-        {
-            // FailedPrecondition for the same reason as in Create.
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
-        catch (PseudonymConflictException ex)
-        {
-            throw new RpcException(new Status(StatusCode.AlreadyExists, ex.Message));
-        }
-        catch (PseudonymUpsertFailedException ex)
-        {
-            var metadata = new Metadata { { "Namespace", request.Namespace } };
-
-            throw new RpcException(new Status(StatusCode.Internal, ex.Message), metadata);
-        }
+        var imported = await pseudonymAppService.ImportAsync(
+            request.Namespace,
+            request.OriginalValue,
+            request.PseudonymValue,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new PseudonymServiceImportResponse { Pseudonym = ToProto(imported) };
     }
@@ -239,40 +90,12 @@ public class PseudonymService(IPseudonymAppService pseudonymAppService)
         ServerCallContext context
     )
     {
-        IReadOnlyList<Data.Models.Pseudonym> pseudonyms;
-        try
-        {
-            pseudonyms = await pseudonymAppService.ResolveAsync(
-                request.Namespace,
-                request.OriginalValue,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Namespace } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (OriginalValueValidationException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
+        var pseudonyms = await pseudonymAppService.ResolveAsync(
+            request.Namespace,
+            request.OriginalValue,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         if (pseudonyms.Count == 0)
         {
@@ -316,20 +139,12 @@ public class PseudonymService(IPseudonymAppService pseudonymAppService)
         ServerCallContext context
     )
     {
-        Data.Models.Pseudonym? pseudonym;
-        try
-        {
-            pseudonym = await pseudonymAppService.ReverseLookupAsync(
-                request.Namespace,
-                request.PseudonymValue,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
+        var pseudonym = await pseudonymAppService.ReverseLookupAsync(
+            request.Namespace,
+            request.PseudonymValue,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         if (pseudonym is null)
         {
@@ -357,39 +172,14 @@ public class PseudonymService(IPseudonymAppService pseudonymAppService)
         ServerCallContext context
     )
     {
-        PseudonymPageDto page;
-        try
-        {
-            page = await pseudonymAppService.ListAsync(
-                request.Namespace,
-                request.PageSize,
-                request.PageToken,
-                request.IncludeTotalSize,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Namespace } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            // An unreadable page_token - see PseudonymAppService.DecodeCursor.
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
+        var page = await pseudonymAppService.ListAsync(
+            request.Namespace,
+            request.PageSize,
+            request.PageToken,
+            request.IncludeTotalSize,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         var response = new PseudonymServiceListResponse
         {

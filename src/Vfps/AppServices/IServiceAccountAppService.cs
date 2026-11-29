@@ -31,7 +31,7 @@ public interface IServiceAccountAppService
     /// the same shape a Kubernetes object or an OIDC client id has, so it reads unambiguously in
     /// a log line and in the grants table next to role names and email addresses.
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="name"/> is blank or malformed.</exception>
+    /// <exception cref="InvalidArgumentException"><paramref name="name"/> is blank or malformed.</exception>
     /// <exception cref="ServiceAccountAlreadyExistsException">That name is taken.</exception>
     Task<ServiceAccount> CreateAsync(
         string name,
@@ -53,14 +53,17 @@ public interface IServiceAccountAppService
 
 /// <summary>Thrown when creating a service account whose name is already taken.</summary>
 public class ServiceAccountAlreadyExistsException(string name)
-    : Exception($"A service account named '{name}' already exists.")
+    : VfpsException(
+        VfpsErrorKind.AlreadyExists,
+        $"A service account named '{name}' already exists."
+    )
 {
     public string Name { get; } = name;
 }
 
 /// <summary>Thrown when addressing a service account that doesn't exist.</summary>
 public class ServiceAccountNotFoundException(string name)
-    : Exception($"No service account named '{name}' exists.")
+    : VfpsException(VfpsErrorKind.NotFound, $"No service account named '{name}' exists.")
 {
     public string Name { get; } = name;
 }

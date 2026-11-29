@@ -1,5 +1,6 @@
 using Google.Protobuf;
 using Grpc.Core;
+using static Vfps.Tests.ServiceTests.Interception;
 
 namespace Vfps.Tests.ServiceTests;
 
@@ -25,7 +26,7 @@ public class PseudonymServiceTests : ServiceTestBase
             PseudonymValue = "notExisting",
         };
 
-        var act = () => sut.Get(request, TestServerCallContext.Create());
+        var act = () => Intercepted(sut.Get, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
         result.Which.StatusCode.Should().Be(StatusCode.NotFound);
@@ -40,7 +41,8 @@ public class PseudonymServiceTests : ServiceTestBase
             PseudonymValue = "existingPseudonym",
         };
 
-        var response = await sut.Get(
+        var response = await Intercepted(
+            sut.Get,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -58,7 +60,8 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = "an original value",
         };
 
-        var response = await sut.Resolve(
+        var response = await Intercepted(
+            sut.Resolve,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -77,7 +80,7 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = "never stored",
         };
 
-        var act = () => sut.Resolve(request, TestServerCallContext.Create());
+        var act = () => Intercepted(sut.Resolve, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
         result.Which.StatusCode.Should().Be(StatusCode.NotFound);
@@ -98,7 +101,7 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = "never stored",
         };
 
-        var act = () => sut.Resolve(request, TestServerCallContext.Create());
+        var act = () => Intercepted(sut.Resolve, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
         result
@@ -116,7 +119,7 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = "an original value",
         };
 
-        var act = () => sut.Resolve(request, TestServerCallContext.Create());
+        var act = () => Intercepted(sut.Resolve, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
         result.Which.StatusCode.Should().Be(StatusCode.NotFound);
@@ -131,7 +134,7 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = "   ",
         };
 
-        var act = () => sut.Resolve(request, TestServerCallContext.Create());
+        var act = () => Intercepted(sut.Resolve, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
         result.Which.StatusCode.Should().Be(StatusCode.InvalidArgument);
@@ -146,7 +149,8 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = nameof(Create_ShouldSaveNewPseudonym),
         };
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -173,7 +177,8 @@ public class PseudonymServiceTests : ServiceTestBase
             ),
         };
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -193,7 +198,8 @@ public class PseudonymServiceTests : ServiceTestBase
             Count = 3,
         };
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -219,7 +225,9 @@ public class PseudonymServiceTests : ServiceTestBase
             Count = 2,
         };
 
-        await sut.Invoking(async s => await s.Create(request, TestServerCallContext.Create()))
+        await sut.Invoking(async s =>
+                await Intercepted(s.Create, request, TestServerCallContext.Create())
+            )
             .Should()
             .ThrowAsync<RpcException>()
             .Where(e => e.StatusCode == StatusCode.FailedPrecondition);
@@ -229,7 +237,8 @@ public class PseudonymServiceTests : ServiceTestBase
     public async Task Append_OnMultiPsnNamespace_ShouldReturnOnlyTheAppendedPseudonym()
     {
         var originalValue = nameof(Append_OnMultiPsnNamespace_ShouldReturnOnlyTheAppendedPseudonym);
-        var created = await sut.Create(
+        var created = await Intercepted(
+            sut.Create,
             new PseudonymServiceCreateRequest
             {
                 Namespace = "multiPsnNamespace",
@@ -239,7 +248,8 @@ public class PseudonymServiceTests : ServiceTestBase
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
 
-        var response = await sut.Append(
+        var response = await Intercepted(
+            sut.Append,
             new PseudonymServiceAppendRequest
             {
                 Namespace = "multiPsnNamespace",
@@ -266,7 +276,9 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = nameof(Append_OnOrdinaryNamespace_ShouldThrowFailedPrecondition),
         };
 
-        await sut.Invoking(async s => await s.Append(request, TestServerCallContext.Create()))
+        await sut.Invoking(async s =>
+                await Intercepted(s.Append, request, TestServerCallContext.Create())
+            )
             .Should()
             .ThrowAsync<RpcException>()
             .Where(e => e.StatusCode == StatusCode.FailedPrecondition);
@@ -281,7 +293,9 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = nameof(Append_WithNonExistingNamespace_ShouldThrowNotFoundError),
         };
 
-        await sut.Invoking(async s => await s.Append(request, TestServerCallContext.Create()))
+        await sut.Invoking(async s =>
+                await Intercepted(s.Append, request, TestServerCallContext.Create())
+            )
             .Should()
             .ThrowAsync<RpcException>()
             .Where(e => e.StatusCode == StatusCode.NotFound);
@@ -296,7 +310,9 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = nameof(Create_WithNonExistingNamespace_ShouldThrowNotFoundError),
         };
 
-        await sut.Invoking(async s => await s.Create(request, TestServerCallContext.Create()))
+        await sut.Invoking(async s =>
+                await Intercepted(s.Create, request, TestServerCallContext.Create())
+            )
             .Should()
             .ThrowAsync<RpcException>()
             .Where(e => e.StatusCode == StatusCode.NotFound);
@@ -311,7 +327,9 @@ public class PseudonymServiceTests : ServiceTestBase
             OriginalValue = "   ",
         };
 
-        await sut.Invoking(async s => await s.Create(request, TestServerCallContext.Create()))
+        await sut.Invoking(async s =>
+                await Intercepted(s.Create, request, TestServerCallContext.Create())
+            )
             .Should()
             .ThrowAsync<RpcException>()
             .Where(e => e.StatusCode == StatusCode.InvalidArgument);
@@ -328,7 +346,8 @@ public class PseudonymServiceTests : ServiceTestBase
             ),
         };
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -338,7 +357,8 @@ public class PseudonymServiceTests : ServiceTestBase
             .Should()
             .HaveCount(1);
 
-        response = await sut.Create(
+        response = await Intercepted(
+            sut.Create,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -348,7 +368,8 @@ public class PseudonymServiceTests : ServiceTestBase
             .Should()
             .HaveCount(1);
 
-        response = await sut.Create(
+        response = await Intercepted(
+            sut.Create,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -364,7 +385,8 @@ public class PseudonymServiceTests : ServiceTestBase
     {
         var request = new PseudonymServiceListRequest { Namespace = "emptyNamespace" };
 
-        var response = await sut.List(
+        var response = await Intercepted(
+            sut.List,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -378,7 +400,9 @@ public class PseudonymServiceTests : ServiceTestBase
     {
         var request = new PseudonymServiceListRequest { Namespace = "nonExistingNamespace" };
 
-        await sut.Invoking(async s => await s.List(request, TestServerCallContext.Create()))
+        await sut.Invoking(async s =>
+                await Intercepted(s.List, request, TestServerCallContext.Create())
+            )
             .Should()
             .ThrowAsync<RpcException>()
             .Where(e => e.StatusCode == StatusCode.NotFound);
@@ -389,7 +413,8 @@ public class PseudonymServiceTests : ServiceTestBase
     {
         var request = new PseudonymServiceListRequest { Namespace = "existingNamespace" };
 
-        var response = await sut.List(
+        var response = await Intercepted(
+            sut.List,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -407,7 +432,8 @@ public class PseudonymServiceTests : ServiceTestBase
         // getter returns "" rather than null when the optional field is unset.
         var request = new PseudonymServiceListRequest { Namespace = "existingNamespace" };
 
-        var response = await sut.List(
+        var response = await Intercepted(
+            sut.List,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -431,7 +457,8 @@ public class PseudonymServiceTests : ServiceTestBase
                     nameof(List_WithMoreItemsThanPageSize_ShouldReturnAllPseudonymsViaPaging) + i,
             };
 
-            await sut.Create(
+            await Intercepted(
+                sut.Create,
                 createRequest,
                 TestServerCallContext.Create(
                     cancellationToken: TestContext.Current.CancellationToken
@@ -452,7 +479,8 @@ public class PseudonymServiceTests : ServiceTestBase
             PageSize = 5,
         };
 
-        var response = await sut.List(
+        var response = await Intercepted(
+            sut.List,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -468,7 +496,8 @@ public class PseudonymServiceTests : ServiceTestBase
         {
             request.PageToken = response.NextPageToken;
 
-            response = await sut.List(
+            response = await Intercepted(
+                sut.List,
                 request,
                 TestServerCallContext.Create(
                     cancellationToken: TestContext.Current.CancellationToken
@@ -490,7 +519,8 @@ public class PseudonymServiceTests : ServiceTestBase
         const string originalValue = "page-token-must-not-leak-this-original-value";
         await CreateInEmptyNamespaceAsync(originalValue, "page-token-second-value");
 
-        var response = await sut.List(
+        var response = await Intercepted(
+            sut.List,
             new PseudonymServiceListRequest { Namespace = "emptyNamespace", PageSize = 1 },
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -521,7 +551,8 @@ public class PseudonymServiceTests : ServiceTestBase
         );
 
         var act = () =>
-            sut.List(
+            Intercepted(
+                sut.List,
                 new PseudonymServiceListRequest
                 {
                     Namespace = "existingNamespace",
@@ -541,13 +572,15 @@ public class PseudonymServiceTests : ServiceTestBase
     {
         await CreateInEmptyNamespaceAsync("foreign-token-first", "foreign-token-second");
 
-        var response = await sut.List(
+        var response = await Intercepted(
+            sut.List,
             new PseudonymServiceListRequest { Namespace = "emptyNamespace", PageSize = 1 },
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
 
         var act = () =>
-            sut.List(
+            Intercepted(
+                sut.List,
                 new PseudonymServiceListRequest
                 {
                     Namespace = "existingNamespace",
@@ -568,7 +601,8 @@ public class PseudonymServiceTests : ServiceTestBase
         // Another replica reads the token through the same shared key ring.
         await CreateInEmptyNamespaceAsync("replica-token-first", "replica-token-second");
 
-        var first = await sut.List(
+        var first = await Intercepted(
+            sut.List,
             new PseudonymServiceListRequest { Namespace = "emptyNamespace", PageSize = 1 },
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -598,7 +632,8 @@ public class PseudonymServiceTests : ServiceTestBase
     {
         foreach (var originalValue in originalValues)
         {
-            await sut.Create(
+            await Intercepted(
+                sut.Create,
                 new PseudonymServiceCreateRequest
                 {
                     Namespace = "emptyNamespace",
@@ -621,11 +656,13 @@ public class PseudonymServiceTests : ServiceTestBase
             RequestId = Guid.NewGuid().ToString(),
         };
 
-        var first = await sut.Append(
+        var first = await Intercepted(
+            sut.Append,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
-        var retried = await sut.Append(
+        var retried = await Intercepted(
+            sut.Append,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -641,7 +678,8 @@ public class PseudonymServiceTests : ServiceTestBase
     )
     {
         var act = () =>
-            sut.Append(
+            Intercepted(
+                sut.Append,
                 new PseudonymServiceAppendRequest
                 {
                     Namespace = "multiPsnNamespace",
@@ -660,7 +698,8 @@ public class PseudonymServiceTests : ServiceTestBase
     public async Task Append_ReusingARequestIdForAnotherValue_ShouldThrowInvalidArgument()
     {
         var requestId = Guid.NewGuid().ToString();
-        await sut.Append(
+        await Intercepted(
+            sut.Append,
             new PseudonymServiceAppendRequest
             {
                 Namespace = "multiPsnNamespace",
@@ -671,7 +710,8 @@ public class PseudonymServiceTests : ServiceTestBase
         );
 
         var act = () =>
-            sut.Append(
+            Intercepted(
+                sut.Append,
                 new PseudonymServiceAppendRequest
                 {
                     Namespace = "multiPsnNamespace",

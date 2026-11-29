@@ -18,10 +18,8 @@ public interface INamespaceAppService
     /// OriginalValueValidationRegex populated - CreatedAt/LastUpdatedAt are set here. Requires
     /// admin access.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="Namespace.PseudonymLength"/> is invalid for the chosen generation method.
-    /// </exception>
-    /// <exception cref="ArgumentException">
+    /// <exception cref="InvalidArgumentException">
+    /// <see cref="Namespace.PseudonymLength"/> is invalid for the chosen generation method,
     /// <see cref="Namespace.OriginalValueValidationRegex"/> is set but not a valid regular
     /// expression, <see cref="Namespace.ParentName"/> is the namespace's own name, or
     /// <see cref="Namespace.ParentValidationMode"/> is set without a
@@ -79,7 +77,7 @@ public interface INamespaceAppService
     /// <see cref="IPseudonymAppService.ResolveAsync"/>).
     /// </summary>
     /// <exception cref="NamespaceNotFoundException">No namespace named <paramref name="namespaceName"/> exists.</exception>
-    /// <exception cref="ArgumentException">
+    /// <exception cref="InvalidArgumentException">
     /// <paramref name="originalValueValidationRegex"/> is set but not a valid regular expression.
     /// </exception>
     Task<Namespace> UpdateAsync(
@@ -125,9 +123,15 @@ public interface INamespaceAppService
 /// instead.
 /// </summary>
 public class NamespaceAlreadyExistsException(string namespaceName)
-    : Exception($"A namespace named '{namespaceName}' already exists.")
+    : VfpsException(
+        VfpsErrorKind.AlreadyExists,
+        $"A namespace named '{namespaceName}' already exists."
+    )
 {
     public string NamespaceName { get; } = namespaceName;
+
+    public override IReadOnlyDictionary<string, string> Details =>
+        new Dictionary<string, string> { ["Namespace"] = NamespaceName };
 }
 
 /// <summary>
@@ -136,10 +140,14 @@ public class NamespaceAlreadyExistsException(string namespaceName)
 /// the children have to be deleted explicitly first.
 /// </summary>
 public class NamespaceHasChildrenException(string namespaceName)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.FailedPrecondition,
         $"The namespace '{namespaceName}' still has child namespaces and cannot be deleted. "
             + "Delete its children first."
     )
 {
     public string NamespaceName { get; } = namespaceName;
+
+    public override IReadOnlyDictionary<string, string> Details =>
+        new Dictionary<string, string> { ["Namespace"] = NamespaceName };
 }

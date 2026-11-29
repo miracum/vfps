@@ -49,7 +49,7 @@ public class NamespaceAccessGrantAppService(
         // the grid, where it can be deleted. Creating one, on the other hand, is only ever a slip.
         if (!canRead && !canWrite && !canReverseLookup)
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "An access grant must grant at least one of read, write or reverse-lookup access.",
                 nameof(canRead)
             );
@@ -163,7 +163,7 @@ public class NamespaceAccessGrantAppService(
         var trimmed = grantee?.Trim() ?? string.Empty;
         if (trimmed.Length == 0)
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "An access grant needs a role name or email address.",
                 nameof(grantee)
             );
@@ -177,7 +177,7 @@ public class NamespaceAccessGrantAppService(
 
         if (!EmailValidator.IsValid(trimmed))
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 $"'{trimmed}' is not a valid email address.",
                 nameof(grantee)
             );

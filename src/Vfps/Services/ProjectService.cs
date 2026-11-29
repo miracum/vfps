@@ -1,7 +1,6 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Vfps.AppServices;
-using Vfps.Authorization;
 using Vfps.Protos;
 
 namespace Vfps.Services;
@@ -22,30 +21,11 @@ public class ProjectService(IProjectAppService projectAppService)
             Description = request.HasDescription ? request.Description : null,
         };
 
-        Data.Models.Project created;
-        try
-        {
-            created = await projectAppService.CreateAsync(
-                projectToCreate,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (ArgumentException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (ProjectAlreadyExistsException ex)
-        {
-            throw new RpcException(
-                new Status(StatusCode.AlreadyExists, ex.Message),
-                new Metadata { { "Project", ex.ProjectName } }
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
+        var created = await projectAppService.CreateAsync(
+            projectToCreate,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new ProjectServiceCreateResponse { Project = ToProto(created) };
     }
@@ -56,20 +36,13 @@ public class ProjectService(IProjectAppService projectAppService)
         ServerCallContext context
     )
     {
-        try
-        {
-            var project = await projectAppService.GetAsync(
-                request.Name,
-                context.GetUser(),
-                context.CancellationToken
-            );
+        var project = await projectAppService.GetAsync(
+            request.Name,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
-            return new ProjectServiceGetResponse { Project = ToProto(project) };
-        }
-        catch (Exception ex) when (TryMap(ex, out var rpcException))
-        {
-            throw rpcException;
-        }
+        return new ProjectServiceGetResponse { Project = ToProto(project) };
     }
 
     /// <inheritdoc/>
@@ -105,31 +78,24 @@ public class ProjectService(IProjectAppService projectAppService)
 
         var paths = UpdateMasks.Resolve(request.UpdateMask, changes, UpdatableFields);
 
-        try
-        {
-            // Whatever the mask leaves out keeps its stored value. Read first even when the mask
-            // covers everything, so a missing project is NOT_FOUND before anything else.
-            var current = await projectAppService.GetAsync(
-                changes.Name,
-                context.GetUser(),
-                context.CancellationToken
-            );
+        // Whatever the mask leaves out keeps its stored value. Read first even when the mask
+        // covers everything, so a missing project is NOT_FOUND before anything else.
+        var current = await projectAppService.GetAsync(
+            changes.Name,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
-            var updated = await projectAppService.UpdateAsync(
-                changes.Name,
-                paths.Contains("description")
-                    ? (changes.HasDescription ? changes.Description : null)
-                    : current.Description,
-                context.GetUser(),
-                context.CancellationToken
-            );
+        var updated = await projectAppService.UpdateAsync(
+            changes.Name,
+            paths.Contains("description")
+                ? (changes.HasDescription ? changes.Description : null)
+                : current.Description,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
-            return new ProjectServiceUpdateResponse { Project = ToProto(updated) };
-        }
-        catch (Exception ex) when (TryMap(ex, out var rpcException))
-        {
-            throw rpcException;
-        }
+        return new ProjectServiceUpdateResponse { Project = ToProto(updated) };
     }
 
     /// <inheritdoc/>
@@ -138,18 +104,11 @@ public class ProjectService(IProjectAppService projectAppService)
         ServerCallContext context
     )
     {
-        try
-        {
-            await projectAppService.DeleteAsync(
-                request.Name,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (Exception ex) when (TryMap(ex, out var rpcException))
-        {
-            throw rpcException;
-        }
+        await projectAppService.DeleteAsync(
+            request.Name,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new ProjectServiceDeleteResponse();
     }
@@ -160,19 +119,12 @@ public class ProjectService(IProjectAppService projectAppService)
         ServerCallContext context
     )
     {
-        try
-        {
-            await projectAppService.AddNamespaceAsync(
-                request.Name,
-                request.Namespace,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (Exception ex) when (TryMap(ex, out var rpcException))
-        {
-            throw rpcException;
-        }
+        await projectAppService.AddNamespaceAsync(
+            request.Name,
+            request.Namespace,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new ProjectServiceAddNamespaceResponse();
     }
@@ -183,46 +135,14 @@ public class ProjectService(IProjectAppService projectAppService)
         ServerCallContext context
     )
     {
-        try
-        {
-            await projectAppService.RemoveNamespaceAsync(
-                request.Name,
-                request.Namespace,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (Exception ex) when (TryMap(ex, out var rpcException))
-        {
-            throw rpcException;
-        }
+        await projectAppService.RemoveNamespaceAsync(
+            request.Name,
+            request.Namespace,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new ProjectServiceRemoveNamespaceResponse();
-    }
-
-    /// <summary>
-    /// The errors every project call can end in, mapped to the status the namespace service uses
-    /// for the same condition.
-    /// </summary>
-    private static bool TryMap(Exception exception, out RpcException rpcException)
-    {
-        rpcException = exception switch
-        {
-            ProjectNotFoundException ex => new RpcException(
-                new Status(StatusCode.NotFound, ex.Message),
-                new Metadata { { "Project", ex.ProjectName } }
-            ),
-            NamespaceNotFoundException ex => new RpcException(
-                new Status(StatusCode.NotFound, ex.Message),
-                new Metadata { { "Namespace", ex.NamespaceName } }
-            ),
-            ForbiddenException ex => new RpcException(
-                new Status(StatusCode.PermissionDenied, ex.Message)
-            ),
-            _ => null!,
-        };
-
-        return rpcException is not null;
     }
 
     // What Update can change - see UpdateMasks. A project's name is its identity, and its

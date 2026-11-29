@@ -24,7 +24,10 @@ public class ProjectAppService(
 
         if (string.IsNullOrWhiteSpace(projectToCreate.Name))
         {
-            throw new ArgumentException("A project name is required.", nameof(projectToCreate));
+            throw new InvalidArgumentException(
+                "A project name is required.",
+                nameof(projectToCreate)
+            );
         }
 
         var now = DateTimeOffset.UtcNow;

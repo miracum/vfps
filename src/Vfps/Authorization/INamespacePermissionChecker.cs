@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Vfps.AppServices;
 
 namespace Vfps.Authorization;
 
@@ -55,4 +56,4 @@ public interface INamespacePermissionChecker
 }
 
 /// <summary>Thrown when a caller lacks the permission required for an operation.</summary>
-public class ForbiddenException(string message) : Exception(message);
+public class ForbiddenException(string message) : VfpsException(VfpsErrorKind.Forbidden, message);

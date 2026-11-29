@@ -9,6 +9,7 @@ using Hangfire.States;
 using Microsoft.Extensions.Options;
 using Vfps.Config;
 using Vfps.Data.Models;
+using static Vfps.Tests.ServiceTests.Interception;
 using BatchService = Vfps.Services.BatchService;
 
 namespace Vfps.Tests.ServiceTests;
@@ -77,7 +78,7 @@ public class BatchServiceTests : ServiceTestBase
     {
         var sut = CreateSut();
 
-        var response = await sut.Create(PseudonymizeRequest(), Context());
+        var response = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
 
         response.Batch.State.Should().Be(BatchState.AwaitingUpload);
         response.Batch.OriginalFileName.Should().Be("patients.csv");
@@ -102,7 +103,7 @@ public class BatchServiceTests : ServiceTestBase
         // exactly is rejected by S3, so the response has to tell it.
         var sut = CreateSut();
 
-        var response = await sut.Create(PseudonymizeRequest(), Context());
+        var response = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
 
         response.Upload.Method.Should().Be("PUT");
         response.Upload.Uri.Should().Be("https://example.invalid/presigned");
@@ -115,7 +116,8 @@ public class BatchServiceTests : ServiceTestBase
     {
         var sut = CreateSut();
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             new BatchServiceCreateRequest
             {
                 Export = new BatchExportSpec { Namespace = "existingNamespace" },
@@ -138,7 +140,7 @@ public class BatchServiceTests : ServiceTestBase
         var request = PseudonymizeRequest();
         request.Transform.Format = new CsvFormat { Encoding = CsvEncoding.Windows1252 };
 
-        var response = await sut.Create(request, Context());
+        var response = await Intercepted(sut.Create, request, Context());
 
         response.Batch.Transform.Format.Encoding.Should().Be(CsvEncoding.Windows1252);
         var stored = await repository.FindAsync(
@@ -153,7 +155,8 @@ public class BatchServiceTests : ServiceTestBase
     {
         var sut = CreateSut();
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             new BatchServiceCreateRequest
             {
                 Import = new BatchImportSpec { Namespace = "existingNamespace" },
@@ -177,7 +180,8 @@ public class BatchServiceTests : ServiceTestBase
     {
         var sut = CreateSut();
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             new BatchServiceCreateRequest
             {
                 Import = new BatchImportSpec { NamespaceColumn = "namespace" },
@@ -284,7 +288,7 @@ public class BatchServiceTests : ServiceTestBase
     {
         var sut = CreateSut();
 
-        var act = () => sut.Create(request, Context());
+        var act = () => Intercepted(sut.Create, request, Context());
 
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()
@@ -297,7 +301,7 @@ public class BatchServiceTests : ServiceTestBase
     {
         var sut = CreateSut(new AuthorizationConfig { IsEnabled = true });
 
-        var act = () => sut.Create(PseudonymizeRequest(), Context());
+        var act = () => Intercepted(sut.Create, PseudonymizeRequest(), Context());
 
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()
@@ -308,10 +312,11 @@ public class BatchServiceTests : ServiceTestBase
     public async Task Get_BeforeTheUploadArrived_ShouldLeaveTheBatchAwaitingIt()
     {
         var sut = CreateSut();
-        var created = await sut.Create(PseudonymizeRequest(), Context());
+        var created = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
         InputNotUploadedYet();
 
-        var response = await sut.Get(
+        var response = await Intercepted(
+            sut.Get,
             new BatchServiceGetRequest { BatchId = created.Batch.Id },
             Context()
         );
@@ -326,9 +331,10 @@ public class BatchServiceTests : ServiceTestBase
     {
         // The whole point of polling: no separate "upload finished" call is needed.
         var sut = CreateSut();
-        var created = await sut.Create(PseudonymizeRequest(), Context());
+        var created = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
 
-        var response = await sut.Get(
+        var response = await Intercepted(
+            sut.Get,
             new BatchServiceGetRequest { BatchId = created.Batch.Id },
             Context()
         );
@@ -343,12 +349,12 @@ public class BatchServiceTests : ServiceTestBase
     public async Task Get_Repeatedly_ShouldQueueTheBatchOnlyOnce()
     {
         var sut = CreateSut();
-        var created = await sut.Create(PseudonymizeRequest(), Context());
+        var created = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
         var request = new BatchServiceGetRequest { BatchId = created.Batch.Id };
 
-        await sut.Get(request, Context());
-        await sut.Get(request, Context());
-        await sut.Get(request, Context());
+        await Intercepted(sut.Get, request, Context());
+        await Intercepted(sut.Get, request, Context());
+        await Intercepted(sut.Get, request, Context());
 
         A.CallTo(() => backgroundJobClient.Create(A<Job>._, A<IState>._))
             .MustHaveHappenedOnceExactly();
@@ -358,13 +364,18 @@ public class BatchServiceTests : ServiceTestBase
     public async Task Get_OnACompletedBatch_ShouldReturnTheDownloadTarget()
     {
         var sut = CreateSut();
-        var created = await sut.Create(PseudonymizeRequest(), Context());
+        var created = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
         var id = Guid.Parse(created.Batch.Id);
-        await sut.Get(new BatchServiceGetRequest { BatchId = created.Batch.Id }, Context());
+        await Intercepted(
+            sut.Get,
+            new BatchServiceGetRequest { BatchId = created.Batch.Id },
+            Context()
+        );
         await repository.MarkRunningAsync(id, CancellationToken.None);
         await repository.CompleteAsync(id, "csv-jobs/output.csv", 10, CancellationToken.None);
 
-        var response = await sut.Get(
+        var response = await Intercepted(
+            sut.Get,
             new BatchServiceGetRequest { BatchId = created.Batch.Id },
             Context()
         );
@@ -382,7 +393,11 @@ public class BatchServiceTests : ServiceTestBase
         var sut = CreateSut();
 
         var act = () =>
-            sut.Get(new BatchServiceGetRequest { BatchId = Guid.NewGuid().ToString() }, Context());
+            Intercepted(
+                sut.Get,
+                new BatchServiceGetRequest { BatchId = Guid.NewGuid().ToString() },
+                Context()
+            );
 
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()
@@ -394,7 +409,8 @@ public class BatchServiceTests : ServiceTestBase
     {
         var sut = CreateSut();
 
-        var act = () => sut.Get(new BatchServiceGetRequest { BatchId = "nope" }, Context());
+        var act = () =>
+            Intercepted(sut.Get, new BatchServiceGetRequest { BatchId = "nope" }, Context());
 
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()
@@ -408,7 +424,9 @@ public class BatchServiceTests : ServiceTestBase
         var createdIds = new List<string>();
         for (var i = 0; i < 5; i++)
         {
-            createdIds.Add((await sut.Create(PseudonymizeRequest(), Context())).Batch.Id);
+            createdIds.Add(
+                (await Intercepted(sut.Create, PseudonymizeRequest(), Context())).Batch.Id
+            );
         }
 
         var seen = new List<string>();
@@ -416,7 +434,8 @@ public class BatchServiceTests : ServiceTestBase
         var pages = 0;
         do
         {
-            var page = await sut.List(
+            var page = await Intercepted(
+                sut.List,
                 new BatchServiceListRequest { PageSize = 2, PageToken = pageToken },
                 Context()
             );
@@ -435,7 +454,11 @@ public class BatchServiceTests : ServiceTestBase
         var sut = CreateSut();
 
         var act = () =>
-            sut.List(new BatchServiceListRequest { PageToken = "not-a-token" }, Context());
+            Intercepted(
+                sut.List,
+                new BatchServiceListRequest { PageToken = "not-a-token" },
+                Context()
+            );
 
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()
@@ -446,9 +469,10 @@ public class BatchServiceTests : ServiceTestBase
     public async Task Cancel_ShouldReturnTheCancelledBatch()
     {
         var sut = CreateSut();
-        var created = await sut.Create(PseudonymizeRequest(), Context());
+        var created = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
 
-        var response = await sut.Cancel(
+        var response = await Intercepted(
+            sut.Cancel,
             new BatchServiceCancelRequest { BatchId = created.Batch.Id },
             Context()
         );
@@ -460,13 +484,25 @@ public class BatchServiceTests : ServiceTestBase
     public async Task Delete_OnAFinishedBatch_ShouldRemoveIt()
     {
         var sut = CreateSut();
-        var created = await sut.Create(PseudonymizeRequest(), Context());
-        await sut.Cancel(new BatchServiceCancelRequest { BatchId = created.Batch.Id }, Context());
+        var created = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
+        await Intercepted(
+            sut.Cancel,
+            new BatchServiceCancelRequest { BatchId = created.Batch.Id },
+            Context()
+        );
 
-        await sut.Delete(new BatchServiceDeleteRequest { BatchId = created.Batch.Id }, Context());
+        await Intercepted(
+            sut.Delete,
+            new BatchServiceDeleteRequest { BatchId = created.Batch.Id },
+            Context()
+        );
 
         var act = () =>
-            sut.Get(new BatchServiceGetRequest { BatchId = created.Batch.Id }, Context());
+            Intercepted(
+                sut.Get,
+                new BatchServiceGetRequest { BatchId = created.Batch.Id },
+                Context()
+            );
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()
             .Be(StatusCode.NotFound);
@@ -476,10 +512,14 @@ public class BatchServiceTests : ServiceTestBase
     public async Task Delete_OnABatchStillAwaitingItsUpload_ShouldThrowFailedPrecondition()
     {
         var sut = CreateSut();
-        var created = await sut.Create(PseudonymizeRequest(), Context());
+        var created = await Intercepted(sut.Create, PseudonymizeRequest(), Context());
 
         var act = () =>
-            sut.Delete(new BatchServiceDeleteRequest { BatchId = created.Batch.Id }, Context());
+            Intercepted(
+                sut.Delete,
+                new BatchServiceDeleteRequest { BatchId = created.Batch.Id },
+                Context()
+            );
 
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()

@@ -400,7 +400,7 @@
             DefaultGranteeToFirstServiceAccount();
             await OnChanged.InvokeAsync();
         }
-        catch (Exception ex)
+        catch (VfpsException ex)
         {
             _createError = ex.Message;
         }
@@ -427,7 +427,7 @@
             );
             await OnChanged.InvokeAsync();
         }
-        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
+        catch (VfpsException ex)
         {
             _error = ex.Message;
 
@@ -493,7 +493,7 @@
         {
             await GrantAppService.DeleteAsync(grant.Id, User, CancellationToken.None);
         }
-        catch (Exception ex)
+        catch (VfpsException ex)
         {
             _error = ex.Message;
         }

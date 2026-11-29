@@ -1,9 +1,7 @@
 using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Vfps.AppServices;
-using Vfps.Authorization;
 using Vfps.Protos;
-using Vfps.PseudonymGenerators;
 
 namespace Vfps.Services;
 
@@ -34,50 +32,11 @@ public class NamespaceService(INamespaceAppService namespaceAppService)
             ParentValidationMode = request.ParentValidationMode,
         };
 
-        Data.Models.Namespace created;
-        try
-        {
-            created = await namespaceAppService.CreateAsync(
-                namespaceToCreate,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            throw new RpcException(new Status(StatusCode.OutOfRange, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
-        catch (NamespaceNotFoundException ex)
-        {
-            // The parent namespace named in the request doesn't exist.
-            var metadata = new Metadata { { "Namespace", ex.NamespaceName } };
-
-            throw new RpcException(new Status(StatusCode.NotFound, ex.Message), metadata);
-        }
-        catch (NamespaceAlreadyExistsException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Name } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.AlreadyExists,
-                    "A namespace with the same name already exists. Apart from their description and validation regex, namespaces are immutable, for changes please delete and re-create it."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (PseudonymGenerationMethodNotSupportedException ex)
-        {
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message));
-        }
+        var created = await namespaceAppService.CreateAsync(
+            namespaceToCreate,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new NamespaceServiceCreateResponse { Namespace = ToProto(created) };
     }
@@ -88,31 +47,11 @@ public class NamespaceService(INamespaceAppService namespaceAppService)
         ServerCallContext context
     )
     {
-        Data.Models.Namespace @namespace;
-        try
-        {
-            @namespace = await namespaceAppService.GetAsync(
-                request.Name,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Name } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
+        var @namespace = await namespaceAppService.GetAsync(
+            request.Name,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new NamespaceServiceGetResponse { Namespace = ToProto(@namespace) };
     }
@@ -123,36 +62,11 @@ public class NamespaceService(INamespaceAppService namespaceAppService)
         ServerCallContext context
     )
     {
-        try
-        {
-            await namespaceAppService.DeleteAsync(
-                request.Name,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Name } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (NamespaceHasChildrenException ex)
-        {
-            var metadata = new Metadata { { "Namespace", request.Name } };
-
-            throw new RpcException(new Status(StatusCode.FailedPrecondition, ex.Message), metadata);
-        }
+        await namespaceAppService.DeleteAsync(
+            request.Name,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new NamespaceServiceDeleteResponse();
     }
@@ -163,31 +77,11 @@ public class NamespaceService(INamespaceAppService namespaceAppService)
         ServerCallContext context
     )
     {
-        IReadOnlyList<Data.Models.Namespace> children;
-        try
-        {
-            children = await namespaceAppService.ListChildrenAsync(
-                request.Name,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", request.Name } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
+        var children = await namespaceAppService.ListChildrenAsync(
+            request.Name,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         var response = new NamespaceServiceListChildrenResponse();
         response.Namespaces.AddRange(children.Select(ToProto));
@@ -250,55 +144,30 @@ public class NamespaceService(INamespaceAppService namespaceAppService)
 
         var paths = UpdateMasks.Resolve(request.UpdateMask, changes, UpdatableFields);
 
-        Data.Models.Namespace updated;
-        try
-        {
-            // Whatever the mask leaves out keeps its stored value - the app service replaces both
-            // fields, as the admin UI's edit form does. Read first even when the mask covers
-            // everything, so a missing namespace is NOT_FOUND before anything else.
-            var current = await namespaceAppService.GetAsync(
-                changes.Name,
-                context.GetUser(),
-                context.CancellationToken
-            );
+        // Whatever the mask leaves out keeps its stored value - the app service replaces both
+        // fields, as the admin UI's edit form does. Read first even when the mask covers
+        // everything, so a missing namespace is NOT_FOUND before anything else.
+        var current = await namespaceAppService.GetAsync(
+            changes.Name,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
-            updated = await namespaceAppService.UpdateAsync(
-                changes.Name,
-                paths.Contains("description")
-                    ? (changes.HasDescription ? changes.Description : null)
-                    : current.Description,
-                paths.Contains("original_value_validation_regex")
-                    ? (
-                        changes.HasOriginalValueValidationRegex
-                            ? changes.OriginalValueValidationRegex
-                            : null
-                    )
-                    : current.OriginalValueValidationRegex,
-                context.GetUser(),
-                context.CancellationToken
-            );
-        }
-        catch (NamespaceNotFoundException)
-        {
-            var metadata = new Metadata { { "Namespace", changes.Name } };
-
-            throw new RpcException(
-                new Status(
-                    StatusCode.NotFound,
-                    "The requested pseudonym namespace does not exist."
-                ),
-                metadata
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            throw new RpcException(new Status(StatusCode.PermissionDenied, ex.Message));
-        }
-        catch (ArgumentException ex)
-        {
-            // An invalid validation regex.
-            throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
-        }
+        var updated = await namespaceAppService.UpdateAsync(
+            changes.Name,
+            paths.Contains("description")
+                ? (changes.HasDescription ? changes.Description : null)
+                : current.Description,
+            paths.Contains("original_value_validation_regex")
+                ? (
+                    changes.HasOriginalValueValidationRegex
+                        ? changes.OriginalValueValidationRegex
+                        : null
+                )
+                : current.OriginalValueValidationRegex,
+            context.GetUser(),
+            context.CancellationToken
+        );
 
         return new NamespaceServiceUpdateResponse { Namespace = ToProto(updated) };
     }

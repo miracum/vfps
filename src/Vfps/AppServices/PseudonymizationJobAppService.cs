@@ -53,14 +53,14 @@ public class PseudonymizationJobAppService(
         CancellationToken cancellationToken
     )
     {
-        CsvJobFormat.ParseDelimiter(request.Delimiter);
+        EnsureValidDelimiter(request.Delimiter);
 
         if (
             request.PseudonymizeMode != PseudonymizeMode.CreateIfMissing
             && request.Direction != PseudonymizationJobDirection.Pseudonymize
         )
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 $"A {request.Direction} batch has no pseudonymize mode - "
                     + $"{nameof(request.PseudonymizeMode)} is only valid on a "
                     + $"{PseudonymizationJobDirection.Pseudonymize} batch.",
@@ -126,7 +126,7 @@ public class PseudonymizationJobAppService(
         CancellationToken cancellationToken
     )
     {
-        CsvJobFormat.ParseDelimiter(request.Delimiter);
+        EnsureValidDelimiter(request.Delimiter);
 
         await EnsureNamespaceAccessAsync(
             [
@@ -207,7 +207,7 @@ public class PseudonymizationJobAppService(
         if (!await TryQueueUploadedJobAsync(job, cancellationToken))
         {
             // The client only *claims* its PUT succeeded - never trust that without checking.
-            throw new InvalidOperationException(
+            throw new PseudonymizationJobStateException(
                 "The uploaded input file could not be found in object storage."
             );
         }
@@ -386,7 +386,19 @@ public class PseudonymizationJobAppService(
         catch (Exception ex)
             when (ex is FormatException or InvalidProtocolBufferException or NullReferenceException)
         {
-            throw new ArgumentException("The page token is not valid.", nameof(pageToken), ex);
+            throw new InvalidArgumentException(
+                "The page token is not valid.",
+                nameof(pageToken),
+                ex
+            );
+        }
+    }
+
+    private static void EnsureValidDelimiter(string delimiter)
+    {
+        if (!CsvJobFormat.TryParseDelimiter(delimiter, out _))
+        {
+            throw new InvalidArgumentException(CsvJobFormat.InvalidDelimiterMessage, "delimiter");
         }
     }
 
@@ -466,7 +478,7 @@ public class PseudonymizationJobAppService(
 
         if (job.Status != PseudonymizationJobStatus.Completed || job.OutputObjectKey is null)
         {
-            throw new InvalidOperationException(
+            throw new PseudonymizationJobStateException(
                 "The batch has not completed yet - no output file is available."
             );
         }
@@ -548,7 +560,7 @@ public class PseudonymizationJobAppService(
         // been queued or finished in between.
         if (!await jobRepository.DeleteIfFinishedAsync(jobId, cancellationToken))
         {
-            throw new InvalidOperationException(
+            throw new PseudonymizationJobStateException(
                 "Only a finished batch can be deleted - cancel it first."
             );
         }

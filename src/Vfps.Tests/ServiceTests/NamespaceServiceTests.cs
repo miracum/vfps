@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Microsoft.EntityFrameworkCore;
 using Vfps.Config;
+using static Vfps.Tests.ServiceTests.Interception;
 
 namespace Vfps.Tests.ServiceTests;
 
@@ -51,7 +52,8 @@ public class NamespaceServiceTests : ServiceTestBase
         // the database considers perfectly valid.
         var name = await AddNamespaceWithNullColumnsAsync();
 
-        var response = await sut.Get(
+        var response = await Intercepted(
+            sut.Get,
             new NamespaceServiceGetRequest { Name = name },
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -89,7 +91,8 @@ public class NamespaceServiceTests : ServiceTestBase
         await InMemoryPseudonymContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         InMemoryPseudonymContext.ChangeTracker.Clear();
 
-        var response = await sut.Get(
+        var response = await Intercepted(
+            sut.Get,
             new NamespaceServiceGetRequest { Name = name },
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -109,7 +112,8 @@ public class NamespaceServiceTests : ServiceTestBase
         // created without a description was enough to make listing them fail for everyone.
         var name = await AddNamespaceWithNullColumnsAsync();
 
-        var response = await sut.List(
+        var response = await Intercepted(
+            sut.List,
             new NamespaceServiceListRequest(),
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -154,7 +158,8 @@ public class NamespaceServiceTests : ServiceTestBase
         await InMemoryPseudonymContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         InMemoryPseudonymContext.ChangeTracker.Clear();
 
-        var response = await sut.ListChildren(
+        var response = await Intercepted(
+            sut.ListChildren,
             new NamespaceServiceListChildrenRequest { Name = parentName },
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -186,7 +191,8 @@ public class NamespaceServiceTests : ServiceTestBase
             );
         InMemoryPseudonymContext.ChangeTracker.Clear();
 
-        var response = await sut.Get(
+        var response = await Intercepted(
+            sut.Get,
             new NamespaceServiceGetRequest { Name = name },
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -203,7 +209,8 @@ public class NamespaceServiceTests : ServiceTestBase
         // that nothing can tell apart from a deliberate one.
         var name = $"noDescription-{Guid.NewGuid():N}";
 
-        var created = await sut.Create(
+        var created = await Intercepted(
+            sut.Create,
             new NamespaceServiceCreateRequest { Name = name, PseudonymLength = 16 },
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -221,7 +228,8 @@ public class NamespaceServiceTests : ServiceTestBase
     {
         var name = $"emptyDescription-{Guid.NewGuid():N}";
 
-        var created = await sut.Create(
+        var created = await Intercepted(
+            sut.Create,
             new NamespaceServiceCreateRequest
             {
                 Name = name,
@@ -249,7 +257,9 @@ public class NamespaceServiceTests : ServiceTestBase
             PseudonymLength = 16,
         };
 
-        await sut.Invoking(async s => await s.Create(request, TestServerCallContext.Create()))
+        await sut.Invoking(async s =>
+                await Intercepted(s.Create, request, TestServerCallContext.Create())
+            )
             .Should()
             .ThrowAsync<RpcException>()
             .Where(exc => exc.StatusCode == StatusCode.AlreadyExists);
@@ -260,7 +270,8 @@ public class NamespaceServiceTests : ServiceTestBase
     {
         var request = new NamespaceServiceGetRequest { Name = "existingNamespace" };
 
-        var response = await sut.Get(
+        var response = await Intercepted(
+            sut.Get,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -287,7 +298,7 @@ public class NamespaceServiceTests : ServiceTestBase
         );
         var request = new NamespaceServiceGetRequest { Name = "existingNamespace" };
 
-        var act = () => restrictedSut.Get(request, TestServerCallContext.Create());
+        var act = () => Intercepted(restrictedSut.Get, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
         result.Which.StatusCode.Should().Be(StatusCode.PermissionDenied);
@@ -298,7 +309,8 @@ public class NamespaceServiceTests : ServiceTestBase
     {
         var request = new NamespaceServiceListRequest();
 
-        var response = await sut.List(
+        var response = await Intercepted(
+            sut.List,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -311,7 +323,7 @@ public class NamespaceServiceTests : ServiceTestBase
     {
         var request = new NamespaceServiceGetRequest { Name = "notExisting" };
 
-        var act = () => sut.Get(request, TestServerCallContext.Create());
+        var act = () => Intercepted(sut.Get, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
         result.Which.StatusCode.Should().Be(StatusCode.NotFound);
@@ -326,7 +338,8 @@ public class NamespaceServiceTests : ServiceTestBase
             PseudonymLength = 16,
         };
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -346,7 +359,8 @@ public class NamespaceServiceTests : ServiceTestBase
             AllowsMultiplePseudonyms = true,
         };
 
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             request,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -366,10 +380,10 @@ public class NamespaceServiceTests : ServiceTestBase
             PseudonymLength = 0,
         };
 
-        var act = () => sut.Create(request, TestServerCallContext.Create());
+        var act = () => Intercepted(sut.Create, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
-        result.Which.StatusCode.Should().Be(StatusCode.OutOfRange);
+        result.Which.StatusCode.Should().Be(StatusCode.InvalidArgument);
     }
 
     [Fact]
@@ -381,14 +395,16 @@ public class NamespaceServiceTests : ServiceTestBase
             PseudonymLength = 16,
         };
 
-        await sut.Create(
+        await Intercepted(
+            sut.Create,
             createRequest,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
 
         var deleteRequest = new NamespaceServiceDeleteRequest { Name = "toBeDeleted" };
 
-        await sut.Delete(
+        await Intercepted(
+            sut.Delete,
             deleteRequest,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -407,7 +423,8 @@ public class NamespaceServiceTests : ServiceTestBase
             PseudonymLength = 16,
         };
 
-        await sut.Create(
+        await Intercepted(
+            sut.Create,
             createRequest,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -447,7 +464,8 @@ public class NamespaceServiceTests : ServiceTestBase
 
         var deleteRequest = new NamespaceServiceDeleteRequest { Name = createRequest.Name };
 
-        await sut.Delete(
+        await Intercepted(
+            sut.Delete,
             deleteRequest,
             TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken)
         );
@@ -471,7 +489,7 @@ public class NamespaceServiceTests : ServiceTestBase
     {
         var request = new NamespaceServiceDeleteRequest { Name = "notExisting" };
 
-        var act = () => sut.Delete(request, TestServerCallContext.Create());
+        var act = () => Intercepted(sut.Delete, request, TestServerCallContext.Create());
 
         var result = await act.Should().ThrowAsync<RpcException>();
         result.Which.StatusCode.Should().Be(StatusCode.NotFound);
@@ -485,9 +503,13 @@ public class NamespaceServiceTests : ServiceTestBase
         );
 
 #pragma warning disable CS0612 // kept for existing gRPC clients, which is what this pins down
-        var deprecated = await sut.GetAll(new NamespaceServiceGetAllRequest(), context);
+        var deprecated = await Intercepted(
+            sut.GetAll,
+            new NamespaceServiceGetAllRequest(),
+            context
+        );
 #pragma warning restore CS0612
-        var listed = await sut.List(new NamespaceServiceListRequest(), context);
+        var listed = await Intercepted(sut.List, new NamespaceServiceListRequest(), context);
 
         deprecated.Namespaces.Should().BeEquivalentTo(listed.Namespaces);
     }
@@ -496,10 +518,13 @@ public class NamespaceServiceTests : ServiceTestBase
         TestServerCallContext.Create(cancellationToken: TestContext.Current.CancellationToken);
 
     private async Task<Namespace> GetAsync(string name) =>
-        (await sut.Get(new NamespaceServiceGetRequest { Name = name }, Context())).Namespace;
+        (
+            await Intercepted(sut.Get, new NamespaceServiceGetRequest { Name = name }, Context())
+        ).Namespace;
 
     private async Task SetDescriptionAndRegexAsync(string description, string regex) =>
-        await sut.Update(
+        await Intercepted(
+            sut.Update,
             new NamespaceServiceUpdateRequest
             {
                 Namespace = new Namespace
@@ -518,7 +543,8 @@ public class NamespaceServiceTests : ServiceTestBase
     {
         await SetDescriptionAndRegexAsync("before", "^[0-9]+$");
 
-        var response = await sut.Update(
+        var response = await Intercepted(
+            sut.Update,
             new NamespaceServiceUpdateRequest
             {
                 // The regex is set here too, but not named in the mask - so it must not change.
@@ -546,7 +572,8 @@ public class NamespaceServiceTests : ServiceTestBase
     {
         await SetDescriptionAndRegexAsync("before", "^[0-9]+$");
 
-        var response = await sut.Update(
+        var response = await Intercepted(
+            sut.Update,
             new NamespaceServiceUpdateRequest
             {
                 Namespace = new Namespace { Name = "existingNamespace" },
@@ -567,7 +594,8 @@ public class NamespaceServiceTests : ServiceTestBase
     {
         await SetDescriptionAndRegexAsync("before", "^[0-9]+$");
 
-        var response = await sut.Update(
+        var response = await Intercepted(
+            sut.Update,
             new NamespaceServiceUpdateRequest
             {
                 Namespace = new Namespace { Name = "existingNamespace", Description = "after" },
@@ -588,7 +616,8 @@ public class NamespaceServiceTests : ServiceTestBase
     )
     {
         var act = () =>
-            sut.Update(
+            Intercepted(
+                sut.Update,
                 new NamespaceServiceUpdateRequest
                 {
                     Namespace = new Namespace { Name = "existingNamespace", PseudonymLength = 8 },
@@ -607,7 +636,8 @@ public class NamespaceServiceTests : ServiceTestBase
     public async Task Update_WithAnInvalidRegex_ShouldThrowInvalidArgument()
     {
         var act = () =>
-            sut.Update(
+            Intercepted(
+                sut.Update,
                 new NamespaceServiceUpdateRequest
                 {
                     Namespace = new Namespace
@@ -628,7 +658,8 @@ public class NamespaceServiceTests : ServiceTestBase
     public async Task Update_WithAnUnknownNamespace_ShouldThrowNotFound()
     {
         var act = () =>
-            sut.Update(
+            Intercepted(
+                sut.Update,
                 new NamespaceServiceUpdateRequest
                 {
                     Namespace = new Namespace { Name = "no-such-namespace", Description = "x" },
@@ -648,7 +679,8 @@ public class NamespaceServiceTests : ServiceTestBase
         // in the JSON mapping's lowerCamelCase rather than the proto field's snake_case.
         await SetDescriptionAndRegexAsync("kept", "^[0-9]+$");
 
-        var response = await sut.Update(
+        var response = await Intercepted(
+            sut.Update,
             new NamespaceServiceUpdateRequest
             {
                 Namespace = new Namespace

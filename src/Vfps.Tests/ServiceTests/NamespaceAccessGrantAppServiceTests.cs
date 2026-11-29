@@ -167,7 +167,7 @@ public class NamespaceAccessGrantAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Theory]
@@ -189,7 +189,7 @@ public class NamespaceAccessGrantAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public class NamespaceAccessGrantAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]

@@ -132,7 +132,7 @@ public class PseudonymResolveTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
