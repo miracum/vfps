@@ -39,30 +39,14 @@ namespace Vfps.Migrations
                 columns: new[] { "namespace_name", "original_value", "sequence_number" }
             );
 
-            migrationBuilder
-                .CreateIndex(
-                    name: "ix_pseudonyms_namespace_name_created_at_original_value_sequence_number",
-                    table: "pseudonyms",
-                    columns: new[]
-                    {
-                        "namespace_name",
-                        "created_at",
-                        "original_value",
-                        "sequence_number",
-                    }
-                )
-                .Annotation("Npgsql:CreatedConcurrently", true);
+            // The ix_pseudonyms_namespace_name_created_at_original_value_sequence_number index is
+            // created concurrently in AddPseudonymSequenceNumberIndex, outside of a transaction.
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropPrimaryKey(name: "pk_pseudonyms", table: "pseudonyms");
-
-            migrationBuilder.DropIndex(
-                name: "ix_pseudonyms_namespace_name_created_at_original_value_sequence_number",
-                table: "pseudonyms"
-            );
 
             migrationBuilder.DropColumn(name: "sequence_number", table: "pseudonyms");
 
@@ -79,8 +63,7 @@ namespace Vfps.Migrations
                     name: "ix_pseudonyms_namespace_name_created_at_original_value",
                     table: "pseudonyms",
                     columns: new[] { "namespace_name", "created_at", "original_value" }
-                )
-                .Annotation("Npgsql:CreatedConcurrently", true);
+                );
         }
     }
 }
