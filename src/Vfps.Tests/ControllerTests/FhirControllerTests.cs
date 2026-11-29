@@ -104,11 +104,8 @@ public class FhirControllerTests : ServiceTestBase
             TestContext.Current.CancellationToken
         );
 
-        response
-            .Should()
-            .BeOfType<NotFoundObjectResult>()
-            .Which.Value.Should()
-            .BeOfType<OperationOutcome>();
+        response.StatusCode.Should().Be(404);
+        response.Value.Should().BeOfType<OperationOutcome>();
     }
 
     [Fact]
@@ -238,11 +235,8 @@ public class FhirControllerTests : ServiceTestBase
 
         var response = await sut.CreatePseudonym(p, TestContext.Current.CancellationToken);
 
-        response
-            .Should()
-            .BeOfType<UnprocessableEntityObjectResult>()
-            .Which.Value.Should()
-            .BeOfType<OperationOutcome>();
+        response.StatusCode.Should().Be(422);
+        response.Value.Should().BeOfType<OperationOutcome>();
     }
 
     [Fact]
@@ -259,11 +253,47 @@ public class FhirControllerTests : ServiceTestBase
 
         var response = await sut.CreatePseudonym(p, TestContext.Current.CancellationToken);
 
+        response.StatusCode.Should().Be(404);
+        response.Value.Should().BeOfType<OperationOutcome>();
+    }
+
+    [Fact]
+    public async Task CreatePseudonym_WithAValueMissingFromAValidatingParent_ShouldReturnUnprocessableEntityOutcome()
+    {
+        // Regression test: this endpoint only caught the exceptions it had been written against,
+        // so a refusal added later - here, a value absent from the parent namespace - escaped as
+        // a 500 instead of the 422 the MII API answers the same request with.
+        await new NamespaceRepository(ContextFactory).CreateAsync(
+            new Data.Models.Namespace
+            {
+                Name = "validatingChild",
+                PseudonymLength = 16,
+                PseudonymGenerationMethod = Protos.PseudonymGenerationMethod.FullRandomHexEncoded,
+                ParentName = "existingNamespace",
+                ParentValidationMode = Protos.ParentValidationMode.EnsureExists,
+                CreatedAt = DateTime.UtcNow,
+                LastUpdatedAt = DateTime.UtcNow,
+            },
+            TestContext.Current.CancellationToken
+        );
+        var p = new Parameters
+        {
+            Parameter = new List<Parameters.ParameterComponent>
+            {
+                new() { Name = "namespace", Value = new FhirString("validatingChild") },
+                new() { Name = "originalValue", Value = new FhirString("not-in-the-parent") },
+            },
+        };
+
+        var response = await sut.CreatePseudonym(p, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(422);
         response
-            .Should()
-            .BeOfType<NotFoundObjectResult>()
-            .Which.Value.Should()
-            .BeOfType<OperationOutcome>();
+            .Value.Should()
+            .BeOfType<OperationOutcome>()
+            .Which.Issue[0]
+            .Code.Should()
+            .Be(OperationOutcome.IssueType.BusinessRule);
     }
 
     [Fact]

@@ -976,7 +976,7 @@
             );
             count = page.TotalSize;
         }
-        catch (Exception ex) when (ex is NamespaceNotFoundException or ForbiddenException)
+        catch (VfpsException)
         {
             // Left null: the same condition would surface loudly enough on the Browse button.
             count = null;
@@ -1069,23 +1069,13 @@
             await ReloadAsync();
             CloseEditDialog();
         }
-        catch (NamespaceNotFoundException ex)
-        {
-            _editErrorMessage = ex.Message;
-        }
         catch (ProjectNotFoundException ex)
         {
             // Deleted since the page loaded. The description was saved before this was found out.
             _editErrorMessage = ex.Message;
             await ReloadAsync();
         }
-        catch (ArgumentException ex)
-        {
-            // An unusable pattern. The checker beside the field already says so as it is typed,
-            // so this is only reached by saving without looking.
-            _editErrorMessage = ex.Message;
-        }
-        catch (ForbiddenException ex)
+        catch (VfpsException ex)
         {
             _editErrorMessage = ex.Message;
         }
@@ -1224,8 +1214,7 @@
                         CancellationToken.None
                     );
                 }
-                catch (Exception ex)
-                    when (ex is ProjectNotFoundException or ForbiddenException)
+                catch (VfpsException ex)
                 {
                     _projectsErrorMessage = Localizer[
                         "App.Namespaces.ProjectsErrorCreated",
@@ -1244,23 +1233,7 @@
             // didn't take. Creating several in a row costs one more click on the header button.
             CloseCreateForm();
         }
-        catch (NamespaceAlreadyExistsException ex)
-        {
-            _errorMessage = ex.Message;
-        }
-        catch (ArgumentOutOfRangeException ex)
-        {
-            _errorMessage = ex.Message;
-        }
-        catch (ArgumentException ex)
-        {
-            _errorMessage = ex.Message;
-        }
-        catch (ForbiddenException ex)
-        {
-            _errorMessage = ex.Message;
-        }
-        catch (PseudonymGenerationMethodNotSupportedException ex)
+        catch (VfpsException ex)
         {
             _errorMessage = ex.Message;
         }
@@ -1321,15 +1294,7 @@
             _deleteConfirmationText = string.Empty;
             await ReloadAsync();
         }
-        catch (NamespaceNotFoundException ex)
-        {
-            _deleteErrorMessage = ex.Message;
-        }
-        catch (NamespaceHasChildrenException ex)
-        {
-            _deleteErrorMessage = ex.Message;
-        }
-        catch (ForbiddenException ex)
+        catch (VfpsException ex)
         {
             _deleteErrorMessage = ex.Message;
         }

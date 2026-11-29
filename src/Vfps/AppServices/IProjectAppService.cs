@@ -22,7 +22,7 @@ public interface IProjectAppService
     /// Creates an empty project. <paramref name="projectToCreate"/> only needs Name and
     /// Description populated - CreatedAt/LastUpdatedAt are set here. Requires admin access.
     /// </summary>
-    /// <exception cref="ArgumentException">The name is blank.</exception>
+    /// <exception cref="InvalidArgumentException">The name is blank.</exception>
     /// <exception cref="ProjectAlreadyExistsException">A project with that name already exists.</exception>
     Task<Project> CreateAsync(
         Project projectToCreate,
@@ -109,13 +109,22 @@ public interface IProjectAppService
 
 /// <summary>Thrown when creating a project whose name already exists.</summary>
 public class ProjectAlreadyExistsException(string projectName)
-    : Exception($"A project named '{projectName}' already exists.")
+    : VfpsException(VfpsErrorKind.AlreadyExists, $"A project named '{projectName}' already exists.")
 {
     public string ProjectName { get; } = projectName;
+
+    public override IReadOnlyDictionary<string, string> Details =>
+        new Dictionary<string, string> { ["Project"] = ProjectName };
 }
 
 public class ProjectNotFoundException(string projectName)
-    : Exception($"The requested project '{projectName}' does not exist.")
+    : VfpsException(
+        VfpsErrorKind.NotFound,
+        $"The requested project '{projectName}' does not exist."
+    )
 {
     public string ProjectName { get; } = projectName;
+
+    public override IReadOnlyDictionary<string, string> Details =>
+        new Dictionary<string, string> { ["Project"] = ProjectName };
 }

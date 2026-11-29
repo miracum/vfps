@@ -73,7 +73,9 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
         .AddSupportedUICultures(supportedCultures);
 });
 
-builder.Services.AddGrpc().AddJsonTranscoding();
+builder
+    .Services.AddGrpc(options => options.Interceptors.Add<AppServiceErrorInterceptor>())
+    .AddJsonTranscoding();
 builder.Services.AddGrpcSwagger();
 builder.Services.AddGrpcHealthChecks();
 builder.Services.AddGrpcReflection();
@@ -1091,17 +1093,21 @@ app.MapPost(
             await jobAppService.MarkUploadCompleteAsync(jobId, httpContext.User, cancellationToken);
             return Results.Ok();
         }
-        catch (PseudonymizationJobNotFoundException ex)
+        catch (VfpsException ex)
         {
-            return Results.Text(ex.Message, statusCode: StatusCodes.Status404NotFound);
-        }
-        catch (ForbiddenException ex)
-        {
-            return Results.Text(ex.Message, statusCode: StatusCodes.Status403Forbidden);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Results.Text(ex.Message, statusCode: StatusCodes.Status409Conflict);
+            return Results.Text(
+                ex.Message,
+                statusCode: ex.Kind switch
+                {
+                    VfpsErrorKind.NotFound => StatusCodes.Status404NotFound,
+                    VfpsErrorKind.Forbidden => StatusCodes.Status403Forbidden,
+                    VfpsErrorKind.InvalidArgument => StatusCodes.Status400BadRequest,
+                    VfpsErrorKind.Internal => StatusCodes.Status500InternalServerError,
+                    // The job exists but isn't waiting for this upload any more, or its input
+                    // never arrived.
+                    _ => StatusCodes.Status409Conflict,
+                }
+            );
         }
     }
 );

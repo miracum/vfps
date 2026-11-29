@@ -1,6 +1,5 @@
 @page "/namespaces/{NamespaceName}/pseudonyms"
 @rendermode InteractiveServer
-@using System.Text.RegularExpressions
 @inject IPseudonymAppService PseudonymAppService
 @inject INamespaceAppService NamespaceAppService
 @inject INamespacePermissionChecker PermissionChecker
@@ -594,7 +593,7 @@
                 CancellationToken.None
             );
         }
-        catch (Exception ex) when (ex is NamespaceNotFoundException or ForbiddenException)
+        catch (VfpsException)
         {
             // Left empty rather than surfaced: the grid below reports the same condition through
             // FetchAsync, and a missing chaining action is not worth a second error banner.
@@ -613,7 +612,7 @@
             _prefix = @namespace.PseudonymPrefix;
             _suffix = @namespace.PseudonymSuffix;
         }
-        catch (Exception ex) when (ex is NamespaceNotFoundException or ForbiddenException)
+        catch (VfpsException)
         {
             // Same reasoning as _children above: left false rather than surfaced here.
             _allowsMultiplePseudonyms = false;
@@ -691,16 +690,7 @@
             );
             _chainResult = created[0];
         }
-        catch (Exception ex)
-            when (ex
-                    is NamespaceNotFoundException
-                        or OriginalValueValidationException
-                        or RegexMatchTimeoutException
-                        or ParentPseudonymNotFoundException
-                        or PseudonymUpsertFailedException
-                        or ForbiddenException
-                        or ArgumentException
-            )
+        catch (VfpsException ex)
         {
             _chainError = ex.Message;
         }
@@ -824,7 +814,7 @@
 
             return NoItems();
         }
-        catch (Exception ex) when (ex is NamespaceNotFoundException or ForbiddenException)
+        catch (VfpsException ex)
         {
             _errorMessage = ex.Message;
             return NoItems();
@@ -920,41 +910,7 @@
                 await _grid.RefreshDataAsync();
             }
         }
-        catch (NamespaceNotFoundException ex)
-        {
-            _createError = ex.Message;
-        }
-        catch (OriginalValueValidationException ex)
-        {
-            _createError = ex.Message;
-        }
-        catch (RegexMatchTimeoutException ex)
-        {
-            // The namespace's validation pattern is valid but backtracks catastrophically on this
-            // value - still the admin-supplied pattern's fault, not a reason to crash the page.
-            _createError = ex.Message;
-        }
-        catch (ParentPseudonymNotFoundException ex)
-        {
-            _createError = ex.Message;
-        }
-        catch (PseudonymUpsertFailedException ex)
-        {
-            _createError = ex.Message;
-        }
-        catch (MultiplePseudonymsNotAllowedException ex)
-        {
-            // Shouldn't happen in practice - a namespace's settings can't change once created, so
-            // _allowsMultiplePseudonyms (fetched once in OnInitializedAsync) can't have gone
-            // stale relative to this namespace's actual setting - but the count input is the
-            // only thing gating this, so it's still handled rather than left to crash the page.
-            _createError = ex.Message;
-        }
-        catch (ForbiddenException ex)
-        {
-            _createError = ex.Message;
-        }
-        catch (ArgumentException ex)
+        catch (VfpsException ex)
         {
             _createError = ex.Message;
         }
@@ -994,7 +950,7 @@
                 ];
             }
         }
-        catch (ForbiddenException ex)
+        catch (VfpsException ex)
         {
             _lookupError = ex.Message;
         }

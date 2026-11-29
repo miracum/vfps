@@ -250,7 +250,7 @@ public class AccessTokenAppServiceTests : ServiceTestBase
                 )
             )
             .Should()
-            .ThrowAsync<ArgumentException>();
+            .ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public class AccessTokenAppServiceTests : ServiceTestBase
                 )
             )
             .Should()
-            .ThrowAsync<ArgumentException>();
+            .ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]

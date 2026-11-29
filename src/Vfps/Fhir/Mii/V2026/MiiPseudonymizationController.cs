@@ -302,9 +302,9 @@ public class MiiPseudonymizationController(
 
             return SinglePseudonymResult(context, original, pseudonyms[0].PseudonymValue);
         }
-        catch (Exception ex) when (AppServiceErrors.TryMap(ex, out var mapped))
+        catch (VfpsException ex)
         {
-            return mapped;
+            return AppServiceErrors.Map(ex);
         }
     }
 
@@ -402,9 +402,9 @@ public class MiiPseudonymizationController(
                 }.ToFhirParameters()
             );
         }
-        catch (Exception ex) when (AppServiceErrors.TryMap(ex, out var mapped))
+        catch (VfpsException ex)
         {
-            return mapped;
+            return AppServiceErrors.Map(ex);
         }
     }
 
@@ -461,9 +461,9 @@ public class MiiPseudonymizationController(
 
             return SinglePseudonymResult(context, original, pseudonyms[0].PseudonymValue);
         }
-        catch (Exception ex) when (AppServiceErrors.TryMap(ex, out var mapped))
+        catch (VfpsException ex)
         {
-            return mapped;
+            return AppServiceErrors.Map(ex);
         }
     }
 
@@ -521,9 +521,9 @@ public class MiiPseudonymizationController(
                 }.ToFhirParameters()
             );
         }
-        catch (Exception ex) when (AppServiceErrors.TryMap(ex, out var mapped))
+        catch (VfpsException ex)
         {
-            return mapped;
+            return AppServiceErrors.Map(ex);
         }
     }
 

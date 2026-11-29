@@ -63,6 +63,37 @@ public class PseudonymAppServiceTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task CreateTrustedAsync_WithACatastrophicallyBacktrackingRegex_ShouldThrowATimeoutRefusal()
+    {
+        // A valid pattern whose nested quantifier backtracks exponentially on a near-match - it
+        // runs into OriginalValueValidation.RegexTimeout, which used to escape as a bare
+        // RegexMatchTimeoutException that no caller reported as anything but a crash.
+        var sut = CreatePseudonymAppService(
+            new NamespaceRepository(ContextFactory),
+            new PseudonymRepository(ContextFactory)
+        );
+        var @namespace = new Data.Models.Namespace
+        {
+            Name = "existingNamespace",
+            PseudonymLength = 16,
+            PseudonymGenerationMethod = Protos.PseudonymGenerationMethod.FullRandomHexEncoded,
+            OriginalValueValidationRegex = "^(a+)+$",
+        };
+
+        var act = () =>
+            sut.CreateTrustedAsync(
+                @namespace,
+                new string('a', 40) + "!",
+                1,
+                CancellationToken.None
+            );
+
+        var thrown = await act.Should().ThrowAsync<OriginalValueValidationTimeoutException>();
+        thrown.Which.Kind.Should().Be(VfpsErrorKind.FailedPrecondition);
+        thrown.Which.Message.Should().NotContain("aaaa");
+    }
+
+    [Fact]
     public async Task CreateTrustedAsync_WithMatchingValidationRegex_ShouldCreate()
     {
         var pseudonymRepository = new PseudonymRepository(ContextFactory);
@@ -529,7 +560,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         var act = () =>
             sut.CreateTrustedBatchAsync([(@namespace, blankValue)], CancellationToken.None);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -566,7 +597,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
 
         var act = () => sut.CreateTrustedAsync(@namespace, blankValue, 1, CancellationToken.None);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -616,7 +647,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         var act = () =>
             sut.CreateAsync("existingNamespace", " ", 1, UserWithRoles(), CancellationToken.None);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -662,7 +693,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         var act = () =>
             sut.CreateTrustedAsync(@namespace, "some value", count, CancellationToken.None);
 
-        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -1505,6 +1536,6 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 }

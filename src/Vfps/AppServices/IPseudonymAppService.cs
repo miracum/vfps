@@ -47,8 +47,8 @@ public interface IPseudonymAppService
     /// <param name="user">The caller, checked for write access to <paramref name="namespaceName"/>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Every pseudonym stored for <paramref name="originalValue"/> after this call, ordered by sequence number.</returns>
-    /// <exception cref="ArgumentException"><paramref name="originalValue"/> is blank.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="InvalidArgumentException">
+    /// <paramref name="originalValue"/> is blank, or
     /// <paramref name="count"/> is less than 1 or greater than <see cref="PseudonymAppService.MaxCount"/>.
     /// </exception>
     /// <exception cref="MultiplePseudonymsNotAllowedException">
@@ -88,7 +88,7 @@ public interface IPseudonymAppService
     /// <paramref name="requestId"/> was already used in this namespace by an Append for a
     /// different original value.
     /// </exception>
-    /// <exception cref="ArgumentException"><paramref name="originalValue"/> is blank.</exception>
+    /// <exception cref="InvalidArgumentException"><paramref name="originalValue"/> is blank.</exception>
     /// <exception cref="NamespaceNotFoundException">The namespace does not exist.</exception>
     /// <exception cref="Authorization.ForbiddenException">
     /// <paramref name="user"/> has no write access to it.
@@ -152,7 +152,7 @@ public interface IPseudonymAppService
     /// Every pseudonym stored for <paramref name="originalValue"/>, ordered by sequence number -
     /// empty when the namespace holds none, which is the caller's "not found".
     /// </returns>
-    /// <exception cref="ArgumentException"><paramref name="originalValue"/> is blank.</exception>
+    /// <exception cref="InvalidArgumentException"><paramref name="originalValue"/> is blank.</exception>
     /// <exception cref="NamespaceNotFoundException">The namespace does not exist.</exception>
     /// <exception cref="Authorization.ForbiddenException">
     /// <paramref name="user"/> has no write access to it.
@@ -174,7 +174,7 @@ public interface IPseudonymAppService
     /// Validates the original value exactly as <see cref="ResolveAsync"/> does, unlike
     /// <see cref="ResolveTrustedBatchAsync"/>.
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="originalValue"/> is blank.</exception>
+    /// <exception cref="InvalidArgumentException"><paramref name="originalValue"/> is blank.</exception>
     /// <exception cref="OriginalValueValidationException">
     /// <paramref name="originalValue"/> does not match the namespace's validation pattern and has
     /// no pseudonym stored.
@@ -215,8 +215,7 @@ public interface IPseudonymAppService
     /// core create/grow logic, for a caller that has already done both itself. See
     /// <see cref="CreateAsync"/> for the grow-to-N semantics.
     /// </summary>
-    /// <exception cref="ArgumentException"><paramref name="originalValue"/> is blank.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">
+    /// <exception cref="InvalidArgumentException"><paramref name="originalValue"/> is blank; or
     /// <paramref name="count"/> is less than 1 or greater than <see cref="PseudonymAppService.MaxCount"/>.
     /// </exception>
     /// <exception cref="MultiplePseudonymsNotAllowedException">
@@ -248,7 +247,7 @@ public interface IPseudonymAppService
     /// - duplicates within <paramref name="requests"/> collapse onto the same entry rather than
     /// being generated/upserted twice.
     /// </returns>
-    /// <exception cref="ArgumentException">Any request's original value is blank.</exception>
+    /// <exception cref="InvalidArgumentException">Any request's original value is blank.</exception>
     /// <exception cref="OriginalValueValidationException">
     /// Any request's original value does not match its namespace's
     /// <see cref="Namespace.OriginalValueValidationRegex"/> and has no pseudonym stored yet.
@@ -274,7 +273,7 @@ public interface IPseudonymAppService
     /// <exception cref="Authorization.ForbiddenException">The caller has no write access to the namespace.</exception>
     /// <exception cref="NamespaceNotFoundException">The namespace does not exist.</exception>
     /// <exception cref="NamespaceNotExternalException">The namespace doesn't use the External method.</exception>
-    /// <exception cref="ArgumentException">The original or pseudonym value is blank.</exception>
+    /// <exception cref="InvalidArgumentException">The original or pseudonym value is blank.</exception>
     /// <exception cref="OriginalValueValidationException">
     /// The original value doesn't match the namespace's validation regex and has nothing stored yet.
     /// </exception>
@@ -322,7 +321,7 @@ public interface IPseudonymAppService
     /// One result per entry in <paramref name="entries"/>, in the same order - including for
     /// entries that collided with an earlier one in the same call.
     /// </returns>
-    /// <exception cref="ArgumentException">Any entry's original or pseudonym value is blank.</exception>
+    /// <exception cref="InvalidArgumentException">Any entry's original or pseudonym value is blank.</exception>
     Task<IReadOnlyList<PseudonymImportResult>> ImportTrustedBatchAsync(
         Namespace @namespace,
         IReadOnlyList<PseudonymImportEntry> entries,
@@ -484,9 +483,15 @@ public record PseudonymSearchItemDto(
 public record PseudonymSearchPageDto(IReadOnlyList<PseudonymSearchItemDto> Items, long TotalCount);
 
 public class NamespaceNotFoundException(string namespaceName)
-    : Exception($"The requested pseudonym namespace '{namespaceName}' does not exist.")
+    : VfpsException(
+        VfpsErrorKind.NotFound,
+        $"The requested pseudonym namespace '{namespaceName}' does not exist."
+    )
 {
     public string NamespaceName { get; } = namespaceName;
+
+    public override IReadOnlyDictionary<string, string> Details =>
+        new Dictionary<string, string> { ["Namespace"] = NamespaceName };
 }
 
 /// <summary>
@@ -496,11 +501,15 @@ public class NamespaceNotFoundException(string namespaceName)
 /// than it was asked for.
 /// </summary>
 public class PseudonymUpsertFailedException(string namespaceName)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.Internal,
         $"Failed to upsert the pseudonym for namespace '{namespaceName}' after several retries."
     )
 {
     public string NamespaceName { get; } = namespaceName;
+
+    public override IReadOnlyDictionary<string, string> Details =>
+        new Dictionary<string, string> { ["Namespace"] = NamespaceName };
 }
 
 /// <summary>
@@ -508,7 +517,8 @@ public class PseudonymUpsertFailedException(string namespaceName)
 /// check, before any pseudonym is generated for it.
 /// </summary>
 public class OriginalValueValidationException(string namespaceName, string pattern)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.InvalidArgument,
         $"The original value does not match the required pattern '{pattern}' for namespace '{namespaceName}'."
     )
 {
@@ -520,10 +530,12 @@ public class OriginalValueValidationException(string namespaceName, string patte
 /// Thrown when a namespace requires its original values to already exist as pseudonyms in its
 /// parent namespace (<see cref="Namespace.ParentValidationMode"/>) and a given value doesn't.
 /// Like the other validation exceptions here, the message deliberately doesn't echo the rejected
-/// value back to the caller.
+/// value back to the caller. A failed precondition rather than an invalid argument like a pattern
+/// mismatch: the value can be perfectly well-formed and simply absent from the parent namespace.
 /// </summary>
 public class ParentPseudonymNotFoundException(string namespaceName, string parentNamespaceName)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.FailedPrecondition,
         $"The original value does not exist as a pseudonym in the parent namespace "
             + $"'{parentNamespaceName}' required by namespace '{namespaceName}'."
     )
@@ -538,7 +550,8 @@ public class ParentPseudonymNotFoundException(string namespaceName, string paren
 /// generated itself.
 /// </summary>
 public class NamespaceNotExternalException(string namespaceName)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.FailedPrecondition,
         $"Namespace '{namespaceName}' does not use the 'External' pseudonym generation method, "
             + "so pseudonyms can't be imported into it."
     )
@@ -552,7 +565,8 @@ public class NamespaceNotExternalException(string namespaceName)
 /// reverse lookup, which the write access an import needs doesn't grant.
 /// </summary>
 public class PseudonymConflictException(string namespaceName, PseudonymImportOutcome outcome)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.AlreadyExists,
         outcome == PseudonymImportOutcome.PseudonymValueConflict
             ? $"The pseudonym value is already in use for a different original value in namespace '{namespaceName}'."
             : $"The original value already has a different pseudonym in namespace '{namespaceName}', "
@@ -567,10 +581,12 @@ public class PseudonymConflictException(string namespaceName, PseudonymImportOut
 /// Thrown when an Append reuses a request id that an earlier Append in the same namespace used
 /// for a different original value. Deliberately says nothing about which value that was or what
 /// was stored for it: answering with the earlier call's pseudonym would hand out the pseudonym of
-/// a value the caller never named.
+/// a value the caller never named. An invalid argument: reusing an id for a different request is a
+/// client bug that retrying won't fix.
 /// </summary>
 public class AppendRequestIdConflictException(string namespaceName, Guid requestId)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.InvalidArgument,
         $"The request id '{requestId}' was already used in namespace '{namespaceName}' for a "
             + "different request. Use a new request id for every distinct Append, and the same "
             + "one only to retry it."
@@ -585,9 +601,32 @@ public class AppendRequestIdConflictException(string namespaceName, Guid request
 /// against a namespace whose <see cref="Namespace.AllowsMultiplePseudonyms"/> is false.
 /// </summary>
 public class MultiplePseudonymsNotAllowedException(string namespaceName)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.FailedPrecondition,
         $"Namespace '{namespaceName}' does not allow storing multiple pseudonyms per original value."
     )
 {
     public string NamespaceName { get; } = namespaceName;
+}
+
+/// <summary>
+/// Thrown when a namespace's <see cref="Namespace.OriginalValueValidationRegex"/> is valid but took
+/// longer than <see cref="OriginalValueValidation.RegexTimeout"/> to check a value - a pattern that
+/// backtracks catastrophically on it. The namespace's configuration, not the request, is at fault,
+/// and the message says so rather than echoing the value back.
+/// </summary>
+public class OriginalValueValidationTimeoutException(
+    string namespaceName,
+    string pattern,
+    Exception innerException
+)
+    : VfpsException(
+        VfpsErrorKind.FailedPrecondition,
+        $"The validation pattern '{pattern}' of namespace '{namespaceName}' took too long to "
+            + "check the original value. Ask an administrator to simplify the pattern.",
+        innerException
+    )
+{
+    public string NamespaceName { get; } = namespaceName;
+    public string Pattern { get; } = pattern;
 }

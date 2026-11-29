@@ -69,7 +69,7 @@ public class NamespaceAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ public class NamespaceAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class NamespaceAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class NamespaceAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
         (await namespaceRepository.GetAllAsync(CancellationToken.None))
             .Should()
             .NotContain(n => n.Name == name);
@@ -224,7 +224,7 @@ public class NamespaceAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -573,7 +573,7 @@ public class NamespaceAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
         var unchanged = await namespaceRepository.FindAsync(
             "existingNamespace",
             CancellationToken.None
@@ -654,7 +654,7 @@ public class NamespaceAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]
@@ -675,7 +675,7 @@ public class NamespaceAppServiceTests : ServiceTestBase
                 CancellationToken.None
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]

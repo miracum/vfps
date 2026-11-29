@@ -1,3 +1,4 @@
+using Vfps.AppServices;
 using Vfps.Protos;
 
 namespace Vfps.PseudonymGenerators;
@@ -153,7 +154,8 @@ public class PseudonymizationMethodsLookup
 /// stored under such a namespace is unaffected; only generating a *new* one fails.
 /// </summary>
 public class PseudonymGenerationMethodNotSupportedException(PseudonymGenerationMethod method)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.FailedPrecondition,
         PseudonymizationMethodsLookup.IsExternal(method)
             ? "Pseudonyms in a namespace using the 'External' generation method are created "
                 + "outside vfps and can only be added by importing them."

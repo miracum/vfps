@@ -334,7 +334,7 @@ public class AccessTokenAppService(
 
         if (trimmed.Length == 0)
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "An access token needs a name so it can be told apart from the others.",
                 nameof(name)
             );
@@ -347,7 +347,7 @@ public class AccessTokenAppService(
     {
         if (lifetime <= TimeSpan.Zero)
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "An access token's lifetime must be positive - a token always expires.",
                 nameof(lifetime)
             );
@@ -356,7 +356,7 @@ public class AccessTokenAppService(
         var maximum = Config.AccessTokens.MaximumLifetime;
         if (maximum > TimeSpan.Zero && lifetime > maximum)
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 $"An access token may live at most {maximum.TotalDays:0.##} days.",
                 nameof(lifetime)
             );

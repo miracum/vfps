@@ -136,7 +136,7 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
         var act = () =>
             sut.CreateJobAsync(request, UserWithSubject("creator"), CancellationToken.None);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Theory]
@@ -162,7 +162,7 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
 
         // InvalidOperationException specifically: it is what the job form shows to the person.
         await act.Should()
-            .ThrowAsync<InvalidOperationException>()
+            .ThrowAsync<InvalidArgumentException>()
             .WithMessage("*single ASCII character*");
     }
 
@@ -179,7 +179,7 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
             );
 
         await act.Should()
-            .ThrowAsync<InvalidOperationException>()
+            .ThrowAsync<InvalidArgumentException>()
             .WithMessage("*single ASCII character*");
     }
 
@@ -563,7 +563,7 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
         var act = () =>
             sut.GetDownloadUrlAsync(job.Id, UserWithSubject("alice"), CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<PseudonymizationJobStateException>();
     }
 
     [Fact]

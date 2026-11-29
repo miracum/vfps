@@ -1,4 +1,5 @@
 using Grpc.Core;
+using static Vfps.Tests.ServiceTests.Interception;
 
 namespace Vfps.Tests.ServiceTests;
 
@@ -17,7 +18,8 @@ public class ProjectServiceTests : ServiceTestBase
     [Fact]
     public async Task Create_WithoutADescription_ShouldReturnItAbsent()
     {
-        var response = await sut.Create(
+        var response = await Intercepted(
+            sut.Create,
             new ProjectServiceCreateRequest { Name = "study" },
             Context()
         );
@@ -30,9 +32,14 @@ public class ProjectServiceTests : ServiceTestBase
     [Fact]
     public async Task AddNamespace_ThenGet_ShouldListTheNamespace()
     {
-        await sut.Create(new ProjectServiceCreateRequest { Name = "study" }, Context());
+        await Intercepted(
+            sut.Create,
+            new ProjectServiceCreateRequest { Name = "study" },
+            Context()
+        );
 
-        await sut.AddNamespace(
+        await Intercepted(
+            sut.AddNamespace,
             new ProjectServiceAddNamespaceRequest
             {
                 Name = "study",
@@ -40,7 +47,11 @@ public class ProjectServiceTests : ServiceTestBase
             },
             Context()
         );
-        var response = await sut.Get(new ProjectServiceGetRequest { Name = "study" }, Context());
+        var response = await Intercepted(
+            sut.Get,
+            new ProjectServiceGetRequest { Name = "study" },
+            Context()
+        );
 
         response.Project.NamespaceNames.Should().Equal("existingNamespace");
     }
@@ -48,9 +59,14 @@ public class ProjectServiceTests : ServiceTestBase
     [Fact]
     public async Task Create_WithAnExistingName_ShouldThrowAlreadyExists()
     {
-        await sut.Create(new ProjectServiceCreateRequest { Name = "study" }, Context());
+        await Intercepted(
+            sut.Create,
+            new ProjectServiceCreateRequest { Name = "study" },
+            Context()
+        );
 
-        var act = () => sut.Create(new ProjectServiceCreateRequest { Name = "study" }, Context());
+        var act = () =>
+            Intercepted(sut.Create, new ProjectServiceCreateRequest { Name = "study" }, Context());
 
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()
@@ -60,7 +76,8 @@ public class ProjectServiceTests : ServiceTestBase
     [Fact]
     public async Task Get_WithAnUnknownProject_ShouldThrowNotFound()
     {
-        var act = () => sut.Get(new ProjectServiceGetRequest { Name = "nope" }, Context());
+        var act = () =>
+            Intercepted(sut.Get, new ProjectServiceGetRequest { Name = "nope" }, Context());
 
         (await act.Should().ThrowAsync<RpcException>())
             .Which.StatusCode.Should()
@@ -70,10 +87,15 @@ public class ProjectServiceTests : ServiceTestBase
     [Fact]
     public async Task AddNamespace_WithAnUnknownNamespace_ShouldThrowNotFound()
     {
-        await sut.Create(new ProjectServiceCreateRequest { Name = "study" }, Context());
+        await Intercepted(
+            sut.Create,
+            new ProjectServiceCreateRequest { Name = "study" },
+            Context()
+        );
 
         var act = () =>
-            sut.AddNamespace(
+            Intercepted(
+                sut.AddNamespace,
                 new ProjectServiceAddNamespaceRequest { Name = "study", Namespace = "nope" },
                 Context()
             );
@@ -86,9 +108,13 @@ public class ProjectServiceTests : ServiceTestBase
     [Fact]
     public async Task List_ShouldReturnTheProjects()
     {
-        await sut.Create(new ProjectServiceCreateRequest { Name = "study" }, Context());
+        await Intercepted(
+            sut.Create,
+            new ProjectServiceCreateRequest { Name = "study" },
+            Context()
+        );
 
-        var response = await sut.List(new ProjectServiceListRequest(), Context());
+        var response = await Intercepted(sut.List, new ProjectServiceListRequest(), Context());
 
         response.Projects.Select(p => p.Name).Should().Equal("study");
     }
@@ -96,12 +122,14 @@ public class ProjectServiceTests : ServiceTestBase
     [Fact]
     public async Task Update_WithADescriptionMask_ShouldReplaceIt_AndClearItWhenAbsent()
     {
-        await sut.Create(
+        await Intercepted(
+            sut.Create,
             new ProjectServiceCreateRequest { Name = "study", Description = "before" },
             Context()
         );
 
-        var changed = await sut.Update(
+        var changed = await Intercepted(
+            sut.Update,
             new ProjectServiceUpdateRequest
             {
                 Project = new Project { Name = "study", Description = "after" },
@@ -115,7 +143,8 @@ public class ProjectServiceTests : ServiceTestBase
         changed.Project.Description.Should().Be("after");
 
         // Named in the mask but absent from the request: cleared.
-        var cleared = await sut.Update(
+        var cleared = await Intercepted(
+            sut.Update,
             new ProjectServiceUpdateRequest
             {
                 Project = new Project { Name = "study" },
@@ -134,12 +163,14 @@ public class ProjectServiceTests : ServiceTestBase
     {
         // The trap the old PUT had: an update that says nothing about the description must not
         // wipe it.
-        await sut.Create(
+        await Intercepted(
+            sut.Create,
             new ProjectServiceCreateRequest { Name = "study", Description = "kept" },
             Context()
         );
 
-        var response = await sut.Update(
+        var response = await Intercepted(
+            sut.Update,
             new ProjectServiceUpdateRequest { Project = new Project { Name = "study" } },
             Context()
         );
@@ -150,10 +181,15 @@ public class ProjectServiceTests : ServiceTestBase
     [Fact]
     public async Task Update_WithAMaskNamingTheNamespaces_ShouldThrowInvalidArgument()
     {
-        await sut.Create(new ProjectServiceCreateRequest { Name = "study" }, Context());
+        await Intercepted(
+            sut.Create,
+            new ProjectServiceCreateRequest { Name = "study" },
+            Context()
+        );
 
         var act = () =>
-            sut.Update(
+            Intercepted(
+                sut.Update,
                 new ProjectServiceUpdateRequest
                 {
                     Project = new Project

@@ -2,7 +2,6 @@ using System.Globalization;
 using Hl7.Fhir.Model;
 using Microsoft.AspNetCore.Mvc;
 using Vfps.AppServices;
-using Vfps.Authorization;
 
 namespace Vfps.Fhir;
 
@@ -92,75 +91,9 @@ public class FhirController(
             );
             upsertedPseudonym = upsertedPseudonyms[0];
         }
-        catch (NamespaceNotFoundException)
+        catch (VfpsException ex)
         {
-            var outcome = new OperationOutcome();
-            outcome.Issue.Add(
-                new OperationOutcome.IssueComponent
-                {
-                    Severity = OperationOutcome.IssueSeverity.Error,
-                    Code = OperationOutcome.IssueType.Processing,
-                    Diagnostics = $"the namespace '{namespaceName}' could not be found.",
-                }
-            );
-            return NotFound(outcome);
-        }
-        catch (ForbiddenException ex)
-        {
-            var outcome = new OperationOutcome();
-            outcome.Issue.Add(
-                new OperationOutcome.IssueComponent
-                {
-                    Severity = OperationOutcome.IssueSeverity.Error,
-                    Code = OperationOutcome.IssueType.Forbidden,
-                    Diagnostics = ex.Message,
-                }
-            );
-            return StatusCode(403, outcome);
-        }
-        catch (ArgumentException)
-        {
-            // Defense in depth - the blank-originalValue case above already returns BadRequest
-            // before this point is ever reached in practice.
-            var outcome = new OperationOutcome();
-            outcome.Issue.Add(
-                new OperationOutcome.IssueComponent
-                {
-                    Severity = OperationOutcome.IssueSeverity.Error,
-                    Code = OperationOutcome.IssueType.Processing,
-                    Diagnostics = "originalValue must not be blank.",
-                }
-            );
-            return BadRequest(outcome);
-        }
-        catch (OriginalValueValidationException ex)
-        {
-            // Unlike the malformed/missing-field cases above (400), the request itself is
-            // well-formed - originalValue just fails a business rule the namespace enforces, so
-            // 422 fits better than 400 here.
-            var outcome = new OperationOutcome();
-            outcome.Issue.Add(
-                new OperationOutcome.IssueComponent
-                {
-                    Severity = OperationOutcome.IssueSeverity.Error,
-                    Code = OperationOutcome.IssueType.BusinessRule,
-                    Diagnostics = ex.Message,
-                }
-            );
-            return UnprocessableEntity(outcome);
-        }
-        catch (PseudonymUpsertFailedException)
-        {
-            var outcome = new OperationOutcome();
-            outcome.Issue.Add(
-                new OperationOutcome.IssueComponent
-                {
-                    Severity = OperationOutcome.IssueSeverity.Error,
-                    Code = OperationOutcome.IssueType.Processing,
-                    Diagnostics = "failed to store the pseudonym after several retries",
-                }
-            );
-            return StatusCode(500, outcome);
+            return ErrorResult(ex);
         }
 
         return Ok(
@@ -242,32 +175,9 @@ public class FhirController(
                 cancellationToken
             );
         }
-        catch (NamespaceNotFoundException)
+        catch (VfpsException ex)
         {
-            return NotFound(
-                Outcome(
-                    OperationOutcome.IssueType.Processing,
-                    $"the namespace '{namespaceName}' could not be found."
-                )
-            );
-        }
-        catch (ForbiddenException ex)
-        {
-            return StatusCode(403, Outcome(OperationOutcome.IssueType.Forbidden, ex.Message));
-        }
-        catch (ArgumentException)
-        {
-            return BadRequest(
-                Outcome(OperationOutcome.IssueType.Processing, "originalValue must not be blank.")
-            );
-        }
-        catch (OriginalValueValidationException ex)
-        {
-            // 422 rather than 400 for the same reason as $create-pseudonym: the request is
-            // well-formed, the value just fails a rule the namespace enforces.
-            return UnprocessableEntity(
-                Outcome(OperationOutcome.IssueType.BusinessRule, ex.Message)
-            );
+            return ErrorResult(ex);
         }
 
         if (pseudonyms.Count == 0)
@@ -298,6 +208,12 @@ public class FhirController(
                 },
             }
         );
+    }
+
+    private ObjectResult ErrorResult(VfpsException exception)
+    {
+        var error = AppServiceErrors.Map(exception);
+        return StatusCode(error.StatusCode, error.Resource);
     }
 
     private static OperationOutcome Outcome(OperationOutcome.IssueType code, string diagnostics) =>

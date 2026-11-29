@@ -400,7 +400,7 @@
                     await ProjectAppService.GetAsync(projectName, _user, CancellationToken.None),
                 ];
             }
-            catch (Exception ex) when (ex is ProjectNotFoundException or ForbiddenException)
+            catch (VfpsException ex)
             {
                 _projects = [];
                 _unavailableMessage = ex.Message;
@@ -489,13 +489,7 @@
             await LoadAsync();
             CloseProjectDialog();
         }
-        catch (Exception ex)
-            when (ex
-                    is ProjectAlreadyExistsException
-                        or ProjectNotFoundException
-                        or ArgumentException
-                        or ForbiddenException
-            )
+        catch (VfpsException ex)
         {
             _dialogErrorMessage = ex.Message;
         }
@@ -560,12 +554,7 @@
             await LoadAsync();
             CloseManageDialog();
         }
-        catch (Exception ex)
-            when (ex
-                    is ProjectNotFoundException
-                        or NamespaceNotFoundException
-                        or ForbiddenException
-            )
+        catch (VfpsException ex)
         {
             // Some of the changes may already have been applied; show what is stored now.
             _dialogErrorMessage = ex.Message;
@@ -621,7 +610,7 @@
 
             await LoadAsync();
         }
-        catch (Exception ex) when (ex is ProjectNotFoundException or ForbiddenException)
+        catch (VfpsException ex)
         {
             _errorMessage = ex.Message;
             _pendingDelete = null;

@@ -413,7 +413,7 @@
             OnCreateDialogOpenChanged(false);
             await LoadAsync();
         }
-        catch (Exception ex)
+        catch (VfpsException ex)
         {
             _createError = ex.Message;
         }
@@ -477,7 +477,7 @@
 
             _pendingTokenAction = null;
         }
-        catch (Exception ex)
+        catch (VfpsException ex)
         {
             // Left open with the reason, so the action can be retried or abandoned.
             _tokenActionError = ex.Message;

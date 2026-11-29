@@ -49,7 +49,7 @@ public class ProjectAppServiceTests : ServiceTestBase
                 TestContext.Current.CancellationToken
             );
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]

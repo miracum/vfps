@@ -130,12 +130,12 @@ public partial class ServiceAccountAppService(
 
         if (normalized.Length == 0)
         {
-            throw new ArgumentException("A service account needs a name.", nameof(name));
+            throw new InvalidArgumentException("A service account needs a name.", nameof(name));
         }
 
         if (!ServiceAccountNamePattern.IsMatch(normalized))
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 $"'{normalized}' is not a valid service account name. Use 2-64 characters of "
                     + "lower-case letters, digits and hyphens, starting and ending with a letter "
                     + "or digit.",

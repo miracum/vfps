@@ -102,7 +102,7 @@ public class ServiceAccountAppServiceTests : ServiceTestBase
         await FluentActions
             .Awaiting(() => sut.CreateAsync(name, null, Admin, CancellationToken.None))
             .Should()
-            .ThrowAsync<ArgumentException>();
+            .ThrowAsync<InvalidArgumentException>();
     }
 
     [Fact]

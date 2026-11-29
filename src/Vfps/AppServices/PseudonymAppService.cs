@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using EntityFramework.Exceptions.Common;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
@@ -106,7 +107,7 @@ public class PseudonymAppService(
     {
         if (string.IsNullOrWhiteSpace(originalValue))
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "The original value must not be blank.",
                 nameof(originalValue)
             );
@@ -159,7 +160,7 @@ public class PseudonymAppService(
     {
         if (string.IsNullOrWhiteSpace(originalValue))
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "The original value must not be blank.",
                 nameof(originalValue)
             );
@@ -288,7 +289,7 @@ public class PseudonymAppService(
     {
         if (string.IsNullOrWhiteSpace(originalValue))
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "The original value must not be blank.",
                 nameof(originalValue)
             );
@@ -298,9 +299,9 @@ public class PseudonymAppService(
 
         if (count is < 1 or > MaxCount)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(count),
-                $"count must be between 1 and {MaxCount}."
+            throw new InvalidArgumentException(
+                $"count must be between 1 and {MaxCount}.",
+                nameof(count)
             );
         }
 
@@ -533,7 +534,7 @@ public class PseudonymAppService(
         // run - and reject - before any pseudonym is generated. One round trip per distinct
         // validating parent namespace rather than one per row: a CSV chunk is typically thousands
         // of rows against a handful of namespaces. Blank values are excluded so they still fail
-        // with the blank-value ArgumentException below rather than being reported as missing
+        // with the blank-value InvalidArgumentException below rather than being reported as missing
         // from the parent.
         foreach (var group in requests.GroupBy(r => r.Namespace.Name, StringComparer.Ordinal))
         {
@@ -585,7 +586,7 @@ public class PseudonymAppService(
             {
                 if (string.IsNullOrWhiteSpace(originalValue))
                 {
-                    throw new ArgumentException(
+                    throw new InvalidArgumentException(
                         "The original value must not be blank.",
                         nameof(requests)
                     );
@@ -678,11 +679,11 @@ public class PseudonymAppService(
         }
 
         // Checked here rather than left to ImportTrustedBatchAsync, which treats a blank value as
-        // a caller bug and throws the same ArgumentException - but this is the API boundary, so
+        // a caller bug and throws the same InvalidArgumentException - but this is the API boundary, so
         // the parameter name in the message should be the one the caller can act on.
         if (string.IsNullOrWhiteSpace(originalValue))
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "The original value must not be blank.",
                 nameof(originalValue)
             );
@@ -690,7 +691,7 @@ public class PseudonymAppService(
 
         if (string.IsNullOrWhiteSpace(pseudonymValue))
         {
-            throw new ArgumentException(
+            throw new InvalidArgumentException(
                 "The pseudonym value must not be blank.",
                 nameof(pseudonymValue)
             );
@@ -751,7 +752,7 @@ public class PseudonymAppService(
         {
             if (string.IsNullOrWhiteSpace(entry.OriginalValue))
             {
-                throw new ArgumentException(
+                throw new InvalidArgumentException(
                     "The original value must not be blank.",
                     nameof(entries)
                 );
@@ -759,7 +760,7 @@ public class PseudonymAppService(
 
             if (string.IsNullOrWhiteSpace(entry.PseudonymValue))
             {
-                throw new ArgumentException(
+                throw new InvalidArgumentException(
                     "The pseudonym value must not be blank.",
                     nameof(entries)
                 );
@@ -1307,9 +1308,19 @@ public class PseudonymAppService(
     )
     {
         var pattern = @namespace.OriginalValueValidationRegex;
+        if (string.IsNullOrEmpty(pattern))
+        {
+            return true;
+        }
 
-        return string.IsNullOrEmpty(pattern)
-            || OriginalValueValidation.IsMatch(pattern, originalValue);
+        try
+        {
+            return OriginalValueValidation.IsMatch(pattern, originalValue);
+        }
+        catch (RegexMatchTimeoutException ex)
+        {
+            throw new OriginalValueValidationTimeoutException(@namespace.Name, pattern, ex);
+        }
     }
 
     /// <summary>
@@ -1423,7 +1434,11 @@ public class PseudonymAppService(
             // One answer for all of them - malformed, tampered with, issued for another namespace,
             // or encrypted under a key that has since left the ring: the caller restarts the
             // listing either way.
-            throw new ArgumentException("The page token is not valid.", nameof(pageToken), ex);
+            throw new InvalidArgumentException(
+                "The page token is not valid.",
+                nameof(pageToken),
+                ex
+            );
         }
     }
 

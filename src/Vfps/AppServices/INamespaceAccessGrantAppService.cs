@@ -27,7 +27,7 @@ public interface INamespaceAccessGrantAppService
     /// <paramref name="granteeType"/>; it's trimmed, and lower-cased for
     /// <see cref="GranteeType.Email"/>, before being stored.
     /// </summary>
-    /// <exception cref="ArgumentException">
+    /// <exception cref="InvalidArgumentException">
     /// <paramref name="grantee"/> is blank, isn't a valid email address for an
     /// <see cref="GranteeType.Email"/> grant, or no permission at all was granted.
     /// </exception>
@@ -72,7 +72,8 @@ public interface INamespaceAccessGrantAppService
 /// grant's permissions are meant to be edited instead.
 /// </summary>
 public class NamespaceAccessGrantAlreadyExistsException(string grantee, string? namespaceName)
-    : Exception(
+    : VfpsException(
+        VfpsErrorKind.AlreadyExists,
         $"'{grantee}' already has an access grant for "
             + (namespaceName is null ? "all namespaces." : $"namespace '{namespaceName}'.")
     )
@@ -83,7 +84,7 @@ public class NamespaceAccessGrantAlreadyExistsException(string grantee, string? 
 
 /// <summary>Thrown when editing or deleting a grant that no longer exists.</summary>
 public class NamespaceAccessGrantNotFoundException(Guid id)
-    : Exception($"No access grant with the id '{id}' exists.")
+    : VfpsException(VfpsErrorKind.NotFound, $"No access grant with the id '{id}' exists.")
 {
     public Guid Id { get; } = id;
 }

@@ -114,6 +114,30 @@ public class HttpEndpointTests(IntegrationTestFactory<Program, PseudonymContext>
         missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    /// <summary>
+    /// The app services' refusals only become status codes through AppServiceErrorInterceptor -
+    /// the services themselves no longer translate them. Without it registered, both of these
+    /// would surface as a 500.
+    /// </summary>
+    [Fact]
+    public async Task AppServiceRefusals_OverTheTranscodedRoutes_ShouldKeepTheirStatusCodes()
+    {
+        var client = factory.CreateClient();
+
+        var unknownNamespace = await client.GetAsync(
+            $"/v1/namespaces/no-such-namespace-{Guid.NewGuid():N}",
+            TestContext.Current.CancellationToken
+        );
+        unknownNamespace.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var blankName = await client.PostAsJsonAsync(
+            "/v1/namespaces",
+            new { name = "   ", pseudonymLength = 16 },
+            TestContext.Current.CancellationToken
+        );
+        blankName.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task CreatePseudonym_ShouldSucceed()
     {
