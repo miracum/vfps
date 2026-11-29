@@ -107,6 +107,42 @@ public class PseudonymSearchTests(PlaywrightFixture fixture) : VfpsPageTestBase(
         }
     }
 
+    [Fact]
+    public async Task Create_WithAValueFailingTheNamespacesPattern_ShowsTheErrorInTheDialog()
+    {
+        var name = $"e2e-regex-{UniqueSuffix()}";
+        var created = await Context.APIRequest.PostAsync(
+            $"{PlaywrightFixture.BaseUrl}/v1/namespaces",
+            new APIRequestContextOptions
+            {
+                DataObject = new
+                {
+                    name,
+                    pseudonymGenerationMethod = "PSEUDONYM_GENERATION_METHOD_SECURE_RANDOM_BASE64URL_ENCODED",
+                    pseudonymLength = 16,
+                    originalValueValidationRegex = @"^\d*$",
+                },
+            }
+        );
+        created.Ok.Should().BeTrue();
+
+        await GotoAsync($"/ui/namespaces/{Uri.EscapeDataString(name)}/pseudonyms");
+        await Page.ClickAsync("#showCreatePseudonymButton");
+
+        // A rejected value used to escape the dialog's error handling and take down the whole
+        // circuit, replacing the page with Blazor's "reload to continue" fallback.
+        await FillInputAsync("#originalValue", "asd");
+        await Page.ClickAsync("#createPseudonymButton");
+
+        await Expect(Page.Locator("#createPseudonymError"))
+            .ToContainTextAsync("does not match the required pattern");
+
+        // The circuit survived: the same dialog still accepts a value that passes.
+        await FillInputAsync("#originalValue", "123");
+        await Page.ClickAsync("#createPseudonymButton");
+        await Expect(Page.Locator("#createPseudonymError")).ToHaveCountAsync(0);
+    }
+
     private ILocator OriginalValue(string value) =>
         Page.Locator("code").GetByText(value, new LocatorGetByTextOptions { Exact = true });
 

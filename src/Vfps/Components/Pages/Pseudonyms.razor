@@ -1,5 +1,6 @@
 @page "/namespaces/{NamespaceName}/pseudonyms"
 @rendermode InteractiveServer
+@using System.Text.RegularExpressions
 @inject IPseudonymAppService PseudonymAppService
 @inject INamespaceAppService NamespaceAppService
 @inject INamespacePermissionChecker PermissionChecker
@@ -151,7 +152,7 @@
                 </div>
                 @if (_createError is not null)
                 {
-                    <BbAlert Variant="AlertVariant.Danger">
+                    <BbAlert id="createPseudonymError" Variant="AlertVariant.Danger">
                         <BbAlertDescription>@_createError</BbAlertDescription>
                     </BbAlert>
                 }
@@ -693,6 +694,8 @@
         catch (Exception ex)
             when (ex
                     is NamespaceNotFoundException
+                        or OriginalValueValidationException
+                        or RegexMatchTimeoutException
                         or ParentPseudonymNotFoundException
                         or PseudonymUpsertFailedException
                         or ForbiddenException
@@ -919,6 +922,16 @@
         }
         catch (NamespaceNotFoundException ex)
         {
+            _createError = ex.Message;
+        }
+        catch (OriginalValueValidationException ex)
+        {
+            _createError = ex.Message;
+        }
+        catch (RegexMatchTimeoutException ex)
+        {
+            // The namespace's validation pattern is valid but backtracks catastrophically on this
+            // value - still the admin-supplied pattern's fault, not a reason to crash the page.
             _createError = ex.Message;
         }
         catch (ParentPseudonymNotFoundException ex)
