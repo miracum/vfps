@@ -1,42 +1,20 @@
 /*
  * The documentation's look follows the admin UI's own theme (src/Vfps/wwwroot/css/theme-vfps.css),
  * so the docs and the application read as the same product: the logo's navy as ink on a cool,
- * faintly green-grey paper, Atkinson Hyperlegible Next for prose and Atkinson Hyperlegible Mono
- * for code. When a color changes there, change it here too.
+ * faintly green-grey paper, set in the operating system's own fonts. When a color changes there,
+ * change it here too.
  *
- * The fonts are self-hosted (assets/fonts/, SIL Open Font License) rather than fetched from Google
- * Fonts, which is what the theme does by default - "font = false" in zensical.toml turns that off.
+ * "font = false" in zensical.toml stops the theme from loading its default fonts from Google
+ * Fonts; the stacks below name what the system already has instead.
  */
-
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("fonts/atkinson-hyperlegible-next.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  font-style: italic;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("fonts/atkinson-hyperlegible-next-italic.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Atkinson Hyperlegible Mono";
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("fonts/atkinson-hyperlegible-mono.woff2") format("woff2");
-}
 
 /* The theme's variable names use BEM-style "--modifier" suffixes, which aren't ours to rename. */
 /* stylelint-disable custom-property-pattern */
 :root {
-  --md-text-font: "Atkinson Hyperlegible Next";
-  --md-code-font: "Atkinson Hyperlegible Mono";
+  /* The theme appends its own fallbacks (-apple-system, Helvetica, Arial; SFMono-Regular,
+     Consolas, Menlo) after these. Windows has no ui-monospace, hence Cascadia Mono by name. */
+  --md-text-font: system-ui;
+  --md-code-font: ui-monospace, "Cascadia Mono";
 }
 
 [data-md-color-scheme="default"] {
@@ -112,7 +90,7 @@
   --md-footer-bg-color--dark: #0d1926;
 }
 
-/* A slashed zero in code, unmistakable for an O - the same as the admin UI's identifiers. */
+/* A slashed zero in code where the face has one, unmistakable for an O. */
 .md-typeset code,
 .md-typeset kbd,
 .md-typeset pre {

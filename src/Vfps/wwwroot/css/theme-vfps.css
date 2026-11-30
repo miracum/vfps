@@ -12,39 +12,16 @@
  *
  * Warnings (a stalled or partly failed batch, a token about to expire) use the amber too, as they
  * always have here: both say "look before you go on". The two are told apart by their shape - a
- * revealed value carries the eye-slot mark and an underline (.original-value in app.css), a warning
- * a triangle icon and a sentence - never by color alone.
+ * revealed value is a monospaced value on an amber wash (.original-value in app.css), a warning a
+ * triangle icon and a sentence - never by color alone.
  *
- * Type is Atkinson Hyperlegible Next for everything people read and Atkinson Hyperlegible Mono for
- * identifiers only: pseudonyms, original values, token ids. Both come from the Braille Institute,
- * which drew them so that I, l and 1, and O and 0, can't be mistaken for one another - the one
- * property a typeface must have where people read pseudonyms off a screen. Self-hosted (fonts/),
- * since hospital networks commonly block font CDNs. SIL Open Font License, see fonts/OFL.txt.
+ * Type is the operating system's own: Segoe UI and Consolas or Cascadia Mono on the Windows
+ * desktops most people use this on, San Francisco and SF Mono on a Mac. An admin tool used for
+ * hours reads best in the face its users' other tools are set in, and a typeface of its own drew
+ * attention to itself. Nothing to download either, which hospital networks that block font CDNs
+ * would otherwise make us host. The mono face is for identifiers only - pseudonyms, original
+ * values, token ids - and the system ones all tell I, l and 1, and O and 0, apart.
  */
-
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("../fonts/atkinson-hyperlegible-next.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  font-style: italic;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("../fonts/atkinson-hyperlegible-next-italic.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Atkinson Hyperlegible Mono";
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("../fonts/atkinson-hyperlegible-mono.woff2") format("woff2");
-}
 
 :root {
   /* Base: navy ink on a cool, faintly green-grey paper - the stock of hospital forms rather than
@@ -103,13 +80,12 @@
   --sidebar-accent-foreground: #1d3557;
   --sidebar-border: #cdd6d3;
   --sidebar-ring: #1d3557;
-  --font-sans:
-    "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", roboto, "Noto Sans",
-    arial, sans-serif;
-  --font-mono:
-    "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", "SF Mono", menlo, consolas,
-    monospace;
-  --bb-default-mono-font-feature-settings: "zero" 1; /* a slashed zero, unmistakable for an O */
+  --font-sans: system-ui, -apple-system, "Segoe UI", roboto, "Noto Sans", arial, sans-serif;
+
+  /* ui-monospace is SF Mono on a Mac; Windows has no such alias, so Cascadia Mono (Windows 11) and
+     Consolas (every Windows since Vista) are named. Without them Windows fell back to Courier New. */
+  --font-mono: ui-monospace, "Cascadia Mono", consolas, "SF Mono", menlo, "Liberation Mono", monospace;
+  --bb-default-mono-font-feature-settings: "zero" 1; /* a slashed zero where the face has one */
 
   /* Radius follows the hierarchy instead of being one value on everything: --radius is the page's
      sheet (rounded-lg); controls are squared off to 4px in app.css. */

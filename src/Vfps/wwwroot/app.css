@@ -243,7 +243,7 @@ h3 {
 /*
  * One type scale for the whole app - 24 / 18 / 14 / 12 - with weight doing the rest: page titles
  * and card titles used to come from each page's own utility classes and drifted apart. Slightly
- * tightened at display sizes, where Atkinson's open spacing reads loose.
+ * tightened at display sizes, where a UI face's spacing, drawn for 14px text, reads loose.
  */
 main h1 {
   min-width: 0;
@@ -1133,17 +1133,52 @@ select:not([multiple]) {
  * baseline. The count carries the weight; the noun and the note stay quiet.
  */
 .figures {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 3rem; /* row, column */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 0; /* row, column - the space between columns is the figures' own padding */
 }
 
+/*
+ * Equal columns across the page's full width, as many as there are figures (two to four, by what
+ * the deployment has enabled), each after the first set off by a rule. Left alone they bunched up
+ * at the left edge and left the rest of the row empty above the two cards below.
+ */
 .figure {
   display: grid;
+  align-content: start;
   gap: 0.125rem;
   border-radius: 4px;
   color: var(--foreground);
   text-decoration: none;
+}
+
+.figure:nth-child(even) {
+  border-left: 1px solid var(--border);
+  padding-left: 1.5rem;
+}
+
+@media (width >= 64rem) {
+  .figures {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+  }
+
+  .figure + .figure {
+    border-left: 1px solid var(--border);
+    padding-left: 1.5rem;
+  }
+}
+
+@media (width < 24rem) {
+  .figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .figure:nth-child(even) {
+    border-left: 0;
+    padding-left: 0;
+  }
 }
 
 .figure-phrase {
