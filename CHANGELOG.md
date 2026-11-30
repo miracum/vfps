@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.3](https://github.com/miracum/vfps/compare/v1.31.2...v1.31.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **ui:** revert back to system font ([#459](https://github.com/miracum/vfps/issues/459)) ([f195a8a](https://github.com/miracum/vfps/commit/f195a8aadb1101cedd58a4226cdb99586050f576))
+
 ## [1.31.2](https://github.com/miracum/vfps/compare/v1.31.1...v1.31.2) (2026-11-29)
 
 
