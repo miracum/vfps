@@ -1,6 +1,6 @@
 services:
   postgresql:
-    image: docker.io/library/postgres:18.4@sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+    image: docker.io/library/postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
     restart: unless-stopped
     deploy:
       resources:
@@ -24,7 +24,7 @@ services:
   # Tracing:Otlp:Endpoint points at, not a proprietary Jaeger exporter.
   # https://www.jaegertracing.io/docs/2.19/getting-started/
   jaeger:
-    image: docker.io/jaegertracing/jaeger:2.22.0@sha256:836b967b5abcf1f7758066aa6b348619267a2f1459f72d472840570f9bd88a17
+    image: docker.io/jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
     restart: unless-stopped
     deploy:
       resources:
@@ -72,7 +72,7 @@ services:
   # Local S3-compatible object storage for testing S3__IsEnabled=true (CSV pseudonymization
   # jobs). Not started by default - requires the "s3" compose profile.
   seaweedfs:
-    image: docker.io/chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    image: docker.io/chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
     restart: unless-stopped
     command:
       - mini
