@@ -59,7 +59,7 @@ ENTRYPOINT [ "true" ]
 # links only against libc, so it needs nothing added either - see src/Vfps.Voprf/README.md.
 # ICU is skipped too: InvariantGlobalization is set in the csproj, and nothing here does
 # culture-sensitive text handling.
-FROM mcr.microsoft.com/dotnet/runtime-deps:11.0.0-resolute-chiseled@sha256:24534e1f18024d3f8026061537fa21ba424f46cc0cdab4297c5528937b1ae960 AS runtime
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0.0-resolute-chiseled@sha256:afc4f04086a96c8407d912ef30d9a3c387111a362acd76e46a5c7a18702c39e4 AS runtime
 WORKDIR /opt/vfps-voprf
 EXPOSE 8081/tcp
 # non-root, and nothing here ever writes to disk: the image runs fine with a read-only root
