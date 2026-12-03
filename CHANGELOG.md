@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.0](https://github.com/miracum/vfps/compare/v1.31.3...v1.32.0) (2026-12-03)
+
+
+### Features
+
+* replace cells with unknown pseudonym in csv processing with fixed value ([#461](https://github.com/miracum/vfps/issues/461)) ([e063af7](https://github.com/miracum/vfps/commit/e063af72628c7e0778e9725b79847557e0ea7f5f))
+
 ## [1.31.3](https://github.com/miracum/vfps/compare/v1.31.2...v1.31.3) (2026-11-30)
 
 
