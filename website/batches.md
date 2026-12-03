@@ -35,14 +35,21 @@ setting changes what happens instead:
   the "missing value" count: both leave the cell as the input had it and mean opposite things - "the
   input had nothing here" versus "the input had a value this namespace has never seen, and it is
   still there".
+- **Replace with a fixed value** writes the **replacement value** in place of each unknown value - an
+  empty field by default, or a marker such as `UNKNOWN` - counts them, and carries on. For a file
+  where rows with no counterpart are expected, but the output must not contain an original value
+  where a pseudonym was asked for. Blank and placeholder input cells are not replaced: they stay as
+  they were and are counted as missing values, just as in every other mode. Over the API this is
+  `BATCH_PSEUDONYMIZE_MODE_REPLACE_IF_MISSING` with `unresolved_value_replacement` (at most 256
+  characters, and only accepted with that mode).
 
 !!! warning
 
     The output of a batch with **Keep the original value** is not fully pseudonymized: every value it
     counted is still the original, identifying value, in the very column the batch was asked to
     replace. De-pseudonymization also leaves a value it can't resolve in place, but there the field
-    harmlessly stays a pseudonym. Treat the file accordingly, or use **Fail the batch** where that
-    isn't acceptable.
+    harmlessly stays a pseudonym. Treat the file accordingly, or use **Replace with a fixed value** or
+    **Fail the batch** where that isn't acceptable.
 
 The setting applies to pseudonymizing batches only, and is rejected rather than ignored on any other
 direction - the other three either read pseudonyms or store pairs the caller already holds, so

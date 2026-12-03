@@ -259,6 +259,27 @@
   <data name="App.Batches.PseudonymizeModeFailIfMissingOption" xml:space="preserve">
     <value>Batch abbrechen</value>
   </data>
+  <data name="App.Batches.PseudonymizeModeReplaceIfMissingOption" xml:space="preserve">
+    <value>Durch festen Wert ersetzen</value>
+  </data>
+  <data name="App.Batches.PseudonymizeModeReplaceIfMissingHint" xml:space="preserve">
+    <value>Ein Wert, den der Namespace nicht kennt, wird durch den Wert unten ersetzt - ein leeres Feld, wenn dieser leer bleibt.</value>
+  </data>
+  <data name="App.Batches.UnresolvedValueReplacement" xml:space="preserve">
+    <value>Ersatzwert</value>
+  </data>
+  <data name="App.Batches.UnresolvedValueReplacementPlaceholder" xml:space="preserve">
+    <value>Leer, oder z. B. UNKNOWN</value>
+  </data>
+  <data name="App.Batches.ReplacedValueCountPlural" xml:space="preserve">
+    <value>{0} unbekannte Werte ersetzt</value>
+  </data>
+  <data name="App.Batches.ReplacedValueCountSingular" xml:space="preserve">
+    <value>{0} unbekannter Wert ersetzt</value>
+  </data>
+  <data name="App.Batches.ReplacedValueTitle" xml:space="preserve">
+    <value>Diese Werte hatten kein Pseudonym, und der Batch sollte keines erzeugen, daher wurden sie durch den Ersatzwert des Batches ersetzt.</value>
+  </data>
   <data name="App.Batches.UnresolvedValueCountPlural" xml:space="preserve">
     <value>{0} Originalwerte beibehalten</value>
   </data>

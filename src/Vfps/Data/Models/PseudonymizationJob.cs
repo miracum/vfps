@@ -103,6 +103,15 @@ public enum PseudonymizeMode
     /// the original value than lose it to a blank cell.
     /// </summary>
     KeepIfMissing,
+
+    /// <summary>
+    /// Never generate: write <see cref="PseudonymizationJob.UnresolvedValueReplacement"/> (empty
+    /// by default, or a marker such as "UNKNOWN") in place of each value with no pseudonym, count
+    /// them into <see cref="PseudonymizationJob.UnresolvedValueCount"/> and carry on. The
+    /// counterpart to <see cref="KeepIfMissing"/> for a caller whose output must not contain an
+    /// original value anywhere it asked for a pseudonym.
+    /// </summary>
+    ReplaceIfMissing,
 }
 
 /// <summary>
@@ -173,6 +182,14 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// </summary>
     public PseudonymizeMode PseudonymizeMode { get; set; } = PseudonymizeMode.CreateIfMissing;
 
+    /// <summary>
+    /// <see cref="PseudonymizeMode.ReplaceIfMissing"/> only: what is written in place of a value
+    /// the namespace holds no pseudonym for. Empty by default - a blank cell. Rejected at job
+    /// creation when non-empty on any other mode, for the same reason as
+    /// <see cref="PseudonymizeMode"/> itself is on any other direction.
+    /// </summary>
+    public string UnresolvedValueReplacement { get; set; } = string.Empty;
+
     /// <summary>Subject ("sub" claim) of the user who created this job.</summary>
     public required string CreatedBy { get; set; }
 
@@ -223,9 +240,10 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     public int MissingValueCount { get; set; }
 
     /// <summary>
-    /// <see cref="PseudonymizeMode.KeepIfMissing"/> only: fields left as their original value
-    /// because the namespace held no pseudonym for it and the job was told not to create one.
-    /// Always 0 for every other mode - <see cref="PseudonymizeMode.CreateIfMissing"/> cannot
+    /// <see cref="PseudonymizeMode.KeepIfMissing"/> and <see cref="PseudonymizeMode.ReplaceIfMissing"/>
+    /// only: fields left as their original value, or replaced with
+    /// <see cref="UnresolvedValueReplacement"/>, because the namespace held no pseudonym for it and
+    /// the job was told not to create one. Always 0 for every other mode - <see cref="PseudonymizeMode.CreateIfMissing"/> cannot
     /// leave a value unresolved, and <see cref="PseudonymizeMode.FailIfMissing"/> fails the job
     /// instead of counting.
     ///

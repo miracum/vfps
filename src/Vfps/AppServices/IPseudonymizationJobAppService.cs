@@ -173,6 +173,10 @@ public record PseudonymizationJobPage(
 /// set away from its default on a <see cref="PseudonymizationJobDirection.Pseudonymize"/> job;
 /// every other direction rejects it rather than ignoring it, so a caller asking for a guarantee
 /// that job cannot give is told so instead of quietly receiving the default behavior.
+///
+/// <paramref name="UnresolvedValueReplacement"/> is what a
+/// <see cref="Data.Models.PseudonymizeMode.ReplaceIfMissing"/> job writes in place of such a value -
+/// empty, a blank cell, by default. Rejected when non-empty on any other mode, for the same reason.
 /// </summary>
 public record CreateCsvJobRequest(
     CsvFileEncoding Encoding,
@@ -181,7 +185,8 @@ public record CreateCsvJobRequest(
     IReadOnlyList<ColumnMapping> ColumnMappings,
     PseudonymizationJobDirection Direction = PseudonymizationJobDirection.Pseudonymize,
     string? OriginalFileName = null,
-    PseudonymizeMode PseudonymizeMode = PseudonymizeMode.CreateIfMissing
+    PseudonymizeMode PseudonymizeMode = PseudonymizeMode.CreateIfMissing,
+    string UnresolvedValueReplacement = ""
 );
 
 /// <summary>

@@ -189,8 +189,8 @@ public interface IPseudonymAppService
     /// The lookup-only counterpart to <see cref="CreateTrustedBatchAsync"/>, with the same trust
     /// boundary and the same batching rationale - one round trip per distinct namespace rather
     /// than one per value. Backs
-    /// <see cref="PseudonymizeMode.FailIfMissing"/> and
-    /// <see cref="PseudonymizeMode.KeepIfMissing"/> CSV jobs.
+    /// <see cref="PseudonymizeMode.FailIfMissing"/>, <see cref="PseudonymizeMode.KeepIfMissing"/>
+    /// and <see cref="PseudonymizeMode.ReplaceIfMissing"/> CSV jobs.
     ///
     /// Returns the same shape as <see cref="ReverseLookupTrustedBatchAsync"/>, deliberately: a
     /// value with no stored pseudonym is simply absent from the dictionary rather than mapping to

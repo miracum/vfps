@@ -105,6 +105,82 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
         stored!.PseudonymizeMode.Should().Be(PseudonymizeMode.CreateIfMissing);
     }
 
+    [Fact]
+    public async Task CreateJobAsync_WithReplaceIfMissing_ShouldStoreTheReplacementOnTheJob()
+    {
+        var (sut, repository, _, _) = CreateSut();
+
+        var request = new CreateCsvJobRequest(
+            CsvFileEncoding.Utf8,
+            ",",
+            true,
+            [new ColumnMapping { SourceColumn = "col1", Namespace = "existingNamespace" }],
+            PseudonymizationJobDirection.Pseudonymize,
+            PseudonymizeMode: PseudonymizeMode.ReplaceIfMissing,
+            UnresolvedValueReplacement: "UNKNOWN"
+        );
+
+        var (job, _) = await sut.CreateJobAsync(
+            request,
+            UserWithSubject("creator"),
+            CancellationToken.None
+        );
+
+        var stored = await repository.FindAsync(job.Id, CancellationToken.None);
+        stored!.PseudonymizeMode.Should().Be(PseudonymizeMode.ReplaceIfMissing);
+        stored.UnresolvedValueReplacement.Should().Be("UNKNOWN");
+    }
+
+    [Fact]
+    public async Task CreateJobAsync_WithReplaceIfMissingAndNoReplacement_ShouldDefaultToEmpty()
+    {
+        var (sut, repository, _, _) = CreateSut();
+
+        var request = new CreateCsvJobRequest(
+            CsvFileEncoding.Utf8,
+            ",",
+            true,
+            [new ColumnMapping { SourceColumn = "col1", Namespace = "existingNamespace" }],
+            PseudonymizationJobDirection.Pseudonymize,
+            PseudonymizeMode: PseudonymizeMode.ReplaceIfMissing
+        );
+
+        var (job, _) = await sut.CreateJobAsync(
+            request,
+            UserWithSubject("creator"),
+            CancellationToken.None
+        );
+
+        var stored = await repository.FindAsync(job.Id, CancellationToken.None);
+        stored!.UnresolvedValueReplacement.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(PseudonymizeMode.CreateIfMissing)]
+    [InlineData(PseudonymizeMode.FailIfMissing)]
+    [InlineData(PseudonymizeMode.KeepIfMissing)]
+    public async Task CreateJobAsync_WithAReplacementOnAnotherMode_ShouldThrow(
+        PseudonymizeMode mode
+    )
+    {
+        var (sut, _, _, _) = CreateSut();
+
+        var request = new CreateCsvJobRequest(
+            CsvFileEncoding.Utf8,
+            ",",
+            true,
+            [new ColumnMapping { SourceColumn = "col1", Namespace = "existingNamespace" }],
+            PseudonymizationJobDirection.Pseudonymize,
+            PseudonymizeMode: mode,
+            UnresolvedValueReplacement: "UNKNOWN"
+        );
+
+        var act = () =>
+            sut.CreateJobAsync(request, UserWithSubject("creator"), CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidArgumentException>();
+    }
+
     [Theory]
     [InlineData(PseudonymizationJobDirection.Depseudonymize)]
     [InlineData(PseudonymizationJobDirection.Import)]

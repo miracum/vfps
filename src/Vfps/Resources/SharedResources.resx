@@ -259,6 +259,27 @@
   <data name="App.Batches.PseudonymizeModeFailIfMissingOption" xml:space="preserve">
     <value>Fail the batch</value>
   </data>
+  <data name="App.Batches.PseudonymizeModeReplaceIfMissingOption" xml:space="preserve">
+    <value>Replace with a fixed value</value>
+  </data>
+  <data name="App.Batches.PseudonymizeModeReplaceIfMissingHint" xml:space="preserve">
+    <value>A value the namespace doesn't know is replaced with the value below - an empty field if left blank.</value>
+  </data>
+  <data name="App.Batches.UnresolvedValueReplacement" xml:space="preserve">
+    <value>Replacement value</value>
+  </data>
+  <data name="App.Batches.UnresolvedValueReplacementPlaceholder" xml:space="preserve">
+    <value>Empty, or e.g. UNKNOWN</value>
+  </data>
+  <data name="App.Batches.ReplacedValueCountPlural" xml:space="preserve">
+    <value>{0} unknown values replaced</value>
+  </data>
+  <data name="App.Batches.ReplacedValueCountSingular" xml:space="preserve">
+    <value>{0} unknown value replaced</value>
+  </data>
+  <data name="App.Batches.ReplacedValueTitle" xml:space="preserve">
+    <value>These values had no pseudonym, and the batch was set not to create one, so they were replaced with the batch's replacement value.</value>
+  </data>
   <data name="App.Batches.UnresolvedValueCountPlural" xml:space="preserve">
     <value>{0} original values kept</value>
   </data>
