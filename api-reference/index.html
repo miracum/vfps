@@ -3852,7 +3852,7 @@ rows_processed to show its progress instead.</p>
 <tr>
 <td><code>unresolved_value_count</code></td>
 <td><code>int32</code></td>
-<td>fields left as their original value because the namespace held no pseudonym for it - see BATCH_PSEUDONYMIZE_MODE_KEEP_IF_MISSING. Always 0 for every other mode.</td>
+<td>fields left as their original value, or replaced, because the namespace held no pseudonym for it - see BATCH_PSEUDONYMIZE_MODE_KEEP_IF_MISSING and BATCH_PSEUDONYMIZE_MODE_REPLACE_IF_MISSING. Always 0 for every other mode.</td>
 </tr>
 </tbody>
 </table>
@@ -4087,6 +4087,11 @@ copied to the output unchanged.</p>
 <td><code>pseudonymize_mode</code></td>
 <td><a href="#batchpseudonymizemode"><code>BatchPseudonymizeMode</code></a></td>
 <td>only valid when pseudonymizing - INVALID_ARGUMENT if set when de-pseudonymizing, rather than silently ignored.</td>
+</tr>
+<tr>
+<td><code>unresolved_value_replacement</code></td>
+<td><code>string</code></td>
+<td>what to write in place of a value the namespace holds no pseudonym for, e.g. "UNKNOWN". Defaults to an empty field. At most 256 characters. Only valid with BATCH_PSEUDONYMIZE_MODE_REPLACE_IF_MISSING - INVALID_ARGUMENT if set with any other mode.</td>
 </tr>
 </tbody>
 </table>
@@ -5166,6 +5171,11 @@ something a caller with only read access may learn. Treat page tokens as opaque.
 <td><code>BATCH_PSEUDONYMIZE_MODE_KEEP_IF_MISSING</code></td>
 <td>3</td>
 <td>leave the value as it is and count it in BatchProgress.unresolved_value_count</td>
+</tr>
+<tr>
+<td><code>BATCH_PSEUDONYMIZE_MODE_REPLACE_IF_MISSING</code></td>
+<td>4</td>
+<td>write BatchTransformSpec.unresolved_value_replacement in its place (an empty field by default) and count it in BatchProgress.unresolved_value_count</td>
 </tr>
 </tbody>
 </table>
