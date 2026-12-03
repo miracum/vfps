@@ -248,6 +248,9 @@ else
                                     <option value="@nameof(PseudonymizeMode.KeepIfMissing)">
                                         @Localizer["App.Batches.PseudonymizeModeKeepIfMissingOption"]
                                     </option>
+                                    <option value="@nameof(PseudonymizeMode.ReplaceIfMissing)">
+                                        @Localizer["App.Batches.PseudonymizeModeReplaceIfMissingOption"]
+                                    </option>
                                 </select>
                             </BbFieldContent>
                             @* Keeping the original value means a "pseudonymized" file can still hold
@@ -262,13 +265,32 @@ else
                             else
                             {
                                 <p class="bb:text-xs bb:text-muted-foreground" id="pseudonymizeModeHint">
-                                    @(SelectedPseudonymizeMode == PseudonymizeMode.FailIfMissing
-                                        ? Localizer["App.Batches.PseudonymizeModeFailIfMissingHint"]
-                                        : Localizer["App.Batches.PseudonymizeModeCreateIfMissingHint"])
+                                    @(SelectedPseudonymizeMode switch
+                                    {
+                                        PseudonymizeMode.FailIfMissing => Localizer["App.Batches.PseudonymizeModeFailIfMissingHint"],
+                                        PseudonymizeMode.ReplaceIfMissing => Localizer["App.Batches.PseudonymizeModeReplaceIfMissingHint"],
+                                        _ => Localizer["App.Batches.PseudonymizeModeCreateIfMissingHint"],
+                                    })
                                 </p>
                             }
                         </div>
                     </BbField>
+                    @if (SelectedPseudonymizeMode == PseudonymizeMode.ReplaceIfMissing)
+                    {
+                        <BbField>
+                            <BbFieldLabel For="unresolvedValueReplacement">
+                                @Localizer["App.Batches.UnresolvedValueReplacement"]
+                            </BbFieldLabel>
+                            <BbFieldContent>
+                                <BbInput
+                                    @bind-Value="_unresolvedValueReplacement"
+                                    Id="unresolvedValueReplacement"
+                                    maxlength="@PseudonymizationJobAppService.MaxUnresolvedValueReplacementLength"
+                                    Placeholder="@Localizer["App.Batches.UnresolvedValueReplacementPlaceholder"]"
+                                />
+                            </BbFieldContent>
+                        </BbField>
+                    }
                 }
 
                 @* Import and export both act on exactly one namespace rather than an
@@ -654,11 +676,22 @@ else
                                                value this namespace has never seen, and it is still there". *@
                                             @if (j.UnresolvedValueCount > 0)
                                             {
-                                                <li title="@Localizer["App.Batches.UnresolvedValueTitle"]">
-                                                    @(j.UnresolvedValueCount == 1
-                                                        ? Localizer["App.Batches.UnresolvedValueCountSingular", j.UnresolvedValueCount].Value
-                                                        : Localizer["App.Batches.UnresolvedValueCountPlural", j.UnresolvedValueCount].Value)
-                                                </li>
+                                                @if (j.PseudonymizeMode == PseudonymizeMode.ReplaceIfMissing)
+                                                {
+                                                    <li title="@Localizer["App.Batches.ReplacedValueTitle"]">
+                                                        @(j.UnresolvedValueCount == 1
+                                                            ? Localizer["App.Batches.ReplacedValueCountSingular", j.UnresolvedValueCount].Value
+                                                            : Localizer["App.Batches.ReplacedValueCountPlural", j.UnresolvedValueCount].Value)
+                                                    </li>
+                                                }
+                                                else
+                                                {
+                                                    <li title="@Localizer["App.Batches.UnresolvedValueTitle"]">
+                                                        @(j.UnresolvedValueCount == 1
+                                                            ? Localizer["App.Batches.UnresolvedValueCountSingular", j.UnresolvedValueCount].Value
+                                                            : Localizer["App.Batches.UnresolvedValueCountPlural", j.UnresolvedValueCount].Value)
+                                                    </li>
+                                                }
                                             }
                                             </ul>
                                         </div>
@@ -805,6 +838,10 @@ else
     // Defaults to today's behavior, which is also what the create-if-not-exist API does: a job
     // submitted without thinking about this question behaves exactly as it always has.
     private string _pseudonymizeMode = nameof(PseudonymizeMode.CreateIfMissing);
+
+    // Empty by default: an unresolved value becomes a blank cell unless a marker is typed in.
+    // Nullable because BbInput reports an emptied field as null.
+    private string? _unresolvedValueReplacement;
     private CsvFileEncoding _encoding = CsvFileEncoding.Utf8;
     private string _delimiter = ",";
     private bool _hasHeaderRow = true;
@@ -1254,7 +1291,12 @@ else
             mappings,
             SelectedDirection,
             _fileName,
-            SelectedPseudonymizeMode
+            SelectedPseudonymizeMode,
+            // Only sent with the mode it belongs to - the app service rejects it on any other, and
+            // switching modes after typing one must not leave it behind in the request.
+            SelectedPseudonymizeMode == PseudonymizeMode.ReplaceIfMissing
+                ? _unresolvedValueReplacement ?? string.Empty
+                : string.Empty
         );
         var (job, upload) = await _jobAppService!.CreateJobAsync(
             request,

@@ -174,6 +174,7 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
                 PseudonymizeMode.CreateIfMissing,
             BatchPseudonymizeMode.FailIfMissing => PseudonymizeMode.FailIfMissing,
             BatchPseudonymizeMode.KeepIfMissing => PseudonymizeMode.KeepIfMissing,
+            BatchPseudonymizeMode.ReplaceIfMissing => PseudonymizeMode.ReplaceIfMissing,
             _ => throw InvalidArgument("transform.pseudonymize_mode is not a known mode."),
         };
 
@@ -209,7 +210,8 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
             ],
             direction,
             originalFileName,
-            pseudonymizeMode
+            pseudonymizeMode,
+            spec.UnresolvedValueReplacement
         );
     }
 
@@ -401,8 +403,11 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
                                     BatchPseudonymizeMode.FailIfMissing,
                                 PseudonymizeMode.KeepIfMissing =>
                                     BatchPseudonymizeMode.KeepIfMissing,
+                                PseudonymizeMode.ReplaceIfMissing =>
+                                    BatchPseudonymizeMode.ReplaceIfMissing,
                                 _ => BatchPseudonymizeMode.CreateIfMissing,
                             },
+                    UnresolvedValueReplacement = job.UnresolvedValueReplacement,
                 };
                 transform.ColumnMappings.AddRange(
                     job.ColumnMappings.Select(m => new BatchColumnMapping

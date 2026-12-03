@@ -36,6 +36,12 @@ public class PseudonymizationJobAppService(
     private const int DefaultPageSize = 25;
     private const int MaxPageSize = 1000;
 
+    /// <summary>
+    /// A marker such as "UNKNOWN", not a payload: written into every unresolved cell of the
+    /// output, so an unbounded value would let one request inflate a whole file.
+    /// </summary>
+    public const int MaxUnresolvedValueReplacementLength = 256;
+
     private S3Config Config => s3Config.Value;
 
     // GetPreSignedUrlRequest.Protocol defaults to https regardless of the S3 client's own
@@ -68,6 +74,25 @@ public class PseudonymizationJobAppService(
             );
         }
 
+        var replacement = request.UnresolvedValueReplacement ?? string.Empty;
+        if (replacement.Length > 0 && request.PseudonymizeMode != PseudonymizeMode.ReplaceIfMissing)
+        {
+            throw new InvalidArgumentException(
+                $"{nameof(request.UnresolvedValueReplacement)} is only valid on a "
+                    + $"{PseudonymizeMode.ReplaceIfMissing} batch.",
+                nameof(request)
+            );
+        }
+
+        if (replacement.Length > MaxUnresolvedValueReplacementLength)
+        {
+            throw new InvalidArgumentException(
+                $"{nameof(request.UnresolvedValueReplacement)} must be at most "
+                    + $"{MaxUnresolvedValueReplacementLength} characters long.",
+                nameof(request)
+            );
+        }
+
         await EnsureNamespaceAccessAsync(
             request.ColumnMappings,
             request.Direction,
@@ -82,6 +107,7 @@ public class PseudonymizationJobAppService(
             Id = jobId,
             Direction = request.Direction,
             PseudonymizeMode = request.PseudonymizeMode,
+            UnresolvedValueReplacement = replacement,
             CreatedBy = user.GetSubject(),
             InputObjectKey = $"{Config.NormalizedObjectKeyPrefix}{jobId}/input.csv",
             OriginalFileName = request.OriginalFileName,

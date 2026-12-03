@@ -176,7 +176,7 @@ internal sealed class CsvColumnTransformer(
     /// Writes out every row in <paramref name="chunk"/>, resolving each field first: collect the
     /// whole chunk's values, resolve them in one batched round trip per namespace, then write.
     ///
-    /// One method for all three behaviors - pseudonymize, de-pseudonymize, and the two lookup-only
+    /// One method for all three behaviors - pseudonymize, de-pseudonymize, and the lookup-only
     /// <see cref="PseudonymizeMode"/>s - because they only ever differed in three things: which
     /// batch call resolves a chunk, which half of the resolved <see cref="Pseudonym"/> is written
     /// back, and what becomes of a value nothing resolved to. Separate methods are what would let
@@ -351,6 +351,15 @@ internal sealed class CsvColumnTransformer(
                 // `raw`, unchanged - the counter is what tells the caller it happened.
                 progress.UnresolvedValueCount++;
                 return raw;
+            }
+
+            if (job.PseudonymizeMode == PseudonymizeMode.ReplaceIfMissing)
+            {
+                // Never `raw`: the caller asked for an output with no original value left where a
+                // pseudonym was wanted. Counted like KeepIfMissing, since the replacement alone -
+                // an empty cell by default - would be indistinguishable from a blank input cell.
+                progress.UnresolvedValueCount++;
+                return job.UnresolvedValueReplacement;
             }
 
             // Unreachable by design: CreateIfMissing gets an entry back for every value it asked

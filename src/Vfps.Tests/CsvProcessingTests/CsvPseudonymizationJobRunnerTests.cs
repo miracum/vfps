@@ -407,6 +407,7 @@ public class CsvPseudonymizationJobRunnerTests
     [Theory]
     [InlineData(PseudonymizeMode.FailIfMissing)]
     [InlineData(PseudonymizeMode.KeepIfMissing)]
+    [InlineData(PseudonymizeMode.ReplaceIfMissing)]
     public async Task RunAsync_WithALookupOnlyMode_ShouldResolveWithoutEverCreating(
         PseudonymizeMode mode
     )
@@ -645,6 +646,42 @@ public class CsvPseudonymizationJobRunnerTests
                 )
             )
             .MustHaveHappened();
+    }
+
+    [Fact]
+    public async Task RunAsync_WithReplaceIfMissing_ShouldCountUnknownValuesAndComplete()
+    {
+        var job = CreateJob(
+            PseudonymizationJobDirection.Pseudonymize,
+            PseudonymizeMode.ReplaceIfMissing,
+            new ColumnMapping { SourceColumn = "value", Namespace = "ns" }
+        );
+        job.UnresolvedValueReplacement = "UNKNOWN";
+        FakeFindJob(job);
+        A.CallTo(() => namespaceRepository.FindAsync("ns", A<CancellationToken>._))
+            .Returns(CreateNamespace("ns"));
+        // Row 4's blank cell is a missing input value, not an unresolved one - it is counted as
+        // such and never replaced.
+        FakeInputObject(job, "id,value\n1,known\n2,never-seen\n3,also-never-seen\n4,\n");
+        FakeExistingPseudonym("ns", "known", "pseudonym-of-known");
+
+        var sut = CreateSut();
+        await sut.RunAsync(job.Id, "test-label", CreateCancellationToken());
+
+        A.CallTo(() =>
+                jobRepository.UpdateProgressAsync(
+                    job.Id,
+                    A<long>._,
+                    4,
+                    0,
+                    1,
+                    2,
+                    A<CancellationToken>._
+                )
+            )
+            .MustHaveHappened();
+        A.CallTo(() => jobRepository.CompleteAsync(job.Id, A<string>._, 4, A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
     }
 
     [Fact]

@@ -151,6 +151,28 @@ public class BatchServiceTests : ServiceTestBase
     }
 
     [Fact]
+    public async Task Create_WithReplaceIfMissing_ShouldStoreTheReplacementAndReportItBack()
+    {
+        var sut = CreateSut();
+        var request = PseudonymizeRequest();
+        request.Transform.PseudonymizeMode = BatchPseudonymizeMode.ReplaceIfMissing;
+        request.Transform.UnresolvedValueReplacement = "UNKNOWN";
+
+        var response = await Intercepted(sut.Create, request, Context());
+
+        response
+            .Batch.Transform.PseudonymizeMode.Should()
+            .Be(BatchPseudonymizeMode.ReplaceIfMissing);
+        response.Batch.Transform.UnresolvedValueReplacement.Should().Be("UNKNOWN");
+        var stored = await repository.FindAsync(
+            Guid.Parse(response.Batch.Id),
+            CancellationToken.None
+        );
+        stored!.PseudonymizeMode.Should().Be(PseudonymizeMode.ReplaceIfMissing);
+        stored.UnresolvedValueReplacement.Should().Be("UNKNOWN");
+    }
+
+    [Fact]
     public async Task Create_WithAnImport_ShouldDefaultItsColumnNames()
     {
         var sut = CreateSut();
@@ -237,6 +259,42 @@ public class BatchServiceTests : ServiceTestBase
                 {
                     Direction = BatchTransformDirection.Depseudonymize,
                     PseudonymizeMode = BatchPseudonymizeMode.FailIfMissing,
+                    ColumnMappings =
+                    {
+                        new BatchColumnMapping
+                        {
+                            SourceColumn = "a",
+                            Namespace = "existingNamespace",
+                        },
+                    },
+                },
+            },
+            // a replacement value without BATCH_PSEUDONYMIZE_MODE_REPLACE_IF_MISSING
+            new BatchServiceCreateRequest
+            {
+                Transform = new BatchTransformSpec
+                {
+                    Direction = BatchTransformDirection.Pseudonymize,
+                    PseudonymizeMode = BatchPseudonymizeMode.KeepIfMissing,
+                    UnresolvedValueReplacement = "UNKNOWN",
+                    ColumnMappings =
+                    {
+                        new BatchColumnMapping
+                        {
+                            SourceColumn = "a",
+                            Namespace = "existingNamespace",
+                        },
+                    },
+                },
+            },
+            // a replacement value longer than the limit
+            new BatchServiceCreateRequest
+            {
+                Transform = new BatchTransformSpec
+                {
+                    Direction = BatchTransformDirection.Pseudonymize,
+                    PseudonymizeMode = BatchPseudonymizeMode.ReplaceIfMissing,
+                    UnresolvedValueReplacement = new string('x', 257),
                     ColumnMappings =
                     {
                         new BatchColumnMapping
