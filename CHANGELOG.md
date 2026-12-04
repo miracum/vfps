@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.0](https://github.com/miracum/vfps/compare/v1.32.1...v1.33.0) (2026-12-04)
+
+
+### Features
+
+* store who created a pseudonym ([#465](https://github.com/miracum/vfps/issues/465)) ([57c7319](https://github.com/miracum/vfps/commit/57c731933f0abfaad9a8c70580d287a3f1347a03))
+
 ## [1.32.1](https://github.com/miracum/vfps/compare/v1.32.0...v1.32.1) (2026-12-04)
 
 
