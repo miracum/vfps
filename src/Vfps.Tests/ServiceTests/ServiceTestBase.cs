@@ -142,6 +142,13 @@ public class ServiceTestBase : IDisposable
             new StaticNamespaceAccessGrantCache(grants)
         );
 
+    /// <summary>The creator test writes store pseudonyms under, where the test doesn't care who.</summary>
+    protected static PseudonymCreator TestCreator { get; } = new("test-subject");
+
+    /// <summary>A principal directory over the test database, as every app service here gets one.</summary>
+    protected PrincipalDirectory CreatePrincipalDirectory() =>
+        new(new PrincipalRepository(ContextFactory));
+
     protected PseudonymAppService CreatePseudonymAppService(
         INamespaceRepository namespaceRepository,
         IPseudonymRepository pseudonymRepository,
@@ -153,7 +160,8 @@ public class ServiceTestBase : IDisposable
             pseudonymRepository,
             CreatePermissionChecker(config, grants),
             new PseudonymizationMethodsLookup(),
-            DataProtectionProvider
+            DataProtectionProvider,
+            CreatePrincipalDirectory()
         );
 
     /// <summary>

@@ -52,7 +52,8 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
             CreatePermissionChecker(config, grants),
             s3,
             backgroundJobClient,
-            Options.Create(new S3Config { Bucket = Bucket })
+            Options.Create(new S3Config { Bucket = Bucket }),
+            A.Fake<IPrincipalDirectory>()
         );
 
         return (sut, repository, s3, backgroundJobClient);
@@ -284,7 +285,8 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
             CreatePermissionChecker(),
             A.Fake<IAmazonS3>(),
             A.Fake<IBackgroundJobClient>(),
-            Options.Create(new S3Config { Bucket = Bucket, ObjectKeyPrefix = "/vfps/batches" })
+            Options.Create(new S3Config { Bucket = Bucket, ObjectKeyPrefix = "/vfps/batches" }),
+            A.Fake<IPrincipalDirectory>()
         );
 
         var (job, _) = await sut.CreateJobAsync(
@@ -544,8 +546,13 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
         );
 
         deletedCount.Should().Be(1);
-        (await repository.FindAsync(aliceJob.Id, CancellationToken.None)).Should().BeNull();
-        (await repository.FindAsync(bobJob.Id, CancellationToken.None)).Should().NotBeNull();
+        // Soft deletes: the rows stay, marked deleted.
+        (await repository.FindAsync(aliceJob.Id, CancellationToken.None))!
+            .DeletedAt.Should()
+            .NotBeNull();
+        (await repository.FindAsync(bobJob.Id, CancellationToken.None))!
+            .DeletedAt.Should()
+            .BeNull();
     }
 
     [Fact]
@@ -589,8 +596,12 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
         );
 
         deletedCount.Should().Be(2);
-        (await repository.FindAsync(aliceJob.Id, CancellationToken.None)).Should().BeNull();
-        (await repository.FindAsync(bobJob.Id, CancellationToken.None)).Should().BeNull();
+        (await repository.FindAsync(aliceJob.Id, CancellationToken.None))!
+            .DeletedAt.Should()
+            .NotBeNull();
+        (await repository.FindAsync(bobJob.Id, CancellationToken.None))!
+            .DeletedAt.Should()
+            .NotBeNull();
     }
 
     [Fact]
@@ -804,7 +815,8 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
             CreatePermissionChecker(),
             A.Fake<IAmazonS3>(),
             backgroundJobClient,
-            Options.Create(new S3Config { Bucket = Bucket })
+            Options.Create(new S3Config { Bucket = Bucket }),
+            A.Fake<IPrincipalDirectory>()
         );
 
         await sut.CancelAsync(job.Id, UserWithSubject("alice"), CancellationToken.None);

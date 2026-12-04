@@ -28,6 +28,8 @@ namespace Vfps.Tests.CsvProcessingTests;
 // just be asserting on that artifact.
 public class CsvPseudonymizationJobRunnerTests
 {
+    private static readonly PseudonymCreator TestCreator = new("test-subject");
+
     private const string Bucket = "test-bucket";
 
     private readonly IPseudonymizationJobRepository jobRepository =
@@ -225,6 +227,7 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 pseudonymAppService.CreateTrustedBatchAsync(
                     A<IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)>>._,
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -338,6 +341,7 @@ public class CsvPseudonymizationJobRunnerTests
                     >.That.Matches(reqs =>
                         reqs.Any(r => r.Namespace.Name == "ns" && r.OriginalValue == "secret")
                     ),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -442,6 +446,7 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 pseudonymAppService.CreateTrustedBatchAsync(
                     A<IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)>>._,
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -820,6 +825,7 @@ public class CsvPseudonymizationJobRunnerTests
                     >.That.Matches(reqs =>
                         reqs.Any(r => r.Namespace.Name == "ns" && r.OriginalValue == "se\"cret")
                     ),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -867,6 +873,7 @@ public class CsvPseudonymizationJobRunnerTests
                     A<
                         IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)>
                     >.That.Matches(reqs => reqs.Count == 1 && reqs[0].OriginalValue == "secret"),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -913,6 +920,7 @@ public class CsvPseudonymizationJobRunnerTests
                     A<
                         IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)>
                     >.That.Matches(reqs => reqs.Count == 1 && reqs[0].OriginalValue == "NA"),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -1077,6 +1085,7 @@ public class CsvPseudonymizationJobRunnerTests
                     A<
                         IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)>
                     >.That.Matches(reqs => reqs.Any(r => r.OriginalValue == "secret")),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -1117,6 +1126,7 @@ public class CsvPseudonymizationJobRunnerTests
                     >.That.Matches(reqs =>
                         reqs.Any(r => r.OriginalValue == $"value{rowCount - 1}")
                     ),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -1547,6 +1557,7 @@ public class CsvPseudonymizationJobRunnerTests
                     >.That.Matches(reqs =>
                         reqs.Any(r => r.OriginalValue == $"value{rowCount - 1}")
                     ),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -1600,6 +1611,7 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 pseudonymAppService.CreateTrustedBatchAsync(
                     A<IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)>>._,
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )

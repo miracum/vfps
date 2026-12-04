@@ -25,7 +25,7 @@ public class PseudonymRepositoryTests
     {
         var pseudonym = CreatePseudonym("ns", "value1");
 
-        var sql = PseudonymRepository.BuildBatchUpsertSql([pseudonym], out var parameters);
+        var sql = PseudonymRepository.BuildBatchUpsertSql([pseudonym], null, out var parameters);
 
         sql.Should().Contain("VALUES ({0}, {1}, {2}, {3})");
         sql.Should().Contain("INSERT INTO");
@@ -45,7 +45,7 @@ public class PseudonymRepositoryTests
         parameters
             .Should()
             .BeEquivalentTo(
-                new object[] { "ns", "value1", "pseudonym-of-value1", 0 },
+                new object[] { "ns", "value1", "pseudonym-of-value1", 0, DBNull.Value },
                 o => o.WithStrictOrdering()
             );
     }
@@ -60,7 +60,7 @@ public class PseudonymRepositoryTests
             CreatePseudonym("ns3", "value3"),
         };
 
-        var sql = PseudonymRepository.BuildBatchUpsertSql(pseudonyms, out var parameters);
+        var sql = PseudonymRepository.BuildBatchUpsertSql(pseudonyms, null, out var parameters);
 
         // Each row's four placeholders must be contiguous and non-overlapping, in the same
         // order as the input list - a single off-by-one here would silently pair one row's
@@ -84,6 +84,8 @@ public class PseudonymRepositoryTests
                     "value3",
                     "pseudonym-of-value3",
                     0,
+                    // No creator: the statement-wide creator id comes last.
+                    DBNull.Value,
                 },
                 o => o.WithStrictOrdering()
             );
@@ -94,7 +96,11 @@ public class PseudonymRepositoryTests
     {
         // UNION (not UNION ALL) is load-bearing - see the method's own doc comment on why
         // duplicate keys within one batch are tolerated rather than required to be pre-deduped.
-        var sql = PseudonymRepository.BuildBatchUpsertSql([CreatePseudonym("ns", "value1")], out _);
+        var sql = PseudonymRepository.BuildBatchUpsertSql(
+            [CreatePseudonym("ns", "value1")],
+            null,
+            out _
+        );
 
         sql.Should().Contain("\nUNION\n");
         sql.Should().NotContain("UNION ALL");
@@ -121,7 +127,7 @@ public class PseudonymRepositoryTests
             },
         };
 
-        var sql = PseudonymRepository.BuildSetUpsertSql(candidates, out var parameters);
+        var sql = PseudonymRepository.BuildSetUpsertSql(candidates, null, out var parameters);
 
         sql.Should().Contain("VALUES ({0}, {1}, {2}, {3}), ({4}, {5}, {6}, {7})");
         sql.Should()
@@ -139,8 +145,32 @@ public class PseudonymRepositoryTests
         parameters
             .Should()
             .BeEquivalentTo(
-                new object[] { "ns", "value1", "first", 0, "ns", "value1", "second", 1 },
+                new object[]
+                {
+                    "ns",
+                    "value1",
+                    "first",
+                    0,
+                    "ns",
+                    "value1",
+                    "second",
+                    1,
+                    DBNull.Value,
+                },
                 o => o.WithStrictOrdering()
             );
+    }
+
+    [Fact]
+    public void BuildBatchUpsertSql_WithCreator_ShouldPassItOnceAfterTheRows()
+    {
+        var pseudonyms = new[] { CreatePseudonym("ns", "value1"), CreatePseudonym("ns", "value2") };
+
+        var sql = PseudonymRepository.BuildBatchUpsertSql(pseudonyms, 42, out var parameters);
+
+        sql.Should().Contain("created_by_id, created_at");
+        sql.Should().Contain("{8}::bigint");
+        parameters.Should().HaveCount(9);
+        parameters[8].Should().Be(42L);
     }
 }

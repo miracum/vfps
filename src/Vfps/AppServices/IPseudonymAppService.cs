@@ -125,6 +125,7 @@ public interface IPseudonymAppService
         Namespace @namespace,
         string originalValue,
         Guid? requestId,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     );
 
@@ -229,6 +230,7 @@ public interface IPseudonymAppService
         Namespace @namespace,
         string originalValue,
         long count,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     );
 
@@ -256,6 +258,7 @@ public interface IPseudonymAppService
         IReadOnlyDictionary<(string Namespace, string OriginalValue), Pseudonym>
     > CreateTrustedBatchAsync(
         IReadOnlyList<(Namespace Namespace, string OriginalValue)> requests,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     );
 
@@ -307,7 +310,7 @@ public interface IPseudonymAppService
     /// <see cref="PseudonymImportOutcome.OriginalValueConflict"/>), unless the namespace allows
     /// multiple pseudonyms, in which case the imported value is appended at the next free sequence
     /// number - the same grow-only semantics
-    /// <see cref="CreateTrustedAsync(Namespace, string, long, CancellationToken)"/>
+    /// <see cref="CreateTrustedAsync(Namespace, string, long, PseudonymCreator, CancellationToken)"/>
     /// has.
     ///
     /// Costs three round trips per call regardless of <paramref name="entries"/>'s size (plus one
@@ -325,6 +328,7 @@ public interface IPseudonymAppService
     Task<IReadOnlyList<PseudonymImportResult>> ImportTrustedBatchAsync(
         Namespace @namespace,
         IReadOnlyList<PseudonymImportEntry> entries,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     );
 
@@ -472,12 +476,20 @@ public record PseudonymPageDto(
 /// per-row basis within one page - it's a namespace-wide permission, so every item in a given
 /// <see cref="PseudonymSearchPageDto"/> has it set the same way.
 /// </summary>
+/// <remarks>
+/// <c>CreatedBy</c> is who stored the pseudonym (see <see cref="Pseudonym.CreatedById"/>), as the
+/// name on file for them (see <see cref="IPrincipalDirectory"/>), or their subject if there is
+/// none - null for a pseudonym stored before creators were recorded. <c>CreatedByBatchId</c> is
+/// the batch that stored it, if one did.
+/// </remarks>
 public record PseudonymSearchItemDto(
     string NamespaceName,
     string PseudonymValue,
     string? OriginalValue,
     DateTimeOffset CreatedAt,
-    DateTimeOffset LastUpdatedAt
+    DateTimeOffset LastUpdatedAt,
+    string? CreatedBy = null,
+    Guid? CreatedByBatchId = null
 );
 
 public record PseudonymSearchPageDto(IReadOnlyList<PseudonymSearchItemDto> Items, long TotalCount);

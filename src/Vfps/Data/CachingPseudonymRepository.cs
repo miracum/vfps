@@ -64,13 +64,18 @@ public class CachingPseudonymRepository(
     /// <inheritdoc/>
     public async Task<IReadOnlyList<Pseudonym>> CreateIfNotExistBatchAsync(
         IReadOnlyList<Pseudonym> pseudonyms,
+        long? createdById,
         CancellationToken cancellationToken
     )
     {
         // Not cached: this per-key MemoryCache is designed around the single-key lookup above,
         // and it costs the batch's whole point (one round trip) to split it back into a per-key
         // cache check.
-        return await Repository.CreateIfNotExistBatchAsync(pseudonyms, cancellationToken);
+        return await Repository.CreateIfNotExistBatchAsync(
+            pseudonyms,
+            createdById,
+            cancellationToken
+        );
     }
 
     /// <inheritdoc/>
@@ -202,6 +207,7 @@ public class CachingPseudonymRepository(
     public async Task<IReadOnlyList<Pseudonym>> CreateSetIfNotExistAsync(
         Namespace @namespace,
         IReadOnlyList<Pseudonym> candidates,
+        long? createdById,
         CancellationToken cancellationToken
     )
     {
@@ -212,6 +218,7 @@ public class CachingPseudonymRepository(
             return await Repository.CreateSetIfNotExistAsync(
                 @namespace,
                 candidates,
+                createdById,
                 cancellationToken
             );
         }
@@ -229,6 +236,7 @@ public class CachingPseudonymRepository(
         var stored = await Repository.CreateSetIfNotExistAsync(
             @namespace,
             candidates,
+            createdById,
             cancellationToken
         );
 

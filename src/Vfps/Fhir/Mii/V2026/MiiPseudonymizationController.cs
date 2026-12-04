@@ -297,6 +297,7 @@ public class MiiPseudonymizationController(
                 @namespace,
                 original.Value,
                 1,
+                PseudonymCreator.For(user),
                 cancellationToken
             );
 
@@ -379,6 +380,7 @@ public class MiiPseudonymizationController(
                             @namespace,
                             original.Value,
                             null,
+                            PseudonymCreator.For(user),
                             cancellationToken
                         )
                     );

@@ -32,6 +32,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 @namespace,
                 "resolved-namespace-value",
                 1,
+                TestCreator,
                 CancellationToken.None
             )
         ).Single();
@@ -57,7 +58,13 @@ public class PseudonymAppServiceTests : ServiceTestBase
         };
 
         var act = () =>
-            sut.CreateTrustedAsync(@namespace, "not-a-number", 1, CancellationToken.None);
+            sut.CreateTrustedAsync(
+                @namespace,
+                "not-a-number",
+                1,
+                TestCreator,
+                CancellationToken.None
+            );
 
         await act.Should().ThrowAsync<OriginalValueValidationException>();
     }
@@ -85,6 +92,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 @namespace,
                 new string('a', 40) + "!",
                 1,
+                TestCreator,
                 CancellationToken.None
             );
 
@@ -110,7 +118,13 @@ public class PseudonymAppServiceTests : ServiceTestBase
         };
 
         var created = (
-            await sut.CreateTrustedAsync(@namespace, "12345", 1, CancellationToken.None)
+            await sut.CreateTrustedAsync(
+                @namespace,
+                "12345",
+                1,
+                TestCreator,
+                CancellationToken.None
+            )
         ).Single();
 
         created.OriginalValue.Should().Be("12345");
@@ -133,7 +147,11 @@ public class PseudonymAppServiceTests : ServiceTestBase
         };
 
         var act = () =>
-            sut.CreateTrustedBatchAsync([(@namespace, "not-a-number")], CancellationToken.None);
+            sut.CreateTrustedBatchAsync(
+                [(@namespace, "not-a-number")],
+                TestCreator,
+                CancellationToken.None
+            );
 
         await act.Should().ThrowAsync<OriginalValueValidationException>();
     }
@@ -162,6 +180,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             ExistingNamespaceWithTightenedRegex(),
             "an original value",
             1,
+            TestCreator,
             CancellationToken.None
         );
 
@@ -179,6 +198,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
 
         var created = await sut.CreateTrustedBatchAsync(
             [(@namespace, "an original value"), (@namespace, "12345")],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -201,6 +221,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         var act = () =>
             sut.CreateTrustedBatchAsync(
                 [(@namespace, "an original value"), (@namespace, "not-a-number")],
+                TestCreator,
                 CancellationToken.None
             );
 
@@ -247,6 +268,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 await CreateChildNamespaceAsync(),
                 "existingPseudonym",
                 1,
+                TestCreator,
                 CancellationToken.None
             )
         ).Single();
@@ -269,6 +291,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 child,
                 "never-pseudonymized-upstream",
                 1,
+                TestCreator,
                 CancellationToken.None
             );
 
@@ -290,6 +313,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 await CreateChildNamespaceAsync(ParentValidationMode.Unspecified),
                 "never-pseudonymized-upstream",
                 1,
+                TestCreator,
                 CancellationToken.None
             )
         ).Single();
@@ -316,6 +340,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             parent!,
             "multi-psn-original",
             3,
+            TestCreator,
             CancellationToken.None
         );
         var child = await CreateChildNamespaceAsync(
@@ -330,6 +355,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                     child,
                     parentPseudonym.PseudonymValue,
                     1,
+                    TestCreator,
                     CancellationToken.None
                 )
             ).Single();
@@ -377,6 +403,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         var act = () =>
             sut.CreateTrustedBatchAsync(
                 [(child, "existingPseudonym"), (child, "never-pseudonymized-upstream")],
+                TestCreator,
                 CancellationToken.None
             );
 
@@ -411,6 +438,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 parent!,
                 "another-original-value",
                 1,
+                TestCreator,
                 CancellationToken.None
             )
         ).Single();
@@ -418,6 +446,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
 
         var created = await sut.CreateTrustedBatchAsync(
             [(child, "existingPseudonym"), (child, second.PseudonymValue)],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -439,6 +468,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
 
         var created = await sut.CreateTrustedBatchAsync(
             [(child, "existingPseudonym"), (root!, "anything-goes-here")],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -472,6 +502,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                         @namespace,
                         $"concurrent-value-{i}",
                         1,
+                        TestCreator,
                         CancellationToken.None
                     )
                 )
@@ -515,6 +546,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 (namespaceA, "value1"),
                 (namespaceA, "value2"),
             ],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -532,6 +564,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         // Idempotent across separate calls too - same as CreateTrustedAsync's upsert semantics.
         var second = await sut.CreateTrustedBatchAsync(
             [(namespaceA, "value1")],
+            TestCreator,
             CancellationToken.None
         );
         second[("existingNamespace", "value1")]
@@ -558,7 +591,11 @@ public class PseudonymAppServiceTests : ServiceTestBase
         };
 
         var act = () =>
-            sut.CreateTrustedBatchAsync([(@namespace, blankValue)], CancellationToken.None);
+            sut.CreateTrustedBatchAsync(
+                [(@namespace, blankValue)],
+                TestCreator,
+                CancellationToken.None
+            );
 
         await act.Should().ThrowAsync<InvalidArgumentException>();
     }
@@ -572,7 +609,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             pseudonymRepository
         );
 
-        var result = await sut.CreateTrustedBatchAsync([], CancellationToken.None);
+        var result = await sut.CreateTrustedBatchAsync([], TestCreator, CancellationToken.None);
 
         result.Should().BeEmpty();
     }
@@ -595,7 +632,8 @@ public class PseudonymAppServiceTests : ServiceTestBase
             PseudonymLength = 16,
         };
 
-        var act = () => sut.CreateTrustedAsync(@namespace, blankValue, 1, CancellationToken.None);
+        var act = () =>
+            sut.CreateTrustedAsync(@namespace, blankValue, 1, TestCreator, CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidArgumentException>();
     }
@@ -691,7 +729,13 @@ public class PseudonymAppServiceTests : ServiceTestBase
         };
 
         var act = () =>
-            sut.CreateTrustedAsync(@namespace, "some value", count, CancellationToken.None);
+            sut.CreateTrustedAsync(
+                @namespace,
+                "some value",
+                count,
+                TestCreator,
+                CancellationToken.None
+            );
 
         await act.Should().ThrowAsync<InvalidArgumentException>();
     }
@@ -716,6 +760,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             @namespace,
             "shared value",
             3,
+            TestCreator,
             CancellationToken.None
         );
 
@@ -745,12 +790,14 @@ public class PseudonymAppServiceTests : ServiceTestBase
             @namespace,
             "shared value",
             3,
+            TestCreator,
             CancellationToken.None
         );
         var grown = await sut.CreateTrustedAsync(
             @namespace,
             "shared value",
             5,
+            TestCreator,
             CancellationToken.None
         );
 
@@ -784,18 +831,21 @@ public class PseudonymAppServiceTests : ServiceTestBase
             @namespace,
             "shared value",
             5,
+            TestCreator,
             CancellationToken.None
         );
         var repeatSameCount = await sut.CreateTrustedAsync(
             @namespace,
             "shared value",
             5,
+            TestCreator,
             CancellationToken.None
         );
         var repeatSmallerCount = await sut.CreateTrustedAsync(
             @namespace,
             "shared value",
             2,
+            TestCreator,
             CancellationToken.None
         );
 
@@ -842,13 +892,20 @@ public class PseudonymAppServiceTests : ServiceTestBase
                         }
                 ),
             ],
+            null,
             CancellationToken.None
         );
 
         // 16 rows are already stored - more than count - so this only fails if the missing
         // sequence 0 is noticed, rather than just the number of rows.
         var act = () =>
-            sut.CreateTrustedAsync(@namespace, "shared value", 1, CancellationToken.None);
+            sut.CreateTrustedAsync(
+                @namespace,
+                "shared value",
+                1,
+                TestCreator,
+                CancellationToken.None
+            );
 
         await act.Should().ThrowAsync<PseudonymUpsertFailedException>();
         var stored = await pseudonymRepository.FindAllByOriginalValueAsync(
@@ -882,11 +939,13 @@ public class PseudonymAppServiceTests : ServiceTestBase
             @namespace,
             "shared value",
             3,
+            TestCreator,
             CancellationToken.None
         );
 
         var batchResult = await sut.CreateTrustedBatchAsync(
             [(@namespace, "shared value")],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1284,6 +1343,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 new PseudonymImportEntry("alice", "imported-psn-1"),
                 new PseudonymImportEntry("bob", "imported-psn-2"),
             ],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1306,11 +1366,13 @@ public class PseudonymAppServiceTests : ServiceTestBase
         await sut.ImportTrustedBatchAsync(
             NamespaceNamed("emptyNamespace"),
             entries,
+            TestCreator,
             CancellationToken.None
         );
         var second = await sut.ImportTrustedBatchAsync(
             NamespaceNamed("emptyNamespace"),
             entries,
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1328,6 +1390,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 new PseudonymImportEntry("alice", "dup-psn"),
                 new PseudonymImportEntry("alice", "dup-psn"),
             ],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1344,6 +1407,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         var results = await sut.ImportTrustedBatchAsync(
             NamespaceNamed("existingNamespace"),
             [new PseudonymImportEntry("an original value", "a-different-pseudonym")],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1362,6 +1426,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         var results = await sut.ImportTrustedBatchAsync(
             NamespaceNamed("existingNamespace"),
             [new PseudonymImportEntry("someone else", "existingPseudonym")],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1386,6 +1451,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         await sut.ImportTrustedBatchAsync(
             NamespaceNamed("emptyNamespace"),
             [new PseudonymImportEntry("alice", "imported-psn-1")],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1405,6 +1471,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 A.CallTo(() =>
                         repository.CreateIfNotExistBatchAsync(
                             A<IReadOnlyList<Data.Models.Pseudonym>>._,
+                            A<long?>._,
                             A<CancellationToken>._
                         )
                     )
@@ -1424,6 +1491,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 new PseudonymImportEntry("alice", "contested-psn"),
                 new PseudonymImportEntry("bob", "contested-psn"),
             ],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1446,6 +1514,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 new PseudonymImportEntry("not-a-number", "regex-psn-1"),
                 new PseudonymImportEntry("12345", "regex-psn-2"),
             ],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1464,6 +1533,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 new PseudonymImportEntry("an original value", "existingPseudonym"),
                 new PseudonymImportEntry("not-a-number", "regex-psn-3"),
             ],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1482,11 +1552,13 @@ public class PseudonymAppServiceTests : ServiceTestBase
         await sut.ImportTrustedBatchAsync(
             @namespace,
             [new PseudonymImportEntry("alice", "multi-psn-1")],
+            TestCreator,
             CancellationToken.None
         );
         var second = await sut.ImportTrustedBatchAsync(
             @namespace,
             [new PseudonymImportEntry("alice", "multi-psn-2")],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1508,6 +1580,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
         var results = await sut.ImportTrustedBatchAsync(
             NamespaceNamed("emptyNamespace"),
             [],
+            TestCreator,
             CancellationToken.None
         );
 
@@ -1533,6 +1606,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             sut.ImportTrustedBatchAsync(
                 NamespaceNamed("emptyNamespace"),
                 [new PseudonymImportEntry(originalValue, pseudonymValue)],
+                TestCreator,
                 CancellationToken.None
             );
 

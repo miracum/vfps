@@ -16,7 +16,7 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203090446_AddUnresolvedValueReplacement";
+    public override string LastMigrationId => "20261204231859_AddPseudonymCreatorsAndBatchSoftDelete";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -114,6 +114,40 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_access_tokens_token_id");
 
                 b.ToTable("access_tokens");
+            });
+
+        modelBuilder.Entity("Vfps.Data.Models.Creator", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<Guid?>("BatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("batch_id");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("subject");
+
+                b.HasKey("Id")
+                    .HasName("pk_creators");
+
+                b.HasIndex("BatchId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_creators_batch_id")
+                    .HasFilter("batch_id IS NOT NULL");
+
+                b.HasIndex("Subject")
+                    .IsUnique()
+                    .HasDatabaseName("ix_creators_subject_direct")
+                    .HasFilter("batch_id IS NULL");
+
+                b.ToTable("creators");
             });
 
         modelBuilder.Entity("Vfps.Data.Models.Namespace", b =>
@@ -231,6 +265,27 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                 b.ToTable("namespace_access_grants");
             });
 
+        modelBuilder.Entity("Vfps.Data.Models.Principal", b =>
+            {
+                b.Property<string>("Subject")
+                    .HasColumnType("text")
+                    .HasColumnName("subject");
+
+                b.Property<string>("DisplayName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("display_name");
+
+                b.Property<DateTimeOffset>("LastUpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_updated_at");
+
+                b.HasKey("Subject")
+                    .HasName("pk_principals");
+
+                b.ToTable("principals");
+            });
+
         modelBuilder.Entity("Vfps.Data.Models.Project", b =>
             {
                 b.Property<string>("Name")
@@ -295,6 +350,10 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<long?>("CreatedById")
+                    .HasColumnType("bigint")
+                    .HasColumnName("created_by_id");
 
                 b.Property<DateTimeOffset>("LastUpdatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -373,6 +432,14 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("deleted_by");
 
                 b.Property<string>("Delimiter")
                     .IsRequired()

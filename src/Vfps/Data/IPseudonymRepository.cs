@@ -20,8 +20,15 @@ public interface IPseudonymRepository
     /// trip didn't return a row for (expected to be rare: only a concurrent writer racing the same
     /// key at the same instant).
     /// </returns>
+    /// <param name="pseudonyms">The rows to store.</param>
+    /// <param name="createdById">
+    /// Stored as <see cref="Pseudonym.CreatedById"/> on every row this call inserts - rows already
+    /// there keep their own. Null for none.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the call.</param>
     Task<IReadOnlyList<Pseudonym>> CreateIfNotExistBatchAsync(
         IReadOnlyList<Pseudonym> pseudonyms,
+        long? createdById,
         CancellationToken cancellationToken
     );
 
@@ -79,7 +86,7 @@ public interface IPseudonymRepository
     /// <summary>
     /// Inserts each of <paramref name="candidates"/> - one per sequence number a Create call
     /// wants to exist for a single original value in <paramref name="namespace"/> (see
-    /// <see cref="AppServices.PseudonymAppService.CreateTrustedAsync(Namespace, string, long, CancellationToken)"/>)
+    /// <see cref="AppServices.PseudonymAppService.CreateTrustedAsync(Namespace, string, long, AppServices.PseudonymCreator, CancellationToken)"/>)
     /// - iff that sequence number isn't stored yet, and returns every pseudonym stored for the
     /// value, ordered by SequenceNumber - not just the candidates. On Postgres that is a single
     /// round trip: the existence check is the ON CONFLICT itself, so callers don't read what's
@@ -97,9 +104,14 @@ public interface IPseudonymRepository
     /// racing the same key defeated every retry - either of which callers treat as a failed
     /// upsert.
     /// </returns>
+    /// <param name="namespace">The namespace the candidates belong to.</param>
+    /// <param name="candidates">One per sequence number to store.</param>
+    /// <param name="createdById">As for <see cref="CreateIfNotExistBatchAsync"/>.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
     Task<IReadOnlyList<Pseudonym>> CreateSetIfNotExistAsync(
         Namespace @namespace,
         IReadOnlyList<Pseudonym> candidates,
+        long? createdById,
         CancellationToken cancellationToken
     );
 

@@ -19,7 +19,8 @@ public class PseudonymAppService(
     IPseudonymRepository pseudonymRepository,
     INamespacePermissionChecker permissionChecker,
     PseudonymizationMethodsLookup methodsLookup,
-    IDataProtectionProvider dataProtectionProvider
+    IDataProtectionProvider dataProtectionProvider,
+    IPrincipalDirectory principalDirectory
 ) : IPseudonymAppService
 {
     private const int DefaultPageSize = 25;
@@ -80,7 +81,13 @@ public class PseudonymAppService(
     {
         var @namespace = await GetNamespaceForWriteAsync(namespaceName, user, cancellationToken);
 
-        return await CreateTrustedAsync(@namespace, originalValue, count, cancellationToken);
+        return await CreateTrustedAsync(
+            @namespace,
+            originalValue,
+            count,
+            PseudonymCreator.For(user),
+            cancellationToken
+        );
     }
 
     /// <inheritdoc/>
@@ -147,7 +154,13 @@ public class PseudonymAppService(
     {
         var @namespace = await GetNamespaceForWriteAsync(namespaceName, user, cancellationToken);
 
-        return await AppendTrustedAsync(@namespace, originalValue, requestId, cancellationToken);
+        return await AppendTrustedAsync(
+            @namespace,
+            originalValue,
+            requestId,
+            PseudonymCreator.For(user),
+            cancellationToken
+        );
     }
 
     /// <inheritdoc/>
@@ -155,6 +168,7 @@ public class PseudonymAppService(
         Data.Models.Namespace @namespace,
         string originalValue,
         Guid? requestId,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
@@ -200,6 +214,8 @@ public class PseudonymAppService(
             cancellationToken
         );
 
+        var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
+
         for (var attempt = 0; attempt < MaxAppendAttempts; attempt++)
         {
             var candidate = new Data.Models.Pseudonym
@@ -219,6 +235,7 @@ public class PseudonymAppService(
                 stored = await pseudonymRepository.CreateSetIfNotExistAsync(
                     @namespace,
                     [candidate],
+                    createdById,
                     cancellationToken
                 );
             }
@@ -284,6 +301,7 @@ public class PseudonymAppService(
         Data.Models.Namespace @namespace,
         string originalValue,
         long count,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
@@ -386,9 +404,11 @@ public class PseudonymAppService(
             }
         }
 
+        var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
         var stored = await pseudonymRepository.CreateSetIfNotExistAsync(
             @namespace,
             candidates,
+            createdById,
             cancellationToken
         );
 
@@ -522,6 +542,7 @@ public class PseudonymAppService(
         IReadOnlyDictionary<(string Namespace, string OriginalValue), Data.Models.Pseudonym>
     > CreateTrustedBatchAsync(
         IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)> requests,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
@@ -639,8 +660,10 @@ public class PseudonymAppService(
             await GenerateDeferredAsync(deferred, distinctByKey, cancellationToken);
         }
 
+        var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
         var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
             [.. distinctByKey.Values],
+            createdById,
             cancellationToken
         );
 
@@ -701,6 +724,7 @@ public class PseudonymAppService(
             await ImportTrustedBatchAsync(
                 @namespace,
                 [new PseudonymImportEntry(originalValue, pseudonymValue)],
+                PseudonymCreator.For(user),
                 cancellationToken
             )
         )[0];
@@ -736,6 +760,7 @@ public class PseudonymAppService(
     public async Task<IReadOnlyList<PseudonymImportResult>> ImportTrustedBatchAsync(
         Data.Models.Namespace @namespace,
         IReadOnlyList<PseudonymImportEntry> entries,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
@@ -908,8 +933,13 @@ public class PseudonymAppService(
 
         if (candidates.Count > 0)
         {
+            var createdById = await principalDirectory.GetCreatorIdAsync(
+                creator,
+                cancellationToken
+            );
             var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
                 candidates,
+                createdById,
                 cancellationToken
             );
             var storedByKey = upserted.ToDictionary(
@@ -1054,14 +1084,26 @@ public class PseudonymAppService(
             cancellationToken
         );
 
+        // One lookup for the whole page: a page rarely holds more than a couple of creators.
+        var creators = await principalDirectory.DescribeCreatorsAsync(
+            pseudonyms.Select(p => p.CreatedById).OfType<long>(),
+            cancellationToken
+        );
+
         var items = pseudonyms
-            .Select(p => new PseudonymSearchItemDto(
-                p.NamespaceName,
-                p.PseudonymValue,
-                canRevealOriginalValues ? p.OriginalValue : null,
-                p.CreatedAt,
-                p.LastUpdatedAt
-            ))
+            .Select(p =>
+            {
+                var createdBy = p.CreatedById is { } id ? creators.GetValueOrDefault(id) : null;
+                return new PseudonymSearchItemDto(
+                    p.NamespaceName,
+                    p.PseudonymValue,
+                    canRevealOriginalValues ? p.OriginalValue : null,
+                    p.CreatedAt,
+                    p.LastUpdatedAt,
+                    createdBy?.Name,
+                    createdBy?.BatchId
+                );
+            })
             .ToList();
 
         return new PseudonymSearchPageDto(items, totalCount);

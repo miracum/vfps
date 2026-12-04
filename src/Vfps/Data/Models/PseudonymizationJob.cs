@@ -260,4 +260,15 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// </summary>
     public string? ErrorMessage { get; set; }
     public string? HangfireJobId { get; set; }
+
+    /// <summary>
+    /// When the batch was deleted, or null while it hasn't been. Deleting a batch only hides it:
+    /// the row stays so that the pseudonyms it stored can still say where they came from (see
+    /// <see cref="Creator.BatchId"/>), and its page keeps working as a read-only record. Its files
+    /// are removed and its <see cref="ErrorMessage"/> cleared at the same time.
+    /// </summary>
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    /// <summary>The <c>sub</c> of whoever deleted the batch; set together with <see cref="DeletedAt"/>.</summary>
+    public string? DeletedBy { get; set; }
 }

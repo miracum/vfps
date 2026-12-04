@@ -44,7 +44,8 @@ public class BatchServiceTests : ServiceTestBase
                 CreatePermissionChecker(config),
                 s3,
                 backgroundJobClient,
-                Options.Create(new S3Config { Bucket = Bucket })
+                Options.Create(new S3Config { Bucket = Bucket }),
+                A.Fake<IPrincipalDirectory>()
             )
         );
 

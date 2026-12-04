@@ -621,7 +621,9 @@ else
                         <BbDataGridTemplateColumn Title="@Localizer["App.Batches.File"]">
                             <ChildContent Context="j">
                                 <div class="batch-subject">
-                                    <div class="bb:text-sm bb:font-medium">@(BatchDisplay.Subject(j) ?? "—")</div>
+                                    <div class="bb:text-sm bb:font-medium">
+                                        <a class="section-link" href="@($"/ui/batches/{j.Id}")">@(BatchDisplay.Subject(j) ?? "—")</a>
+                                    </div>
                                     <div class="meta-row">
                                         <span>@BatchDisplay.DirectionLabel(j.Direction, Localizer)</span>
                                         <code>@j.Id.ToString()[..8]</code>
@@ -739,37 +741,54 @@ else
                         <BbDataGridTemplateColumn Title="@Localizer["App.Common.Actions"]">
                             <ChildContent Context="j">
                                 <div class="batch-actions">
-                                    @if (j.Status == PseudonymizationJobStatus.Completed)
-                                    {
-                                        <BbButton
-                                            Variant="ButtonVariant.Outline"
-                                            Size="ButtonSize.Small"
-                                            OnClick="() => DownloadAsync(j.Id)"
-                                        >
-                                            @Localizer["App.Batches.Download"]
-                                        </BbButton>
-                                    }
+                                    @* Icons with tooltips, one per action. The tooltip trigger is
+                                       the wrapper span, not AsChild (see the dashboard link), with
+                                       Focusable=false so the button stays the only tab stop. *@
                                     @if (
                                         j.Status is PseudonymizationJobStatus.AwaitingUpload
                                             or PseudonymizationJobStatus.Queued
                                             or PseudonymizationJobStatus.Running
                                     )
                                     {
-                                        <BbButton
-                                            Variant="ButtonVariant.Outline"
-                                            Size="ButtonSize.Small"
-                                            OnClick="() => CancelJobAsync(j.Id)"
-                                        >
-                                            @Localizer["App.Common.Cancel"]
-                                        </BbButton>
+                                        @* Amber, the warning color: it stops work in progress. *@
+                                        <BbTooltip>
+                                            <BbTooltipTrigger Focusable="false">
+                                                <BbButton
+                                                    Variant="ButtonVariant.Ghost"
+                                                    Size="ButtonSize.IconSmall"
+                                                    Class="batch-action-cancel"
+                                                    data-testid="cancelBatchButton"
+                                                    AriaLabel="@Localizer["App.Common.Cancel"]"
+                                                    OnClick="() => CancelJobAsync(j.Id)"
+                                                >
+                                                    <LucideIcon aria-hidden="true" Name="circle-stop" Size="16" />
+                                                </BbButton>
+                                            </BbTooltipTrigger>
+                                            <BbTooltipContent>@Localizer["App.Common.Cancel"]</BbTooltipContent>
+                                        </BbTooltip>
+                                    }
+                                    @if (j.Status == PseudonymizationJobStatus.Completed)
+                                    {
+                                        <BbTooltip>
+                                            <BbTooltipTrigger Focusable="false">
+                                                <BbButton
+                                                    Variant="ButtonVariant.Ghost"
+                                                    Size="ButtonSize.IconSmall"
+                                                    data-testid="downloadBatchButton"
+                                                    AriaLabel="@Localizer["App.Batches.Download"]"
+                                                    OnClick="() => DownloadAsync(j.Id)"
+                                                >
+                                                    <LucideIcon aria-hidden="true" Name="download" Size="16" />
+                                                </BbButton>
+                                            </BbTooltipTrigger>
+                                            <BbTooltipContent>@Localizer["App.Batches.Download"]</BbTooltipContent>
+                                        </BbTooltip>
                                     }
                                     @* Admins only: the Hangfire dashboard is gated on an admin
                                        role (see Program.cs), so for anyone else this button
                                        could only ever lead to a 403. A job's own creator still
                                        sees its status, progress and failure reason in this grid
-                                       - the dashboard adds Hangfire's internal view of it. An icon
-                                       with a tooltip, so a side route repeated on every row
-                                       doesn't outweigh Download. *@
+                                       - the dashboard adds Hangfire's internal view of it. *@
                                     @if (_isAdmin && j.HangfireJobId is not null)
                                     {
                                         <BbTooltip>
@@ -791,6 +810,28 @@ else
                                             <BbTooltipContent>@Localizer["App.Batches.ShowJobDashboard"]</BbTooltipContent>
                                         </BbTooltip>
                                     }
+                                    @* Last, so it is always in the same place and never the first
+                                       thing reached for. Finished batches only, the same as Clear
+                                       finished batches: a running one has to be cancelled first. *@
+                                    @if (IsFinished(j.Status))
+                                    {
+                                        <span class="batch-actions-end">
+                                        <BbTooltip>
+                                            <BbTooltipTrigger Focusable="false">
+                                                <BbButton
+                                                    Variant="ButtonVariant.Ghost"
+                                                    Size="ButtonSize.IconSmall"
+                                                    data-testid="deleteBatchButton"
+                                                    AriaLabel="@Localizer["App.Batches.DeleteBatch"]"
+                                                    OnClick="() => _batchToDelete = j"
+                                                >
+                                                    <LucideIcon aria-hidden="true" Name="x" Size="16" />
+                                                </BbButton>
+                                            </BbTooltipTrigger>
+                                            <BbTooltipContent>@Localizer["App.Batches.DeleteBatch"]</BbTooltipContent>
+                                        </BbTooltip>
+                                        </span>
+                                    }
                                 </div>
                             </ChildContent>
                         </BbDataGridTemplateColumn>
@@ -809,6 +850,18 @@ else
             OnCancel="() => _showClearFinishedConfirm = false"
         >
             @Localizer["App.Batches.ClearFinishedBatchesConfirmBody"]
+        </ConfirmDialog>
+
+        <ConfirmDialog
+            Open="_batchToDelete is not null"
+            Title="@Localizer["App.Batches.DeleteBatchConfirmTitle"]"
+            ConfirmLabel="@Localizer["App.Common.Clear"]"
+            ConfirmButtonId="confirmDeleteBatchButton"
+            IsBusy="_isDeletingBatch"
+            OnConfirm="ConfirmDeleteBatchAsync"
+            OnCancel="() => _batchToDelete = null"
+        >
+            @Localizer["App.Batches.DeleteBatchConfirmBody", (_batchToDelete is { } pending ? BatchDisplay.Subject(pending) : null) ?? "—"]
         </ConfirmDialog>
     </div>
 }
@@ -858,6 +911,10 @@ else
     private bool _isAdmin;
     private bool _showClearFinishedConfirm;
     private bool _isClearingFinished;
+
+    // The batch whose delete is awaiting confirmation; its dialog is open while this is set.
+    private PseudonymizationJob? _batchToDelete;
+    private bool _isDeletingBatch;
 
     // Rows/s per job, derived client-side from consecutive polls rather than stored server-side -
     // see UpdateThroughput. Keyed by job id; entries are dropped once the job stops appearing in
@@ -1554,6 +1611,33 @@ else
         finally
         {
             _isClearingFinished = false;
+        }
+    }
+
+    private async Task ConfirmDeleteBatchAsync()
+    {
+        // Re-entrancy guard, as for ConfirmClearFinishedJobsAsync.
+        if (_isDeletingBatch || _batchToDelete is not { } batch)
+        {
+            return;
+        }
+
+        _isDeletingBatch = true;
+        try
+        {
+            await RunJobActionAsync(async () =>
+            {
+                var user = await GetUserAsync();
+                await _jobAppService!.DeleteAsync(batch.Id, user, CancellationToken.None);
+                await ReloadJobsAsync();
+            });
+        }
+        finally
+        {
+            // Closed whether or not it worked: a failure is already reported as a toast, and
+            // leaving the dialog open would only invite the same click again.
+            _batchToDelete = null;
+            _isDeletingBatch = false;
         }
     }
 

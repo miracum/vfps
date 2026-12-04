@@ -22,4 +22,19 @@ public class Pseudonym : TracksCreationAndUpdates
     /// itself, so there is no window in which one exists without the other.
     /// </summary>
     public Guid? AppendRequestId { get; set; }
+
+    /// <summary>
+    /// Who stored this pseudonym: the <see cref="Creator"/> row naming the user or service account
+    /// responsible, and the batch that did the storing if it was one. Null for every pseudonym
+    /// stored before this was recorded, which is not the same as "nobody": it means unknown.
+    /// </summary>
+    /// <remarks>
+    /// An id into a small table rather than the subject and batch id themselves: this is by far the
+    /// largest table, and 8 bytes per row instead of a text subject plus a uuid is what keeps the
+    /// record of who stored each pseudonym cheap. Written in the same INSERT as the pseudonym and
+    /// never updated afterwards: the store never overwrites a pseudonym, so the first caller to
+    /// store it stays its creator, however many later calls return it. No foreign key, the same as
+    /// the rest of this table's audit columns: it would only add a lookup to every insert.
+    /// </remarks>
+    public long? CreatedById { get; set; }
 }

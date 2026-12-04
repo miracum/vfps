@@ -140,6 +140,24 @@ public class PseudonymContext(DbContextOptions<PseudonymContext> options) : DbCo
             .HasDatabaseName("ix_pseudonyms_namespace_name_pseudonym_value")
             .IsCreatedConcurrently();
 
+        // One row per direct caller and one per batch - two partial indexes rather than one over
+        // (subject, batch_id), since a unique index treats NULLs as distinct and would let any
+        // number of "direct caller" rows pile up for the same subject. A batch id alone is unique
+        // already: a batch has exactly one subject. These are what make get-or-create safe when
+        // two replicas ask for the same creator at once.
+        modelBuilder
+            .Entity<Creator>()
+            .HasIndex(c => c.Subject)
+            .HasDatabaseName("ix_creators_subject_direct")
+            .HasFilter("batch_id IS NULL")
+            .IsUnique();
+        modelBuilder
+            .Entity<Creator>()
+            .HasIndex(c => c.BatchId)
+            .HasDatabaseName("ix_creators_batch_id")
+            .HasFilter("batch_id IS NOT NULL")
+            .IsUnique();
+
         var columnMappingsConverter = new ValueConverter<List<ColumnMapping>, string>(
             v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
             v =>
@@ -272,4 +290,6 @@ public class PseudonymContext(DbContextOptions<PseudonymContext> options) : DbCo
     public DbSet<ProjectNamespace> ProjectNamespaces { get; set; }
     public DbSet<ServiceAccount> ServiceAccounts { get; set; }
     public DbSet<AccessToken> AccessTokens { get; set; }
+    public DbSet<Principal> Principals { get; set; }
+    public DbSet<Creator> Creators { get; set; }
 }

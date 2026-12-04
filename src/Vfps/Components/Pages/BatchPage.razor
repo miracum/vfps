@@ -1,0 +1,305 @@
+@page "/batches/{BatchId:guid}"
+@rendermode InteractiveServer
+@using System.Security.Claims
+@using Microsoft.Extensions.DependencyInjection
+@using Vfps.Data.Models
+@inject IServiceProvider ServiceProvider
+@inject IStringLocalizer<SharedResources> Localizer
+@inject ILogger<BatchPage> Logger
+@inject ToastService Toast
+@inject IJSRuntime JS
+
+@*
+    One batch, read-only - deleted or not. Its main use is answering "where did these pseudonyms
+    come from" from the pseudonyms page, long after the batch has left the batches list. Who sees
+    how much is decided by IPseudonymizationJobAppService.GetDetailsAsync: the batch's creator and
+    admins everything, anyone who can read a namespace it worked on a summary.
+*@
+
+<PageTitle>@Localizer["App.BatchPage.PageTitle", ShortId]</PageTitle>
+
+<div class="bb:mx-auto bb:space-y-6">
+    <div class="bb:flex bb:flex-wrap bb:items-end bb:justify-between bb:gap-2">
+        <div class="bb:space-y-1">
+            <BackLink Href="/ui/batches">@Localizer["App.BatchPage.BackToBatches"]</BackLink>
+            <h1 class="bb:text-2xl bb:font-semibold bb:tracking-tight">
+                @(_details is { } heading
+                    ? Localizer["App.BatchPage.Heading", HeadingSubject(heading)].Value
+                    : Localizer["App.BatchPage.PageTitle", ShortId].Value)
+            </h1>
+        </div>
+        @if (_details?.CanDownload == true)
+        {
+            <BbButton id="downloadBatchButton" Variant="ButtonVariant.Outline" OnClick="DownloadAsync">
+                @Localizer["App.Batches.Download"]
+            </BbButton>
+        }
+    </div>
+
+    @if (_errorMessage is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger">
+            <BbAlertTitle As="p">@Localizer["App.BatchPage.LoadErrorTitle"]</BbAlertTitle>
+            <BbAlertDescription>@_errorMessage</BbAlertDescription>
+        </BbAlert>
+    }
+    else if (_details is { } d)
+    {
+        @if (d.DeletedAt is { } deletedAt)
+        {
+            <BbAlert Variant="AlertVariant.Default" data-testid="batch-deleted">
+                <BbAlertTitle As="p">@Localizer["App.BatchPage.DeletedTitle"]</BbAlertTitle>
+                <BbAlertDescription>
+                    @Localizer["App.BatchPage.DeletedBody", BrowserTime.Format(deletedAt, _browserTimeZone), d.DeletedByName ?? "—"]
+                </BbAlertDescription>
+            </BbAlert>
+        }
+
+        <BbCard>
+            <BbCardContent Class="bb:pt-6">
+                <dl class="spec-row" data-testid="batch-summary">
+                    <div>
+                        <dt>@Localizer["App.Batches.Status"]</dt>
+                        <dd><BatchStatusBadge Status="d.Status" /></dd>
+                    </div>
+                    <div>
+                        <dt>@Localizer["App.Batches.Direction"]</dt>
+                        <dd>@BatchDisplay.DirectionLabel(d.Direction, Localizer)</dd>
+                    </div>
+                    @if (d.OriginalFileName is { } fileName)
+                    {
+                        <div>
+                            <dt>@Localizer["App.Batches.File"]</dt>
+                            <dd class="break-anywhere">@fileName</dd>
+                        </div>
+                    }
+                    <div>
+                        <dt>@Localizer["App.BatchPage.Namespaces"]</dt>
+                        <dd>
+                            @if (d.Namespaces.Count == 0)
+                            {
+                                @* A namespace-column import: the file names them, row by row. *@
+                                <span class="bb:text-muted-foreground">@Localizer["App.BatchPage.NamespacesFromColumn"]</span>
+                            }
+                            else
+                            {
+                                @for (var i = 0; i < d.Namespaces.Count; i++)
+                                {
+                                    var name = d.Namespaces[i];
+                                    @if (i > 0)
+                                    {
+                                        <span>, </span>
+                                    }
+                                    <a class="section-link" href="@($"/ui/namespaces/{Uri.EscapeDataString(name)}/pseudonyms")">@name</a>
+                                }
+                            }
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>@Localizer["App.BatchPage.StartedBy"]</dt>
+                        <dd>@d.CreatedByName</dd>
+                    </div>
+                    <div>
+                        <dt>@Localizer["App.Batches.CreatedAt"]</dt>
+                        <dd class="bb:tabular-nums">@BrowserTime.Format(d.CreatedAt, _browserTimeZone)</dd>
+                    </div>
+                    <div>
+                        <dt>@Localizer["App.BatchPage.LastUpdated"]</dt>
+                        <dd class="bb:tabular-nums">@BrowserTime.Format(d.LastUpdatedAt, _browserTimeZone)</dd>
+                    </div>
+                    <div>
+                        <dt>@Localizer["App.BatchPage.Rows"]</dt>
+                        <dd class="bb:tabular-nums">@d.RowsProcessed.ToString("N0")</dd>
+                    </div>
+                    <div>
+                        <dt>@Localizer["App.BatchPage.Id"]</dt>
+                        <dd><code class="break-anywhere">@d.Id</code></dd>
+                    </div>
+                </dl>
+            </BbCardContent>
+        </BbCard>
+
+        @if (d.Full is { } job)
+        {
+            <BbCard data-testid="batch-details">
+                <BbCardHeader>
+                    <SectionTitle>@Localizer["App.BatchPage.DetailsTitle"]</SectionTitle>
+                </BbCardHeader>
+                <BbCardContent Class="bb:space-y-4">
+                    @if (job.ErrorMessage is { } error)
+                    {
+                        <BbAlert Variant="@(job.Status == PseudonymizationJobStatus.Stalled ? AlertVariant.Warning : AlertVariant.Danger)">
+                            <BbAlertTitle As="p">@Localizer["App.BatchPage.FailureReason"]</BbAlertTitle>
+                            <BbAlertDescription>@error</BbAlertDescription>
+                        </BbAlert>
+                    }
+                    <dl class="spec-row">
+                        <div>
+                            <dt>@Localizer["App.Batches.Encoding"]</dt>
+                            <dd>@job.Encoding</dd>
+                        </div>
+                        <div>
+                            <dt>@Localizer["App.Batches.Delimiter"]</dt>
+                            <dd><code>@job.Delimiter</code></dd>
+                        </div>
+                        <div>
+                            <dt>@Localizer["App.Batches.HeaderRow"]</dt>
+                            <dd>@(job.HasHeaderRow ? Localizer["App.Common.Yes"] : Localizer["App.Common.No"])</dd>
+                        </div>
+                        @if (job.BadDataRowCount > 0)
+                        {
+                            <div>
+                                <dt>@Localizer["App.BatchPage.BadDataRows"]</dt>
+                                <dd class="bb:tabular-nums">@job.BadDataRowCount.ToString("N0")</dd>
+                            </div>
+                        }
+                        @if (job.MissingValueCount > 0)
+                        {
+                            <div>
+                                <dt>@Localizer["App.BatchPage.MissingValues"]</dt>
+                                <dd class="bb:tabular-nums">@job.MissingValueCount.ToString("N0")</dd>
+                            </div>
+                        }
+                        @if (job.UnresolvedValueCount > 0)
+                        {
+                            <div>
+                                <dt>@Localizer["App.BatchPage.UnresolvedValues"]</dt>
+                                <dd class="bb:tabular-nums">@job.UnresolvedValueCount.ToString("N0")</dd>
+                            </div>
+                        }
+                    </dl>
+                    @if (job.Direction is PseudonymizationJobDirection.Pseudonymize or PseudonymizationJobDirection.Depseudonymize)
+                    {
+                        <div class="bb:space-y-2">
+                            <h3 class="bb:text-sm bb:font-medium">@Localizer["App.Batches.ColumnMappings"]</h3>
+                            <ul class="bb:space-y-1 bb:text-sm" data-testid="batch-column-mappings">
+                                @foreach (var mapping in job.ColumnMappings)
+                                {
+                                    <li>
+                                        <code>@mapping.SourceColumn</code>
+                                        <span aria-hidden="true"> → </span>
+                                        <span class="bb:sr-only">@Localizer["App.BatchPage.MappedTo"]</span>
+                                        @if (string.IsNullOrEmpty(mapping.TargetColumn))
+                                        {
+                                            <span class="bb:text-muted-foreground">@Localizer["App.BatchPage.InPlace"]</span>
+                                        }
+                                        else
+                                        {
+                                            <code>@mapping.TargetColumn</code>
+                                        }
+                                        @(" ")<span class="bb:text-muted-foreground">(@mapping.Namespace)</span>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </BbCardContent>
+            </BbCard>
+        }
+        else
+        {
+            <p class="bb:text-sm bb:text-muted-foreground" data-testid="batch-summary-only">
+                @Localizer["App.BatchPage.SummaryOnly"]
+            </p>
+        }
+    }
+    else
+    {
+        <div class="bb:space-y-3">
+            <BbSkeleton Height="20px" Width="40%" />
+            <BbSkeleton Height="20px" Width="60%" />
+            <BbSkeleton Height="20px" Width="50%" />
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Guid BatchId { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    private BatchDetails? _details;
+    private string? _errorMessage;
+    private TimeZoneInfo _browserTimeZone = TimeZoneInfo.Utc;
+
+    // Resolved rather than injected: it is only registered with object storage configured, the
+    // same as on the batches page.
+    private IPseudonymizationJobAppService? _jobAppService;
+
+    private string ShortId => BatchId.ToString("N")[..8];
+
+    // The file it worked on, or for an export (which has none) the namespace it exported.
+    private string HeadingSubject(BatchDetails details) =>
+        details.OriginalFileName
+        ?? (details.Direction == PseudonymizationJobDirection.Export && details.Namespaces.Count == 1
+            ? details.Namespaces[0]
+            : ShortId);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _details = null;
+        _errorMessage = null;
+        _jobAppService = ServiceProvider.GetService<IPseudonymizationJobAppService>();
+        if (_jobAppService is null)
+        {
+            _errorMessage = Localizer["App.BatchPage.Unavailable"];
+            return;
+        }
+
+        try
+        {
+            _details = await _jobAppService.GetDetailsAsync(
+                BatchId,
+                await GetUserAsync(),
+                CancellationToken.None
+            );
+        }
+        catch (PseudonymizationJobNotFoundException)
+        {
+            _errorMessage = Localizer["App.BatchPage.NotFound"];
+        }
+        catch (VfpsException ex)
+        {
+            _errorMessage = ex.Message;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _browserTimeZone = await BrowserTime.GetZoneAsync(JS, Logger);
+            StateHasChanged();
+        }
+    }
+
+    private async Task DownloadAsync()
+    {
+        try
+        {
+            var download = await _jobAppService!.GetDownloadUrlAsync(
+                BatchId,
+                await GetUserAsync(),
+                CancellationToken.None
+            );
+            await JS.InvokeVoidAsync("open", download.Url, "_blank");
+        }
+        catch (VfpsException ex)
+        {
+            Toast.Error(ex.Message, Localizer["App.Batches.BatchActionFailedTitle"].Value);
+        }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Failed to open the download for batch {BatchId}", BatchId);
+            Toast.Error(
+                Localizer["App.Batches.DownloadFailed"].Value,
+                Localizer["App.Batches.BatchActionFailedTitle"].Value
+            );
+        }
+    }
+
+    private async Task<ClaimsPrincipal> GetUserAsync() =>
+        AuthenticationState is null ? new ClaimsPrincipal() : (await AuthenticationState).User;
+}

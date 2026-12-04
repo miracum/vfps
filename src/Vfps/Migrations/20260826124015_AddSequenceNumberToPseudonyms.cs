@@ -58,12 +58,11 @@ namespace Vfps.Migrations
                 columns: new[] { "namespace_name", "original_value" }
             );
 
-            migrationBuilder
-                .CreateIndex(
-                    name: "ix_pseudonyms_namespace_name_created_at_original_value",
-                    table: "pseudonyms",
-                    columns: new[] { "namespace_name", "created_at", "original_value" }
-                );
+            migrationBuilder.CreateIndex(
+                name: "ix_pseudonyms_namespace_name_created_at_original_value",
+                table: "pseudonyms",
+                columns: new[] { "namespace_name", "created_at", "original_value" }
+            );
         }
     }
 }

@@ -124,6 +124,9 @@ public interface IPseudonymizationJobAppService
     /// <summary>
     /// Deletes every job of the caller's own in a terminal state (Completed, Failed, Cancelled,
     /// Stalled), or every such job for admins - matching <see cref="ListAsync"/>'s own scoping.
+    /// A soft delete: the jobs disappear from every list and can no longer be fetched, cancelled
+    /// or downloaded, but stay readable through <see cref="GetDetailsAsync"/> as a record of where
+    /// their pseudonyms came from (see <see cref="PseudonymizationJob.DeletedAt"/>).
     /// Their input and output objects in S3 are left alone; the bucket's own retention/lifecycle
     /// rule (see <see cref="CsvProcessing.S3BucketConfigurationBackgroundService"/>) expires
     /// those independently of whether a DB row still references them. Returns the number of jobs
@@ -140,6 +143,47 @@ public interface IPseudonymizationJobAppService
     /// longer exists, so it must be cancelled first.
     /// </summary>
     Task DeleteAsync(Guid jobId, ClaimsPrincipal user, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A read-only view of one batch, deleted or not - what the batch page shows. The batch's
+    /// creator and admins get <see cref="BatchDetails.Full"/>. Anyone else gets the summary only,
+    /// and only with read access to a namespace the batch worked on: every namespace it names, or
+    /// all of them for an import that takes its namespaces from a column (the same reasoning as
+    /// the write-access check such an import is created with). Throws
+    /// <see cref="PseudonymizationJobNotFoundException"/> for a batch that never existed, and
+    /// <see cref="Authorization.ForbiddenException"/> for one the caller may not see.
+    /// </summary>
+    Task<BatchDetails> GetDetailsAsync(
+        Guid jobId,
+        ClaimsPrincipal user,
+        CancellationToken cancellationToken
+    );
+}
+
+/// <summary>
+/// One batch as <see cref="IPseudonymizationJobAppService.GetDetailsAsync"/> describes it. The
+/// positional members are the summary, safe for anyone who may see the batch at all: who started
+/// it and when, what it did, and to which namespaces - never its column layout, failure reason or
+/// files. <c>Full</c> is the batch itself, for its creator and admins; null for everyone else.
+/// </summary>
+public record BatchDetails(
+    Guid Id,
+    PseudonymizationJobDirection Direction,
+    PseudonymizationJobStatus Status,
+    string? OriginalFileName,
+    IReadOnlyList<string> Namespaces,
+    long RowsProcessed,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset LastUpdatedAt,
+    string CreatedByName,
+    DateTimeOffset? DeletedAt,
+    string? DeletedByName,
+    PseudonymizationJob? Full
+)
+{
+    /// <summary>Whether the output can be downloaded from the batch page.</summary>
+    public bool CanDownload =>
+        Full is not null && DeletedAt is null && Status == PseudonymizationJobStatus.Completed;
 }
 
 /// <summary>

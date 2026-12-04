@@ -420,14 +420,38 @@
                                 @BrowserTime.Format(p.CreatedAt, _browserTimeZone)
                             </CellTemplate>
                         </BbDataGridPropertyColumn>
-                        <BbDataGridPropertyColumn
-                            Property="@(p => p.LastUpdatedAt)"
-                            Title="@Localizer["App.Pseudonyms.LastUpdated"]"
-                        >
-                            <CellTemplate Context="p">
-                                @BrowserTime.Format(p.LastUpdatedAt, _browserTimeZone)
-                            </CellTemplate>
-                        </BbDataGridPropertyColumn>
+                        <BbDataGridTemplateColumn Title="@Localizer["App.Pseudonyms.CreatedBy"]">
+                            <ChildContent Context="p">
+                                @if (p.CreatedBy is { } createdBy)
+                                {
+                                    <span>@createdBy</span>
+                                    @if (p.CreatedByBatchId is { } batchId)
+                                    {
+                                        <a
+                                            class="meta-link bb:block"
+                                            href="@($"/ui/batches/{batchId}")"
+                                            title="@batchId"
+                                        >
+                                            @Localizer["App.Pseudonyms.CreatedByBatch", batchId.ToString("N")[..8]]
+                                        </a>
+                                    }
+                                }
+                                else
+                                {
+                                    @* Stored before creators were recorded. Just an icon, so a
+                                       namespace full of older pseudonyms doesn't read as a
+                                       column of warnings; the tooltip and label say why. *@
+                                    <span
+                                        role="img"
+                                        class="bb:inline-flex bb:text-muted-foreground"
+                                        title="@Localizer["App.Pseudonyms.CreatedByUnknownHint"]"
+                                        aria-label="@Localizer["App.Pseudonyms.CreatedByUnknownHint"]"
+                                    >
+                                        <LucideIcon aria-hidden="true" Name="circle-question-mark" Size="14" />
+                                    </span>
+                                }
+                            </ChildContent>
+                        </BbDataGridTemplateColumn>
                         @if (_children.Count > 0)
                         {
                             <BbDataGridTemplateColumn Title="@Localizer["App.Common.Actions"]">

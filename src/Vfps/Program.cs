@@ -337,6 +337,8 @@ else
 }
 
 builder.Services.AddScoped<INamespaceAppService, NamespaceAppService>();
+builder.Services.AddSingleton<IPrincipalRepository, PrincipalRepository>();
+builder.Services.AddSingleton<IPrincipalDirectory, PrincipalDirectory>();
 builder.Services.AddScoped<IPseudonymAppService, PseudonymAppService>();
 
 // Projects only group namespaces, so unlike the namespace repository there is nothing to cache.
