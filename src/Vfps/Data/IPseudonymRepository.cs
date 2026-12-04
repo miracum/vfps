@@ -123,7 +123,8 @@ public interface IPseudonymRepository
 
     /// <summary>
     /// Offset-paged, case-insensitive substring search within a namespace, ordered the same as
-    /// <see cref="ListByNamespaceAsync"/>. Always pays for a total count alongside the page
+    /// <see cref="ListByNamespaceAsync"/> (newest first), so an unfiltered page is served by the
+    /// same keyset index instead of a sort over the whole namespace. Always pays for a total count alongside the page
     /// itself - unlike <see cref="CountByNamespaceAsync"/>, that cost isn't optional here, since
     /// the caller (the Blazor pseudonym list page) needs it to render "page X of Y". A substring
     /// scan can't use a plain b-tree index, so this is a full scan of the namespace at any scale

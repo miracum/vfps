@@ -521,9 +521,15 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         }
 
         var totalCount = await query.LongCountAsync(cancellationToken);
+        // Newest first, in exactly the reverse of the keyset index's column order
+        // (ix_pseudonyms_namespace_name_created_at_original_value_sequence_number), so an
+        // unfiltered page is a backward scan of that index that stops after skip + take rows.
+        // Any other tie-breaker (pseudonym_value, say) makes Postgres read and sort the whole
+        // namespace to find the first page.
         var items = await query
             .OrderByDescending(p => p.CreatedAt)
-            .ThenByDescending(p => p.PseudonymValue)
+            .ThenByDescending(p => p.OriginalValue)
+            .ThenByDescending(p => p.SequenceNumber)
             .Skip(skip)
             .Take(take)
             .ToListAsync(cancellationToken);
