@@ -437,11 +437,16 @@
                                 }
                                 else
                                 {
+                                    @* Stored before creators were recorded. Just an icon, so a
+                                       namespace full of older pseudonyms doesn't read as a
+                                       column of warnings; the tooltip and label say why. *@
                                     <span
-                                        class="bb:text-muted-foreground"
+                                        role="img"
+                                        class="bb:inline-flex bb:text-muted-foreground"
                                         title="@Localizer["App.Pseudonyms.CreatedByUnknownHint"]"
+                                        aria-label="@Localizer["App.Pseudonyms.CreatedByUnknownHint"]"
                                     >
-                                        @Localizer["App.Pseudonyms.CreatedByUnknown"]
+                                        <LucideIcon aria-hidden="true" Name="circle-question-mark" Size="14" />
                                     </span>
                                 }
                             </ChildContent>

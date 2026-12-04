@@ -919,11 +919,8 @@
   <data name="App.Pseudonyms.CreatedByBatch" xml:space="preserve">
     <value>via batch {0}</value>
   </data>
-  <data name="App.Pseudonyms.CreatedByUnknown" xml:space="preserve">
-    <value>unknown</value>
-  </data>
   <data name="App.Pseudonyms.CreatedByUnknownHint" xml:space="preserve">
-    <value>Stored before vfps recorded who creates pseudonyms.</value>
+    <value>Creator unknown: stored before vfps recorded who creates pseudonyms.</value>
   </data>
   <data name="App.Pseudonyms.LoadErrorTitle" xml:space="preserve">
     <value>Could not load pseudonyms</value>
