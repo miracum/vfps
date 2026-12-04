@@ -74,6 +74,7 @@ public class CachingPseudonymRepositoryTests : ServiceTests.ServiceTestBase
                     PseudonymValue = "created-later-pseudonym",
                 },
             ],
+            null,
             CancellationToken.None
         );
         var afterCreate = await sut.FindFirstByOriginalValueAsync(
@@ -107,12 +108,14 @@ public class CachingPseudonymRepositoryTests : ServiceTests.ServiceTestBase
         var created = await sut.CreateSetIfNotExistAsync(
             @namespace,
             [Candidate(@namespace, "created here", "first-candidate")],
+            null,
             CancellationToken.None
         );
         await DeleteStoredPseudonymAsync("created here");
         var repeated = await sut.CreateSetIfNotExistAsync(
             @namespace,
             [Candidate(@namespace, "created here", "second-candidate")],
+            null,
             CancellationToken.None
         );
 
@@ -134,12 +137,14 @@ public class CachingPseudonymRepositoryTests : ServiceTests.ServiceTestBase
         await sut.CreateSetIfNotExistAsync(
             @namespace,
             [Candidate(@namespace, "created here", "first-candidate")],
+            null,
             CancellationToken.None
         );
         await DeleteStoredPseudonymAsync("created here");
         var repeated = await sut.CreateSetIfNotExistAsync(
             @namespace,
             [Candidate(@namespace, "created here", "second-candidate")],
+            null,
             CancellationToken.None
         );
 

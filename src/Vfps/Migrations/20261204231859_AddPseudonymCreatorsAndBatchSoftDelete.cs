@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Vfps.Migrations;
 
 /// <inheritdoc />
-public partial class AddPseudonymCreatorsAndPrincipals : Migration
+public partial class AddPseudonymCreatorsAndBatchSoftDelete : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -16,6 +16,20 @@ public partial class AddPseudonymCreatorsAndPrincipals : Migration
             name: "created_by_id",
             table: "pseudonyms",
             type: "bigint",
+            nullable: true
+        );
+
+        migrationBuilder.AddColumn<DateTimeOffset>(
+            name: "deleted_at",
+            table: "pseudonymization_jobs",
+            type: "timestamp with time zone",
+            nullable: true
+        );
+
+        migrationBuilder.AddColumn<string>(
+            name: "deleted_by",
+            table: "pseudonymization_jobs",
+            type: "text",
             nullable: true
         );
 
@@ -80,5 +94,9 @@ public partial class AddPseudonymCreatorsAndPrincipals : Migration
         migrationBuilder.DropTable(name: "principals");
 
         migrationBuilder.DropColumn(name: "created_by_id", table: "pseudonyms");
+
+        migrationBuilder.DropColumn(name: "deleted_at", table: "pseudonymization_jobs");
+
+        migrationBuilder.DropColumn(name: "deleted_by", table: "pseudonymization_jobs");
     }
 }

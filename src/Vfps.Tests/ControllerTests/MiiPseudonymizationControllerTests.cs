@@ -37,8 +37,7 @@ public class MiiPseudonymizationControllerTests : ServiceTestBase
                 new PseudonymRepository(ContextFactory),
                 config,
                 grants
-            ),
-            CreatePrincipalDirectory()
+            )
         )
         {
             ControllerContext = new ControllerContext

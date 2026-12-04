@@ -99,7 +99,11 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     private static object SqliteGuid(Guid? value) =>
         (object?)value?.ToString("D").ToUpperInvariant() ?? DBNull.Value;
 
-    private async Task<Pseudonym?> UpsertAsync(PseudonymContext context, Pseudonym pseudonym)
+    private async Task<Pseudonym?> UpsertAsync(
+        PseudonymContext context,
+        Pseudonym pseudonym,
+        long? createdById
+    )
     {
         var upsertCommand = context.Database.IsNpgsql()
             ? PostgreSQLInsertCommand
@@ -120,7 +124,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                         pseudonym.PseudonymValue,
                         pseudonym.SequenceNumber,
                         (object?)pseudonym.AppendRequestId ?? DBNull.Value,
-                        (object?)pseudonym.CreatedById ?? DBNull.Value,
+                        (object?)createdById ?? DBNull.Value,
                     ]
                     :
                     [
@@ -129,7 +133,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                         pseudonym.PseudonymValue,
                         pseudonym.SequenceNumber,
                         SqliteGuid(pseudonym.AppendRequestId),
-                        (object?)pseudonym.CreatedById ?? DBNull.Value,
+                        (object?)createdById ?? DBNull.Value,
                     ];
                 var pseudonyms = await context
                     .Pseudonyms.FromSqlRaw(upsertCommand, parameters)
@@ -151,6 +155,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     /// <inheritdoc/>
     public async Task<IReadOnlyList<Pseudonym>> CreateIfNotExistBatchAsync(
         IReadOnlyList<Pseudonym> pseudonyms,
+        long? createdById,
         CancellationToken cancellationToken
     )
     {
@@ -167,7 +172,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         {
             if (context.Database.IsNpgsql())
             {
-                var sql = BuildBatchUpsertSql(pseudonyms, out var parameters);
+                var sql = BuildBatchUpsertSql(pseudonyms, createdById, out var parameters);
                 upserted = await context
                     .Pseudonyms.FromSqlRaw(sql, parameters)
                     .AsNoTracking()
@@ -178,7 +183,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                 // SQLite is test-only (never production scale - see ListByNamespaceAsync above),
                 // so a plain loop over the already-proven single-row upsert is simpler than
                 // maintaining a second batched SQL dialect purely for test scaffolding.
-                upserted = await SequentialFallbackAsync(context, pseudonyms);
+                upserted = await SequentialFallbackAsync(context, pseudonyms, createdById);
             }
         }
         finally
@@ -202,7 +207,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                 )
             )
             {
-                var single = await UpsertAsync(context, missing);
+                var single = await UpsertAsync(context, missing, createdById);
                 if (single is not null)
                 {
                     upserted.Add(single);
@@ -215,13 +220,14 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
 
     private async Task<List<Pseudonym>> SequentialFallbackAsync(
         PseudonymContext context,
-        IReadOnlyList<Pseudonym> pseudonyms
+        IReadOnlyList<Pseudonym> pseudonyms,
+        long? createdById
     )
     {
         var results = new List<Pseudonym>(pseudonyms.Count);
         foreach (var pseudonym in pseudonyms)
         {
-            var single = await UpsertAsync(context, pseudonym);
+            var single = await UpsertAsync(context, pseudonym, createdById);
             if (single is not null)
             {
                 results.Add(single);
@@ -248,6 +254,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     // connection.
     internal static string BuildBatchUpsertSql(
         IReadOnlyList<Pseudonym> pseudonyms,
+        long? createdById,
         out object[] parameters
     )
     {
@@ -257,7 +264,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         // them for a single input row instead of exactly the one sequence number that row asked
         // for.
         return $"""
-            {BuildUpsertCte(pseudonyms, out parameters)}
+            {BuildUpsertCte(pseudonyms, createdById, out parameters)}
             SELECT *
             FROM inserted
             UNION
@@ -277,6 +284,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     /// </summary>
     private static string BuildUpsertCte(
         IReadOnlyList<Pseudonym> pseudonyms,
+        long? createdById,
         out object[] parameters,
         string inputFilter = ""
     )
@@ -288,19 +296,9 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         var withRequestIds = pseudonyms.Any(p => p.AppendRequestId is not null);
         var columnsPerRow = withRequestIds ? 5 : 4;
 
-        // Who stored the rows is the same for the whole statement - one call stores on behalf of
-        // one caller - so it travels as one parameter after the rows rather than as another column
+        // Who stored the rows travels as one parameter after them rather than as another column
         // per row, which would cut how many rows fit under Postgres' 65,535-parameter limit. Cast
         // explicitly, since a NULL parameter otherwise can't be typed.
-        var createdById = pseudonyms[0].CreatedById;
-        if (pseudonyms.Any(p => p.CreatedById != createdById))
-        {
-            throw new ArgumentException(
-                "Every pseudonym stored in one statement must have the same creator.",
-                nameof(pseudonyms)
-            );
-        }
-
         var createdByIdIndex = pseudonyms.Count * columnsPerRow;
 
         var values = new StringBuilder();
@@ -691,6 +689,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     public async Task<IReadOnlyList<Pseudonym>> CreateSetIfNotExistAsync(
         Namespace @namespace,
         IReadOnlyList<Pseudonym> candidates,
+        long? createdById,
         CancellationToken cancellationToken
     )
     {
@@ -718,6 +717,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                 .ToHashSet(StringComparer.Ordinal);
             await CreateIfNotExistBatchAsync(
                 [.. candidates.Where(c => !storedValues.Contains(c.PseudonymValue))],
+                createdById,
                 cancellationToken
             );
             return await FindAllByOriginalValueAsync(
@@ -727,7 +727,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
             );
         }
 
-        var sql = BuildSetUpsertSql(candidates, out var parameters);
+        var sql = BuildSetUpsertSql(candidates, createdById, out var parameters);
 
         List<Pseudonym> stored = [];
         for (var attempt = 0; attempt < MaxSetUpsertAttempts; attempt++)
@@ -798,6 +798,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     // verify it as a pure function.
     internal static string BuildSetUpsertSql(
         IReadOnlyList<Pseudonym> candidates,
+        long? createdById,
         out object[] parameters
     )
     {
@@ -815,7 +816,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
             """;
 
         return $$"""
-            {{BuildUpsertCte(candidates, out parameters, skipValuesAlreadyStored)}}
+            {{BuildUpsertCte(candidates, createdById, out parameters, skipValuesAlreadyStored)}}
             SELECT *
             FROM inserted
             UNION

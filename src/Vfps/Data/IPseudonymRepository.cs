@@ -20,8 +20,15 @@ public interface IPseudonymRepository
     /// trip didn't return a row for (expected to be rare: only a concurrent writer racing the same
     /// key at the same instant).
     /// </returns>
+    /// <param name="pseudonyms">The rows to store.</param>
+    /// <param name="createdById">
+    /// Stored as <see cref="Pseudonym.CreatedById"/> on every row this call inserts - rows already
+    /// there keep their own. Null for none.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the call.</param>
     Task<IReadOnlyList<Pseudonym>> CreateIfNotExistBatchAsync(
         IReadOnlyList<Pseudonym> pseudonyms,
+        long? createdById,
         CancellationToken cancellationToken
     );
 
@@ -97,9 +104,14 @@ public interface IPseudonymRepository
     /// racing the same key defeated every retry - either of which callers treat as a failed
     /// upsert.
     /// </returns>
+    /// <param name="namespace">The namespace the candidates belong to.</param>
+    /// <param name="candidates">One per sequence number to store.</param>
+    /// <param name="createdById">As for <see cref="CreateIfNotExistBatchAsync"/>.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
     Task<IReadOnlyList<Pseudonym>> CreateSetIfNotExistAsync(
         Namespace @namespace,
         IReadOnlyList<Pseudonym> candidates,
+        long? createdById,
         CancellationToken cancellationToken
     );
 

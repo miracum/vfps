@@ -80,7 +80,6 @@ public class PseudonymAppService(
     )
     {
         var @namespace = await GetNamespaceForWriteAsync(namespaceName, user, cancellationToken);
-        await principalDirectory.RecordAsync(user, cancellationToken);
 
         return await CreateTrustedAsync(
             @namespace,
@@ -154,7 +153,6 @@ public class PseudonymAppService(
     )
     {
         var @namespace = await GetNamespaceForWriteAsync(namespaceName, user, cancellationToken);
-        await principalDirectory.RecordAsync(user, cancellationToken);
 
         return await AppendTrustedAsync(
             @namespace,
@@ -230,7 +228,6 @@ public class PseudonymAppService(
                 ),
                 SequenceNumber = stored.Count == 0 ? 0 : stored.Max(p => p.SequenceNumber) + 1,
                 AppendRequestId = requestId,
-                CreatedById = createdById,
             };
 
             try
@@ -238,6 +235,7 @@ public class PseudonymAppService(
                 stored = await pseudonymRepository.CreateSetIfNotExistAsync(
                     @namespace,
                     [candidate],
+                    createdById,
                     cancellationToken
                 );
             }
@@ -407,14 +405,10 @@ public class PseudonymAppService(
         }
 
         var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
-        foreach (var candidate in candidates)
-        {
-            candidate.CreatedById = createdById;
-        }
-
         var stored = await pseudonymRepository.CreateSetIfNotExistAsync(
             @namespace,
             candidates,
+            createdById,
             cancellationToken
         );
 
@@ -667,13 +661,9 @@ public class PseudonymAppService(
         }
 
         var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
-        foreach (var candidate in distinctByKey.Values)
-        {
-            candidate.CreatedById = createdById;
-        }
-
         var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
             [.. distinctByKey.Values],
+            createdById,
             cancellationToken
         );
 
@@ -729,8 +719,6 @@ public class PseudonymAppService(
                 nameof(pseudonymValue)
             );
         }
-
-        await principalDirectory.RecordAsync(user, cancellationToken);
 
         var result = (
             await ImportTrustedBatchAsync(
@@ -949,13 +937,9 @@ public class PseudonymAppService(
                 creator,
                 cancellationToken
             );
-            foreach (var candidate in candidates)
-            {
-                candidate.CreatedById = createdById;
-            }
-
             var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
                 candidates,
+                createdById,
                 cancellationToken
             );
             var storedByKey = upserted.ToDictionary(

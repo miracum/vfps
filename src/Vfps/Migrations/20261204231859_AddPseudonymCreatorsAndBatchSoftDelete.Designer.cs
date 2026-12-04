@@ -12,8 +12,8 @@ using Vfps.Data;
 namespace Vfps.Migrations;
 
 [DbContext(typeof(PseudonymContext))]
-[Migration("20261204223842_AddBatchSoftDelete")]
-partial class AddBatchSoftDelete
+[Migration("20261204231859_AddPseudonymCreatorsAndBatchSoftDelete")]
+partial class AddPseudonymCreatorsAndBatchSoftDelete
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)

@@ -55,6 +55,7 @@ public class PseudonymRepositoryMetricsTests : ServiceTests.ServiceTestBase
                     PseudonymValue = "pb1",
                 },
             ],
+            null,
             CancellationToken.None
         );
 
@@ -80,8 +81,8 @@ public class PseudonymRepositoryMetricsTests : ServiceTests.ServiceTestBase
             PseudonymValue = "some-pseudonym",
         };
 
-        await sut.CreateIfNotExistBatchAsync([pseudonym], CancellationToken.None);
-        await sut.CreateIfNotExistBatchAsync([pseudonym], CancellationToken.None);
+        await sut.CreateIfNotExistBatchAsync([pseudonym], null, CancellationToken.None);
+        await sut.CreateIfNotExistBatchAsync([pseudonym], null, CancellationToken.None);
 
         var counts = await sut.CountAllGroupedByNamespaceAsync(CancellationToken.None);
 

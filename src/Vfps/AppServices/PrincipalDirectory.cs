@@ -64,6 +64,11 @@ public class PrincipalDirectory(IPrincipalRepository repository) : IPrincipalDir
         CancellationToken cancellationToken
     )
     {
+        if (creator.User is { } user)
+        {
+            await RecordAsync(user, cancellationToken);
+        }
+
         var key = (creator.Subject, creator.BatchId);
         if (creatorIdCache.TryGetValue(key, out var id))
         {

@@ -892,6 +892,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                         }
                 ),
             ],
+            null,
             CancellationToken.None
         );
 
@@ -1470,6 +1471,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 A.CallTo(() =>
                         repository.CreateIfNotExistBatchAsync(
                             A<IReadOnlyList<Data.Models.Pseudonym>>._,
+                            A<long?>._,
                             A<CancellationToken>._
                         )
                     )

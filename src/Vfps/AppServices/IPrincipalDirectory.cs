@@ -11,16 +11,17 @@ public interface IPrincipalDirectory
 {
     /// <summary>
     /// Remembers <paramref name="user"/>'s current display name under their subject. Called
-    /// wherever someone stores pseudonyms or starts a batch, so every creator that can appear in
-    /// the UI has a name on file. Cheap to call repeatedly: a name already recorded by this
+    /// wherever someone starts or deletes a batch, so the batch page can name them; storing
+    /// pseudonyms directly records it through <see cref="GetCreatorIdAsync"/>. Cheap to call repeatedly: a name already recorded by this
     /// process isn't written again.
     /// </summary>
     Task RecordAsync(ClaimsPrincipal user, CancellationToken cancellationToken);
 
     /// <summary>
     /// The id to store as <see cref="Data.Models.Pseudonym.CreatedById"/> for
-    /// <paramref name="creator"/>, created on first use. Cached for the life of the process, so a
-    /// batch or a caller pays for the lookup once rather than per write.
+    /// <paramref name="creator"/>, created on first use, recording the caller's name as
+    /// <see cref="RecordAsync"/> does if <paramref name="creator"/> carries one. Cached for the
+    /// life of the process, so a batch or a caller pays for the lookup once rather than per write.
     /// </summary>
     Task<long> GetCreatorIdAsync(PseudonymCreator creator, CancellationToken cancellationToken);
 
