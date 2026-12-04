@@ -947,6 +947,15 @@ select:not([multiple]) {
   white-space: nowrap;
 }
 
+.batch-actions-end {
+  margin-inline-start: auto;
+}
+
+.batch-action-cancel,
+.batch-action-cancel:hover {
+  color: var(--reveal);
+}
+
 /*
  * Below the width all five columns fit at, in German, each job is a stack of the same cells rather
  * than a table to scroll sideways: subject and status on top, then progress, then what can be done.

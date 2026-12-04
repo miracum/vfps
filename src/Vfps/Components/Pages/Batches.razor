@@ -741,24 +741,32 @@ else
                         <BbDataGridTemplateColumn Title="@Localizer["App.Common.Actions"]">
                             <ChildContent Context="j">
                                 <div class="batch-actions">
+                                    @* Icons with tooltips, one per action. The tooltip trigger is
+                                       the wrapper span, not AsChild (see the dashboard link), with
+                                       Focusable=false so the button stays the only tab stop. *@
                                     @if (
                                         j.Status is PseudonymizationJobStatus.AwaitingUpload
                                             or PseudonymizationJobStatus.Queued
                                             or PseudonymizationJobStatus.Running
                                     )
                                     {
-                                        <BbButton
-                                            Variant="ButtonVariant.Outline"
-                                            Size="ButtonSize.Small"
-                                            OnClick="() => CancelJobAsync(j.Id)"
-                                        >
-                                            @Localizer["App.Common.Cancel"]
-                                        </BbButton>
+                                        @* Amber, the warning color: it stops work in progress. *@
+                                        <BbTooltip>
+                                            <BbTooltipTrigger Focusable="false">
+                                                <BbButton
+                                                    Variant="ButtonVariant.Ghost"
+                                                    Size="ButtonSize.IconSmall"
+                                                    Class="batch-action-cancel"
+                                                    data-testid="cancelBatchButton"
+                                                    AriaLabel="@Localizer["App.Common.Cancel"]"
+                                                    OnClick="() => CancelJobAsync(j.Id)"
+                                                >
+                                                    <LucideIcon aria-hidden="true" Name="circle-stop" Size="16" />
+                                                </BbButton>
+                                            </BbTooltipTrigger>
+                                            <BbTooltipContent>@Localizer["App.Common.Cancel"]</BbTooltipContent>
+                                        </BbTooltip>
                                     }
-                                    @* Icons with tooltips, one per action, so a row's actions line
-                                       up the same however many it has. The tooltip trigger is the
-                                       wrapper span, not AsChild (see the dashboard link), with
-                                       Focusable=false so the button stays the only tab stop. *@
                                     @if (j.Status == PseudonymizationJobStatus.Completed)
                                     {
                                         <BbTooltip>
@@ -807,6 +815,7 @@ else
                                        finished batches: a running one has to be cancelled first. *@
                                     @if (IsFinished(j.Status))
                                     {
+                                        <span class="batch-actions-end">
                                         <BbTooltip>
                                             <BbTooltipTrigger Focusable="false">
                                                 <BbButton
@@ -821,6 +830,7 @@ else
                                             </BbTooltipTrigger>
                                             <BbTooltipContent>@Localizer["App.Batches.DeleteBatch"]</BbTooltipContent>
                                         </BbTooltip>
+                                        </span>
                                     }
                                 </div>
                             </ChildContent>
