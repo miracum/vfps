@@ -71,9 +71,9 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         WITH
             cte AS (
             INSERT INTO
-                pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number, append_request_id, created_by, created_by_batch_id, created_at, last_updated_at)
+                pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number, append_request_id, created_by_id, created_at, last_updated_at)
             VALUES
-                ({0}, {1}, {2}, {3}, {4}::uuid, {5}::text, {6}::uuid, NOW(), NOW()) ON CONFLICT (namespace_name, original_value, sequence_number)
+                ({0}, {1}, {2}, {3}, {4}::uuid, {5}::bigint, NOW(), NOW()) ON CONFLICT (namespace_name, original_value, sequence_number)
             DO NOTHING RETURNING *
             )
         SELECT *
@@ -86,8 +86,8 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
 
     private readonly string SqliteInsertCommand =
         @"
-        INSERT INTO pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number, append_request_id, created_by, created_by_batch_id, created_at, last_updated_at)
-        VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, time('now'), time('now'))
+        INSERT INTO pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number, append_request_id, created_by_id, created_at, last_updated_at)
+        VALUES ({0}, {1}, {2}, {3}, {4}, {5}, time('now'), time('now'))
         ON CONFLICT (namespace_name, original_value, sequence_number)
         DO UPDATE SET original_value=excluded.original_value
         WHERE original_value IS excluded.original_value
@@ -120,8 +120,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                         pseudonym.PseudonymValue,
                         pseudonym.SequenceNumber,
                         (object?)pseudonym.AppendRequestId ?? DBNull.Value,
-                        (object?)pseudonym.CreatedBy ?? DBNull.Value,
-                        (object?)pseudonym.CreatedByBatchId ?? DBNull.Value,
+                        (object?)pseudonym.CreatedById ?? DBNull.Value,
                     ]
                     :
                     [
@@ -130,8 +129,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                         pseudonym.PseudonymValue,
                         pseudonym.SequenceNumber,
                         SqliteGuid(pseudonym.AppendRequestId),
-                        (object?)pseudonym.CreatedBy ?? DBNull.Value,
-                        SqliteGuid(pseudonym.CreatedByBatchId),
+                        (object?)pseudonym.CreatedById ?? DBNull.Value,
                     ];
                 var pseudonyms = await context
                     .Pseudonyms.FromSqlRaw(upsertCommand, parameters)
@@ -291,17 +289,11 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         var columnsPerRow = withRequestIds ? 5 : 4;
 
         // Who stored the rows is the same for the whole statement - one call stores on behalf of
-        // one caller - so it travels as two parameters after the rows rather than as two more
-        // columns per row, which would cut how many rows fit under Postgres' 65,535-parameter
-        // limit. Cast explicitly, since a NULL parameter otherwise can't be typed.
-        var createdBy = pseudonyms[0].CreatedBy;
-        var createdByBatchId = pseudonyms[0].CreatedByBatchId;
-        if (
-            pseudonyms.Any(p =>
-                !string.Equals(p.CreatedBy, createdBy, StringComparison.Ordinal)
-                || p.CreatedByBatchId != createdByBatchId
-            )
-        )
+        // one caller - so it travels as one parameter after the rows rather than as another column
+        // per row, which would cut how many rows fit under Postgres' 65,535-parameter limit. Cast
+        // explicitly, since a NULL parameter otherwise can't be typed.
+        var createdById = pseudonyms[0].CreatedById;
+        if (pseudonyms.Any(p => p.CreatedById != createdById))
         {
             throw new ArgumentException(
                 "Every pseudonym stored in one statement must have the same creator.",
@@ -309,13 +301,11 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
             );
         }
 
-        var createdByIndex = pseudonyms.Count * columnsPerRow;
-        var createdByBatchIdIndex = createdByIndex + 1;
+        var createdByIdIndex = pseudonyms.Count * columnsPerRow;
 
         var values = new StringBuilder();
-        parameters = new object[pseudonyms.Count * columnsPerRow + 2];
-        parameters[createdByIndex] = (object?)createdBy ?? DBNull.Value;
-        parameters[createdByBatchIdIndex] = (object?)createdByBatchId ?? DBNull.Value;
+        parameters = new object[pseudonyms.Count * columnsPerRow + 1];
+        parameters[createdByIdIndex] = (object?)createdById ?? DBNull.Value;
         for (var i = 0; i < pseudonyms.Count; i++)
         {
             if (i > 0)
@@ -356,8 +346,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         }
 
         var requestIdColumn = withRequestIds ? ", append_request_id" : "";
-        var createdByParameter = "{" + createdByIndex + "}";
-        var createdByBatchIdParameter = "{" + createdByBatchIdIndex + "}";
+        var createdByIdParameter = "{" + createdByIdIndex + "}";
 
         return $"""
             WITH
@@ -366,8 +355,8 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                 ),
                 inserted AS (
                     INSERT INTO
-                        pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number{requestIdColumn}, created_by, created_by_batch_id, created_at, last_updated_at)
-                    SELECT namespace_name, original_value, pseudonym_value, sequence_number{requestIdColumn}, {createdByParameter}::text, {createdByBatchIdParameter}::uuid, NOW(), NOW()
+                        pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number{requestIdColumn}, created_by_id, created_at, last_updated_at)
+                    SELECT namespace_name, original_value, pseudonym_value, sequence_number{requestIdColumn}, {createdByIdParameter}::bigint, NOW(), NOW()
                     FROM input
                     {inputFilter}
                     ON CONFLICT (namespace_name, original_value, sequence_number) DO NOTHING

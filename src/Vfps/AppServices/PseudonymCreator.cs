@@ -4,8 +4,9 @@ using Vfps.Authorization;
 namespace Vfps.AppServices;
 
 /// <summary>
-/// Who a write stores pseudonyms on behalf of - what ends up in
-/// <see cref="Data.Models.Pseudonym.CreatedBy"/> and <see cref="Data.Models.Pseudonym.CreatedByBatchId"/>.
+/// Who a write stores pseudonyms on behalf of - recorded on them as
+/// <see cref="Data.Models.Pseudonym.CreatedById"/>, through
+/// <see cref="IPrincipalDirectory.GetCreatorIdAsync"/>.
 /// The Trusted methods of <see cref="IPseudonymAppService"/> take one explicitly, since they have
 /// no caller of their own to read it from.
 /// </summary>
@@ -19,12 +20,4 @@ public sealed record PseudonymCreator(string Subject, Guid? BatchId = null)
     /// <summary>A batch, on behalf of the user who started it.</summary>
     public static PseudonymCreator For(Data.Models.PseudonymizationJob job) =>
         new(job.CreatedBy, job.Id);
-
-    /// <summary>Stamps this creator onto a pseudonym about to be stored.</summary>
-    internal Data.Models.Pseudonym ApplyTo(Data.Models.Pseudonym pseudonym)
-    {
-        pseudonym.CreatedBy = Subject;
-        pseudonym.CreatedByBatchId = BatchId;
-        return pseudonym;
-    }
 }

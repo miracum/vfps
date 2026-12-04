@@ -477,7 +477,7 @@ public record PseudonymPageDto(
 /// <see cref="PseudonymSearchPageDto"/> has it set the same way.
 /// </summary>
 /// <remarks>
-/// <c>CreatedBy</c> is who stored the pseudonym (see <see cref="Pseudonym.CreatedBy"/>), as the
+/// <c>CreatedBy</c> is who stored the pseudonym (see <see cref="Pseudonym.CreatedById"/>), as the
 /// name on file for them (see <see cref="IPrincipalDirectory"/>), or their subject if there is
 /// none - null for a pseudonym stored before creators were recorded. <c>CreatedByBatchId</c> is
 /// the batch that stored it, if one did.

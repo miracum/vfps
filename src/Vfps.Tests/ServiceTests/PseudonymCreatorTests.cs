@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Vfps.Tests.ServiceTests;
 
 /// <summary>
-/// Who stored a pseudonym: <see cref="Data.Models.Pseudonym.CreatedBy"/> and
-/// <see cref="Data.Models.Pseudonym.CreatedByBatchId"/>, the names kept for them in
+/// Who stored a pseudonym: <see cref="Data.Models.Pseudonym.CreatedById"/> and the
+/// <see cref="Data.Models.Creator"/> it points at, the names kept in
 /// <see cref="Data.Models.Principal"/>, and how both reach the search results the UI shows.
 /// </summary>
 public class PseudonymCreatorTests : ServiceTestBase
@@ -32,6 +32,12 @@ public class PseudonymCreatorTests : ServiceTestBase
             .Pseudonyms.AsNoTracking()
             .Single(p => p.NamespaceName == namespaceName && p.OriginalValue == originalValue);
 
+    private Data.Models.Creator CreatorOf(string namespaceName, string originalValue) =>
+        CreatorWithId(StoredPseudonym(namespaceName, originalValue).CreatedById);
+
+    private Data.Models.Creator CreatorWithId(long? id) =>
+        InMemoryPseudonymContext.Creators.AsNoTracking().Single(c => c.Id == id);
+
     private Data.Models.Namespace Namespace(string name) =>
         InMemoryPseudonymContext.Namespaces.AsNoTracking().Single(n => n.Name == name);
 
@@ -48,9 +54,9 @@ public class PseudonymCreatorTests : ServiceTestBase
             CancellationToken.None
         );
 
-        var stored = StoredPseudonym("emptyNamespace", "value");
-        stored.CreatedBy.Should().Be("alice-sub");
-        stored.CreatedByBatchId.Should().BeNull();
+        var creator = CreatorOf("emptyNamespace", "value");
+        creator.Subject.Should().Be("alice-sub");
+        creator.BatchId.Should().BeNull();
         InMemoryPseudonymContext
             .Principals.AsNoTracking()
             .Single(p => p.Subject == "alice-sub")
@@ -78,8 +84,52 @@ public class PseudonymCreatorTests : ServiceTestBase
             CancellationToken.None
         );
 
-        StoredPseudonym("emptyNamespace", "value").CreatedBy.Should().Be("alice-sub");
+        CreatorOf("emptyNamespace", "value").Subject.Should().Be("alice-sub");
     }
+
+    [Fact]
+    public async Task CreateAsync_ByTheSameCallerTwice_ShouldShareOneCreator()
+    {
+        var sut = CreateSut();
+
+        await sut.CreateAsync("emptyNamespace", "a", 1, User("alice-sub"), CancellationToken.None);
+        await sut.CreateAsync("emptyNamespace", "b", 1, User("alice-sub"), CancellationToken.None);
+
+        StoredPseudonym("emptyNamespace", "a")
+            .CreatedById.Should()
+            .Be(StoredPseudonym("emptyNamespace", "b").CreatedById);
+        InMemoryPseudonymContext.Creators.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task CreateTrustedBatchAsync_ByTwoBatchesOfOneUser_ShouldKeepThemApart()
+    {
+        var sut = CreateSut();
+        var first = PseudonymCreator.For(Job("alice-sub"));
+        var second = PseudonymCreator.For(Job("alice-sub"));
+
+        await sut.CreateTrustedBatchAsync(
+            [(Namespace("emptyNamespace"), "a")],
+            first,
+            CancellationToken.None
+        );
+        await sut.CreateTrustedBatchAsync(
+            [(Namespace("emptyNamespace"), "b")],
+            second,
+            CancellationToken.None
+        );
+
+        CreatorOf("emptyNamespace", "a").BatchId.Should().Be(first.BatchId);
+        CreatorOf("emptyNamespace", "b").BatchId.Should().Be(second.BatchId);
+    }
+
+    private static Data.Models.PseudonymizationJob Job(string createdBy) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            CreatedBy = createdBy,
+            ColumnMappings = [],
+        };
 
     [Fact]
     public async Task AppendAsync_ShouldRecordTheCallerAsCreator()
@@ -94,7 +144,7 @@ public class PseudonymCreatorTests : ServiceTestBase
             CancellationToken.None
         );
 
-        appended.CreatedBy.Should().Be("alice-sub");
+        CreatorWithId(appended.CreatedById).Subject.Should().Be("alice-sub");
     }
 
     [Fact]
@@ -114,9 +164,9 @@ public class PseudonymCreatorTests : ServiceTestBase
             CancellationToken.None
         );
 
-        var stored = StoredPseudonym("emptyNamespace", "value");
-        stored.CreatedBy.Should().Be("alice-sub");
-        stored.CreatedByBatchId.Should().Be(job.Id);
+        var creator = CreatorOf("emptyNamespace", "value");
+        creator.Subject.Should().Be("alice-sub");
+        creator.BatchId.Should().Be(job.Id);
     }
 
     [Fact]
@@ -138,9 +188,9 @@ public class PseudonymCreatorTests : ServiceTestBase
         );
 
         results.Single().Outcome.Should().Be(PseudonymImportOutcome.Imported);
-        var stored = StoredPseudonym("emptyNamespace", "value");
-        stored.CreatedBy.Should().Be("alice-sub");
-        stored.CreatedByBatchId.Should().Be(job.Id);
+        var creator = CreatorOf("emptyNamespace", "value");
+        creator.Subject.Should().Be("alice-sub");
+        creator.BatchId.Should().Be(job.Id);
     }
 
     [Fact]
@@ -199,8 +249,11 @@ public class PseudonymCreatorTests : ServiceTestBase
 
         await directory.RecordAsync(User("alice-sub", "alice.renamed"), CancellationToken.None);
 
-        var names = await directory.GetDisplayNamesAsync(["alice-sub"], CancellationToken.None);
-        names["alice-sub"].Should().Be("alice.renamed");
+        InMemoryPseudonymContext
+            .Principals.AsNoTracking()
+            .Single(p => p.Subject == "alice-sub")
+            .DisplayName.Should()
+            .Be("alice.renamed");
     }
 
     [Fact]

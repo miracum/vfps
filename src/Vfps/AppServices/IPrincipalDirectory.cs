@@ -3,8 +3,9 @@ using System.Security.Claims;
 namespace Vfps.AppServices;
 
 /// <summary>
-/// Maps the subjects recorded as creators (<see cref="Data.Models.Pseudonym.CreatedBy"/>) to names
-/// a person can read.
+/// Turns who is storing pseudonyms into the id recorded on them
+/// (<see cref="Data.Models.Pseudonym.CreatedById"/>), and that id back into something a person can
+/// read.
 /// </summary>
 public interface IPrincipalDirectory
 {
@@ -17,11 +18,21 @@ public interface IPrincipalDirectory
     Task RecordAsync(ClaimsPrincipal user, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The display name for each of <paramref name="subjects"/>; a subject with none on file maps
-    /// to itself.
+    /// The id to store as <see cref="Data.Models.Pseudonym.CreatedById"/> for
+    /// <paramref name="creator"/>, created on first use. Cached for the life of the process, so a
+    /// batch or a caller pays for the lookup once rather than per write.
     /// </summary>
-    Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(
-        IEnumerable<string> subjects,
+    Task<long> GetCreatorIdAsync(PseudonymCreator creator, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// How each of <paramref name="creatorIds"/> is shown: the display name on file for its
+    /// subject, or the subject itself if there is none, and its batch if it is one.
+    /// </summary>
+    Task<IReadOnlyDictionary<long, CreatorDisplay>> DescribeCreatorsAsync(
+        IEnumerable<long> creatorIds,
         CancellationToken cancellationToken
     );
 }
+
+/// <summary>A creator as the UI shows it - see <see cref="IPrincipalDirectory.DescribeCreatorsAsync"/>.</summary>
+public record CreatorDisplay(string Name, Guid? BatchId);

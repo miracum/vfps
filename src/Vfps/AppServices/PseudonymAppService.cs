@@ -216,21 +216,22 @@ public class PseudonymAppService(
             cancellationToken
         );
 
+        var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
+
         for (var attempt = 0; attempt < MaxAppendAttempts; attempt++)
         {
-            var candidate = creator.ApplyTo(
-                new Data.Models.Pseudonym
-                {
-                    NamespaceName = @namespace.Name,
-                    OriginalValue = originalValue,
-                    PseudonymValue = GenerateUniquePseudonymValue(
-                        @namespace,
-                        stored.Select(p => p.PseudonymValue).ToHashSet(StringComparer.Ordinal)
-                    ),
-                    SequenceNumber = stored.Count == 0 ? 0 : stored.Max(p => p.SequenceNumber) + 1,
-                    AppendRequestId = requestId,
-                }
-            );
+            var candidate = new Data.Models.Pseudonym
+            {
+                NamespaceName = @namespace.Name,
+                OriginalValue = originalValue,
+                PseudonymValue = GenerateUniquePseudonymValue(
+                    @namespace,
+                    stored.Select(p => p.PseudonymValue).ToHashSet(StringComparer.Ordinal)
+                ),
+                SequenceNumber = stored.Count == 0 ? 0 : stored.Max(p => p.SequenceNumber) + 1,
+                AppendRequestId = requestId,
+                CreatedById = createdById,
+            };
 
             try
             {
@@ -405,9 +406,10 @@ public class PseudonymAppService(
             }
         }
 
+        var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
         foreach (var candidate in candidates)
         {
-            creator.ApplyTo(candidate);
+            candidate.CreatedById = createdById;
         }
 
         var stored = await pseudonymRepository.CreateSetIfNotExistAsync(
@@ -664,8 +666,14 @@ public class PseudonymAppService(
             await GenerateDeferredAsync(deferred, distinctByKey, cancellationToken);
         }
 
+        var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
+        foreach (var candidate in distinctByKey.Values)
+        {
+            candidate.CreatedById = createdById;
+        }
+
         var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
-            [.. distinctByKey.Values.Select(creator.ApplyTo)],
+            [.. distinctByKey.Values],
             cancellationToken
         );
 
@@ -925,20 +933,27 @@ public class PseudonymAppService(
             nextSequenceByOriginal[originalValue] = nextSequence + 1;
             candidateEntryIndexes.Add(i);
             candidates.Add(
-                creator.ApplyTo(
-                    new Data.Models.Pseudonym
-                    {
-                        NamespaceName = @namespace.Name,
-                        OriginalValue = originalValue,
-                        PseudonymValue = pseudonymValue,
-                        SequenceNumber = nextSequence,
-                    }
-                )
+                new Data.Models.Pseudonym
+                {
+                    NamespaceName = @namespace.Name,
+                    OriginalValue = originalValue,
+                    PseudonymValue = pseudonymValue,
+                    SequenceNumber = nextSequence,
+                }
             );
         }
 
         if (candidates.Count > 0)
         {
+            var createdById = await principalDirectory.GetCreatorIdAsync(
+                creator,
+                cancellationToken
+            );
+            foreach (var candidate in candidates)
+            {
+                candidate.CreatedById = createdById;
+            }
+
             var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
                 candidates,
                 cancellationToken
@@ -1086,21 +1101,25 @@ public class PseudonymAppService(
         );
 
         // One lookup for the whole page: a page rarely holds more than a couple of creators.
-        var displayNames = await principalDirectory.GetDisplayNamesAsync(
-            pseudonyms.Select(p => p.CreatedBy).OfType<string>(),
+        var creators = await principalDirectory.DescribeCreatorsAsync(
+            pseudonyms.Select(p => p.CreatedById).OfType<long>(),
             cancellationToken
         );
 
         var items = pseudonyms
-            .Select(p => new PseudonymSearchItemDto(
-                p.NamespaceName,
-                p.PseudonymValue,
-                canRevealOriginalValues ? p.OriginalValue : null,
-                p.CreatedAt,
-                p.LastUpdatedAt,
-                p.CreatedBy is { } subject ? displayNames[subject] : null,
-                p.CreatedByBatchId
-            ))
+            .Select(p =>
+            {
+                var createdBy = p.CreatedById is { } id ? creators.GetValueOrDefault(id) : null;
+                return new PseudonymSearchItemDto(
+                    p.NamespaceName,
+                    p.PseudonymValue,
+                    canRevealOriginalValues ? p.OriginalValue : null,
+                    p.CreatedAt,
+                    p.LastUpdatedAt,
+                    createdBy?.Name,
+                    createdBy?.BatchId
+                );
+            })
             .ToList();
 
         return new PseudonymSearchPageDto(items, totalCount);

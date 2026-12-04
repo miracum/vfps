@@ -4,7 +4,7 @@ namespace Vfps.Data.Models;
 
 /// <summary>
 /// The readable name last seen for an authenticated subject - what lets the UI show who stored a
-/// pseudonym (<see cref="Pseudonym.CreatedBy"/>) instead of an IdP's opaque <c>sub</c>.
+/// pseudonym (<see cref="Creator.Subject"/>) instead of an IdP's opaque <c>sub</c>.
 /// </summary>
 /// <remarks>
 /// A lookup table rather than a name copied onto every pseudonym: the pseudonyms table is by far

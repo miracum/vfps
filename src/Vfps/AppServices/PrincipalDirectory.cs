@@ -15,6 +15,8 @@ public class PrincipalDirectory(IPrincipalRepository repository) : IPrincipalDir
 
     private readonly ConcurrentDictionary<string, string> recorded = new(StringComparer.Ordinal);
 
+    private readonly ConcurrentDictionary<(string Subject, Guid? BatchId), long> creatorIds = new();
+
     /// <summary>
     /// The name shown for <paramref name="user"/>: <c>preferred_username</c> (also what the
     /// OIDC and bearer handlers use as the name claim), then <c>name</c>, then a verified email
@@ -56,18 +58,48 @@ public class PrincipalDirectory(IPrincipalRepository repository) : IPrincipalDir
     }
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(
-        IEnumerable<string> subjects,
+    public async Task<long> GetCreatorIdAsync(
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
-        var distinct = subjects.ToHashSet(StringComparer.Ordinal);
-        var stored = await repository.GetDisplayNamesAsync(distinct, cancellationToken);
+        var key = (creator.Subject, creator.BatchId);
+        if (creatorIds.TryGetValue(key, out var id))
+        {
+            return id;
+        }
 
-        return distinct.ToDictionary(
-            subject => subject,
-            subject => stored.GetValueOrDefault(subject, subject),
-            StringComparer.Ordinal
+        id = await repository.GetOrCreateCreatorIdAsync(
+            creator.Subject,
+            creator.BatchId,
+            cancellationToken
+        );
+
+        // Same bound as the name memo: a creator per batch means this one grows with every batch
+        // run, so it can reach the cap in a long-lived process where the other never would.
+        if (creatorIds.Count >= MaxRecorded)
+        {
+            creatorIds.Clear();
+        }
+
+        creatorIds[key] = id;
+        return id;
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyDictionary<long, CreatorDisplay>> DescribeCreatorsAsync(
+        IEnumerable<long> creatorIds,
+        CancellationToken cancellationToken
+    )
+    {
+        var described = await repository.DescribeCreatorsAsync(
+            creatorIds.ToHashSet(),
+            cancellationToken
+        );
+
+        return described.ToDictionary(
+            c => c.Key,
+            c => new CreatorDisplay(c.Value.DisplayName ?? c.Value.Subject, c.Value.BatchId)
         );
     }
 
