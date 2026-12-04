@@ -145,4 +145,55 @@ public class BatchesTests(PlaywrightFixture fixture) : VfpsPageTestBase(fixture)
             File.Delete(csvPath);
         }
     }
+
+    [Fact]
+    [Trait("Category", "RequiresS3")]
+    public async Task DeletingABatch_HidesItFromTheList_ButKeepsItsPage()
+    {
+        var namespaceName = $"e2e-delete-{UniqueSuffix()}";
+        var csvPath = Path.Join(Path.GetTempPath(), $"vfps-e2e-{UniqueSuffix()}.csv");
+        await File.WriteAllTextAsync(
+            csvPath,
+            "patient_id\nnot-in-the-namespace\n",
+            TestContext.Current.CancellationToken
+        );
+        try
+        {
+            await CreateNamespaceAsync(namespaceName);
+
+            // A batch that fails fast, the same way as the test above - all this one needs is a
+            // finished batch.
+            await GotoAsync("/ui/batches?new=1");
+            await Page.SelectOptionAsync("#pseudonymizeMode", "FailIfMissing");
+            await Page.SetInputFilesAsync("#csvFileInput", csvPath);
+            await Page.Locator("select[id^=sourceColumn-]").SelectOptionAsync("patient_id");
+            await Page.Locator("[id^=namespace-]").SelectOptionAsync(namespaceName);
+            await Page.ClickAsync("#submitBatchButton");
+
+            var row = Page.Locator("tr")
+                .Filter(new LocatorFilterOptions { HasText = Path.GetFileName(csvPath) })
+                .First;
+            await Expect(row).ToContainTextAsync("Failed", new() { Timeout = 60_000 });
+            var batchPage = await row.GetByRole(
+                    AriaRole.Link,
+                    new() { Name = Path.GetFileName(csvPath) }
+                )
+                .GetAttributeAsync("href");
+
+            await row.GetByTestId("deleteBatchButton").ClickAsync();
+            await Page.ClickAsync("#confirmDeleteBatchButton");
+
+            await Expect(row).ToHaveCountAsync(0);
+
+            await GotoAsync(batchPage!);
+            await Expect(Page.GetByTestId("batch-deleted")).ToBeVisibleAsync();
+            await Expect(Page.GetByTestId("batch-summary"))
+                .ToContainTextAsync(Path.GetFileName(csvPath));
+            await Expect(Page.Locator("#downloadBatchButton")).ToHaveCountAsync(0);
+        }
+        finally
+        {
+            File.Delete(csvPath);
+        }
+    }
 }

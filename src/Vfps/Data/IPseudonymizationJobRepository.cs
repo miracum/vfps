@@ -167,17 +167,27 @@ public interface IPseudonymizationJobRepository
     /// Deletes every job in a terminal state (Completed, Failed, Cancelled, Stalled) - Running/Queued/
     /// AwaitingUpload jobs are never touched, so an in-progress job can't be deleted out from
     /// under its own runner. Scoped to <paramref name="createdBy"/>, or every such job when null
-    /// (admin callers - see <see cref="AppServices.IPseudonymizationJobAppService"/>). Returns the
-    /// number of jobs deleted.
+    /// (admin callers - see <see cref="AppServices.IPseudonymizationJobAppService"/>).
+    /// A soft delete (see <see cref="PseudonymizationJob.DeletedAt"/>): marks the jobs deleted by
+    /// <paramref name="deletedBy"/> and clears their error messages. Returns how many it deleted.
     /// </summary>
-    Task<int> DeleteFinishedAsync(string? createdBy, CancellationToken cancellationToken);
+    Task<int> DeleteFinishedAsync(
+        string? createdBy,
+        string deletedBy,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
-    /// Deletes the job <paramref name="id"/> if, and only if, it is in a terminal state - the
-    /// single-job counterpart of <see cref="DeleteFinishedAsync"/>, conditional inside the DELETE
-    /// itself for the same reason the Mark* transitions are. Returns whether a row was deleted.
+    /// Deletes the job <paramref name="id"/> if, and only if, it is in a terminal state and not
+    /// deleted already - the single-job counterpart of <see cref="DeleteFinishedAsync"/>,
+    /// conditional inside the UPDATE itself for the same reason the Mark* transitions are.
+    /// Returns whether it was deleted.
     /// </summary>
-    Task<bool> DeleteIfFinishedAsync(Guid id, CancellationToken cancellationToken);
+    Task<bool> DeleteIfFinishedAsync(
+        Guid id,
+        string deletedBy,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// How many jobs are in each status, and since when the longest-queued one has been waiting -

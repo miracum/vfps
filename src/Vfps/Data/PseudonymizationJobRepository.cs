@@ -36,7 +36,7 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
     )
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var query = context.PseudonymizationJobs.AsNoTracking();
+        var query = context.PseudonymizationJobs.AsNoTracking().Where(j => j.DeletedAt == null);
         if (createdBy is not null)
         {
             query = query.Where(j => j.CreatedBy == createdBy);
@@ -54,7 +54,7 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
     )
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var query = context.PseudonymizationJobs.AsNoTracking();
+        var query = context.PseudonymizationJobs.AsNoTracking().Where(j => j.DeletedAt == null);
         if (createdBy is not null)
         {
             query = query.Where(j => j.CreatedBy == createdBy);
@@ -352,45 +352,66 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
         return rowsAffected > 0;
     }
 
+    private static readonly PseudonymizationJobStatus[] FinishedStatuses =
+    [
+        PseudonymizationJobStatus.Completed,
+        PseudonymizationJobStatus.Failed,
+        PseudonymizationJobStatus.Cancelled,
+        PseudonymizationJobStatus.Stalled,
+    ];
+
     /// <inheritdoc/>
     public async Task<int> DeleteFinishedAsync(
         string? createdBy,
+        string deletedBy,
         CancellationToken cancellationToken
     )
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var query = context.PseudonymizationJobs.Where(j =>
-            j.Status == PseudonymizationJobStatus.Completed
-            || j.Status == PseudonymizationJobStatus.Failed
-            || j.Status == PseudonymizationJobStatus.Cancelled
-            || j.Status == PseudonymizationJobStatus.Stalled
-        );
-
+        IQueryable<PseudonymizationJob> query = context.PseudonymizationJobs;
         if (createdBy is not null)
         {
             query = query.Where(j => j.CreatedBy == createdBy);
         }
 
-        return await query.ExecuteDeleteAsync(cancellationToken);
+        return await MarkDeletedAsync(query, deletedBy, cancellationToken);
     }
 
     /// <inheritdoc/>
-    public async Task<bool> DeleteIfFinishedAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<bool> DeleteIfFinishedAsync(
+        Guid id,
+        string deletedBy,
+        CancellationToken cancellationToken
+    )
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var deleted = await context
-            .PseudonymizationJobs.Where(j =>
-                j.Id == id
-                && (
-                    j.Status == PseudonymizationJobStatus.Completed
-                    || j.Status == PseudonymizationJobStatus.Failed
-                    || j.Status == PseudonymizationJobStatus.Cancelled
-                    || j.Status == PseudonymizationJobStatus.Stalled
-                )
-            )
-            .ExecuteDeleteAsync(cancellationToken);
+        return await MarkDeletedAsync(
+                context.PseudonymizationJobs.Where(j => j.Id == id),
+                deletedBy,
+                cancellationToken
+            ) > 0;
+    }
 
-        return deleted > 0;
+    // The one UPDATE both deletes go through, re-checking "finished and not deleted yet" inside
+    // it rather than trusting the caller's earlier read.
+    private static Task<int> MarkDeletedAsync(
+        IQueryable<PseudonymizationJob> jobs,
+        string deletedBy,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = DateTimeOffset.UtcNow;
+        return jobs.Where(j => j.DeletedAt == null && FinishedStatuses.Contains(j.Status))
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(j => j.DeletedAt, now)
+                        .SetProperty(j => j.DeletedBy, deletedBy)
+                        // Can quote the input that made the batch fail; the record that stays
+                        // behind is about the batch, not its data.
+                        .SetProperty(j => j.ErrorMessage, (string?)null)
+                        .SetProperty(j => j.LastUpdatedAt, now),
+                cancellationToken
+            );
     }
 
     /// <inheritdoc/>
@@ -399,8 +420,11 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
     )
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        // Deleted batches are left out, as they were when deleting removed the row: these
+        // gauges describe the batches people can still see.
         var counts = await context
-            .PseudonymizationJobs.GroupBy(j => j.Status)
+            .PseudonymizationJobs.Where(j => j.DeletedAt == null)
+            .GroupBy(j => j.Status)
             .Select(g => new { Status = g.Key, Count = g.LongCount() })
             .ToDictionaryAsync(g => g.Status, g => g.Count, cancellationToken);
 

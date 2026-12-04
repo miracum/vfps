@@ -546,8 +546,13 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
         );
 
         deletedCount.Should().Be(1);
-        (await repository.FindAsync(aliceJob.Id, CancellationToken.None)).Should().BeNull();
-        (await repository.FindAsync(bobJob.Id, CancellationToken.None)).Should().NotBeNull();
+        // Soft deletes: the rows stay, marked deleted.
+        (await repository.FindAsync(aliceJob.Id, CancellationToken.None))!
+            .DeletedAt.Should()
+            .NotBeNull();
+        (await repository.FindAsync(bobJob.Id, CancellationToken.None))!
+            .DeletedAt.Should()
+            .BeNull();
     }
 
     [Fact]
@@ -591,8 +596,12 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
         );
 
         deletedCount.Should().Be(2);
-        (await repository.FindAsync(aliceJob.Id, CancellationToken.None)).Should().BeNull();
-        (await repository.FindAsync(bobJob.Id, CancellationToken.None)).Should().BeNull();
+        (await repository.FindAsync(aliceJob.Id, CancellationToken.None))!
+            .DeletedAt.Should()
+            .NotBeNull();
+        (await repository.FindAsync(bobJob.Id, CancellationToken.None))!
+            .DeletedAt.Should()
+            .NotBeNull();
     }
 
     [Fact]

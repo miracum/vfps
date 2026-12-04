@@ -1270,6 +1270,9 @@
   <data name="App.MainLayout.AccountMenu" xml:space="preserve">
     <value>Account menu</value>
   </data>
+  <data name="App.Common.No" xml:space="preserve">
+    <value>No</value>
+  </data>
   <data name="App.Common.Yes" xml:space="preserve">
     <value>Yes</value>
   </data>
@@ -1278,5 +1281,80 @@
   </data>
   <data name="App.Batches.DownloadFailed" xml:space="preserve">
     <value>The download could not be opened. Try again.</value>
+  </data>
+  <data name="App.BatchPage.PageTitle" xml:space="preserve">
+    <value>Batch {0}</value>
+  </data>
+  <data name="App.BatchPage.Heading" xml:space="preserve">
+    <value>Batch: {0}</value>
+  </data>
+  <data name="App.BatchPage.BackToBatches" xml:space="preserve">
+    <value>Back to CSV processing</value>
+  </data>
+  <data name="App.BatchPage.LoadErrorTitle" xml:space="preserve">
+    <value>This batch can’t be shown</value>
+  </data>
+  <data name="App.BatchPage.NotFound" xml:space="preserve">
+    <value>There is no batch with this id.</value>
+  </data>
+  <data name="App.BatchPage.Unavailable" xml:space="preserve">
+    <value>CSV processing isn’t enabled on this deployment.</value>
+  </data>
+  <data name="App.BatchPage.DeletedTitle" xml:space="preserve">
+    <value>This batch was cleared</value>
+  </data>
+  <data name="App.BatchPage.DeletedBody" xml:space="preserve">
+    <value>Cleared on {0} by {1}. Its files can no longer be downloaded.</value>
+  </data>
+  <data name="App.BatchPage.Namespaces" xml:space="preserve">
+    <value>Namespaces</value>
+  </data>
+  <data name="App.BatchPage.NamespacesFromColumn" xml:space="preserve">
+    <value>Named in the file, row by row</value>
+  </data>
+  <data name="App.BatchPage.StartedBy" xml:space="preserve">
+    <value>Started by</value>
+  </data>
+  <data name="App.BatchPage.LastUpdated" xml:space="preserve">
+    <value>Last updated</value>
+  </data>
+  <data name="App.BatchPage.Rows" xml:space="preserve">
+    <value>Rows processed</value>
+  </data>
+  <data name="App.BatchPage.Id" xml:space="preserve">
+    <value>Batch id</value>
+  </data>
+  <data name="App.BatchPage.DetailsTitle" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="App.BatchPage.FailureReason" xml:space="preserve">
+    <value>Why it didn’t complete</value>
+  </data>
+  <data name="App.BatchPage.BadDataRows" xml:space="preserve">
+    <value>Unreadable rows</value>
+  </data>
+  <data name="App.BatchPage.MissingValues" xml:space="preserve">
+    <value>Empty cells</value>
+  </data>
+  <data name="App.BatchPage.UnresolvedValues" xml:space="preserve">
+    <value>Values without a pseudonym</value>
+  </data>
+  <data name="App.BatchPage.MappedTo" xml:space="preserve">
+    <value>written to</value>
+  </data>
+  <data name="App.BatchPage.InPlace" xml:space="preserve">
+    <value>in place</value>
+  </data>
+  <data name="App.BatchPage.SummaryOnly" xml:space="preserve">
+    <value>This is a summary: you can read a namespace this batch worked on. Its details are only shown to whoever started it, and to admins.</value>
+  </data>
+  <data name="App.Batches.DeleteBatch" xml:space="preserve">
+    <value>Clear batch</value>
+  </data>
+  <data name="App.Batches.DeleteBatchConfirmTitle" xml:space="preserve">
+    <value>Clear this batch?</value>
+  </data>
+  <data name="App.Batches.DeleteBatchConfirmBody" xml:space="preserve">
+    <value>“{0}” disappears from this list and its output can no longer be downloaded. Pseudonyms it stored are kept, and its page stays readable as a record of where they came from.</value>
   </data>
 </root>

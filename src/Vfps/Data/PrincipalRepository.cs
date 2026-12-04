@@ -55,6 +55,24 @@ public class PrincipalRepository(IDbContextFactory<PseudonymContext> contextFact
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(
+        IReadOnlyCollection<string> subjects,
+        CancellationToken cancellationToken
+    )
+    {
+        if (subjects.Count == 0)
+        {
+            return new Dictionary<string, string>();
+        }
+
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context
+            .Principals.AsNoTracking()
+            .Where(p => subjects.Contains(p.Subject))
+            .ToDictionaryAsync(p => p.Subject, p => p.DisplayName, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<long> GetOrCreateCreatorIdAsync(
         string subject,
         Guid? batchId,

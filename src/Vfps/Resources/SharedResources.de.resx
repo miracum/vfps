@@ -329,7 +329,7 @@
     <value>Abbrechen</value>
   </data>
   <data name="App.Common.Clear" xml:space="preserve">
-    <value>Löschen</value>
+    <value>Entfernen</value>
   </data>
   <data name="App.Common.Create" xml:space="preserve">
     <value>Erstellen</value>
@@ -353,13 +353,13 @@
     <value>Fehlerhaftes CSV, etwa ein nicht maskiertes Anführungszeichen. Die betroffenen Werte blieben unverändert.</value>
   </data>
   <data name="App.Batches.ClearFinishedBatches" xml:space="preserve">
-    <value>Abgeschlossene Batches löschen</value>
+    <value>Abgeschlossene Batches entfernen</value>
   </data>
   <data name="App.Batches.ClearFinishedBatchesConfirmBody" xml:space="preserve">
     <value>Entfernt alle unten angezeigten abgeschlossenen, fehlgeschlagenen und abgebrochenen Batches aus der Liste. Dies kann nicht rückgängig gemacht werden. Ihre Dateien werden nach der üblichen Aufbewahrungsfrist gelöscht.</value>
   </data>
   <data name="App.Batches.ClearFinishedBatchesConfirmTitle" xml:space="preserve">
-    <value>Abgeschlossene Batches löschen?</value>
+    <value>Abgeschlossene Batches entfernen?</value>
   </data>
   <data name="App.Batches.ColumnMappings" xml:space="preserve">
     <value>Spaltenzuordnungen</value>
@@ -1270,6 +1270,9 @@
   <data name="App.MainLayout.AccountMenu" xml:space="preserve">
     <value>Kontomenü</value>
   </data>
+  <data name="App.Common.No" xml:space="preserve">
+    <value>Nein</value>
+  </data>
   <data name="App.Common.Yes" xml:space="preserve">
     <value>Ja</value>
   </data>
@@ -1278,5 +1281,80 @@
   </data>
   <data name="App.Batches.DownloadFailed" xml:space="preserve">
     <value>Der Download konnte nicht geöffnet werden. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="App.BatchPage.PageTitle" xml:space="preserve">
+    <value>Batch {0}</value>
+  </data>
+  <data name="App.BatchPage.Heading" xml:space="preserve">
+    <value>Batch: {0}</value>
+  </data>
+  <data name="App.BatchPage.BackToBatches" xml:space="preserve">
+    <value>Zurück zur CSV-Verarbeitung</value>
+  </data>
+  <data name="App.BatchPage.LoadErrorTitle" xml:space="preserve">
+    <value>Dieser Batch kann nicht angezeigt werden</value>
+  </data>
+  <data name="App.BatchPage.NotFound" xml:space="preserve">
+    <value>Es gibt keinen Batch mit dieser ID.</value>
+  </data>
+  <data name="App.BatchPage.Unavailable" xml:space="preserve">
+    <value>Die CSV-Verarbeitung ist in dieser Installation nicht aktiviert.</value>
+  </data>
+  <data name="App.BatchPage.DeletedTitle" xml:space="preserve">
+    <value>Dieser Batch wurde entfernt</value>
+  </data>
+  <data name="App.BatchPage.DeletedBody" xml:space="preserve">
+    <value>Entfernt am {0} von {1}. Seine Dateien können nicht mehr heruntergeladen werden.</value>
+  </data>
+  <data name="App.BatchPage.Namespaces" xml:space="preserve">
+    <value>Namespaces</value>
+  </data>
+  <data name="App.BatchPage.NamespacesFromColumn" xml:space="preserve">
+    <value>In der Datei angegeben, Zeile für Zeile</value>
+  </data>
+  <data name="App.BatchPage.StartedBy" xml:space="preserve">
+    <value>Gestartet von</value>
+  </data>
+  <data name="App.BatchPage.LastUpdated" xml:space="preserve">
+    <value>Zuletzt aktualisiert</value>
+  </data>
+  <data name="App.BatchPage.Rows" xml:space="preserve">
+    <value>Verarbeitete Zeilen</value>
+  </data>
+  <data name="App.BatchPage.Id" xml:space="preserve">
+    <value>Batch-ID</value>
+  </data>
+  <data name="App.BatchPage.DetailsTitle" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="App.BatchPage.FailureReason" xml:space="preserve">
+    <value>Warum er nicht abgeschlossen wurde</value>
+  </data>
+  <data name="App.BatchPage.BadDataRows" xml:space="preserve">
+    <value>Nicht lesbare Zeilen</value>
+  </data>
+  <data name="App.BatchPage.MissingValues" xml:space="preserve">
+    <value>Leere Zellen</value>
+  </data>
+  <data name="App.BatchPage.UnresolvedValues" xml:space="preserve">
+    <value>Werte ohne Pseudonym</value>
+  </data>
+  <data name="App.BatchPage.MappedTo" xml:space="preserve">
+    <value>geschrieben nach</value>
+  </data>
+  <data name="App.BatchPage.InPlace" xml:space="preserve">
+    <value>direkt ersetzt</value>
+  </data>
+  <data name="App.BatchPage.SummaryOnly" xml:space="preserve">
+    <value>Dies ist eine Zusammenfassung: Sie können einen Namespace lesen, mit dem dieser Batch gearbeitet hat. Die Details sehen nur die Person, die ihn gestartet hat, und Admins.</value>
+  </data>
+  <data name="App.Batches.DeleteBatch" xml:space="preserve">
+    <value>Batch entfernen</value>
+  </data>
+  <data name="App.Batches.DeleteBatchConfirmTitle" xml:space="preserve">
+    <value>Diesen Batch entfernen?</value>
+  </data>
+  <data name="App.Batches.DeleteBatchConfirmBody" xml:space="preserve">
+    <value>„{0}“ verschwindet aus dieser Liste und seine Ausgabe kann nicht mehr heruntergeladen werden. Von ihm gespeicherte Pseudonyme bleiben erhalten, und seine Seite bleibt als Nachweis ihrer Herkunft lesbar.</value>
   </data>
 </root>

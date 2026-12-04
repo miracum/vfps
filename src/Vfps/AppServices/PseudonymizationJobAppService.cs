@@ -573,7 +573,13 @@ public class PseudonymizationJobAppService(
     )
     {
         var createdBy = permissionChecker.IsAdmin(user) ? null : user.GetSubject();
-        return await jobRepository.DeleteFinishedAsync(createdBy, cancellationToken);
+        // So the batch page can name who deleted them.
+        await principalDirectory.RecordAsync(user, cancellationToken);
+        return await jobRepository.DeleteFinishedAsync(
+            createdBy,
+            user.GetSubject(),
+            cancellationToken
+        );
     }
 
     /// <inheritdoc/>
@@ -586,10 +592,11 @@ public class PseudonymizationJobAppService(
         // Ownership only, no namespace re-check - the same as CancelAsync and ClearFinishedAsync:
         // removing your own job's row reveals and grants nothing.
         await GetOwnedJobAsync(jobId, user, cancellationToken);
+        await principalDirectory.RecordAsync(user, cancellationToken);
 
-        // Decided by the DELETE's own predicate, not by the status just read: the job may have
+        // Decided by the UPDATE's own predicate, not by the status just read: the job may have
         // been queued or finished in between.
-        if (!await jobRepository.DeleteIfFinishedAsync(jobId, cancellationToken))
+        if (!await jobRepository.DeleteIfFinishedAsync(jobId, user.GetSubject(), cancellationToken))
         {
             throw new PseudonymizationJobStateException(
                 "Only a finished batch can be deleted - cancel it first."
@@ -683,10 +690,14 @@ public class PseudonymizationJobAppService(
         CancellationToken cancellationToken
     )
     {
-        var job =
-            await jobRepository.FindAsync(jobId, cancellationToken)
-            ?? throw new PseudonymizationJobNotFoundException(jobId);
-        if (job.CreatedBy != user.GetSubject() && !permissionChecker.IsAdmin(user))
+        // A deleted job is gone as far as everything but GetDetailsAsync is concerned.
+        var job = await jobRepository.FindAsync(jobId, cancellationToken);
+        if (job is null || job.DeletedAt is not null)
+        {
+            throw new PseudonymizationJobNotFoundException(jobId);
+        }
+
+        if (!IsOwnedBy(job, user))
         {
             throw new ForbiddenException(
                 "Only the batch's creator, or an admin, can access this batch."
@@ -694,5 +705,68 @@ public class PseudonymizationJobAppService(
         }
 
         return job;
+    }
+
+    private bool IsOwnedBy(PseudonymizationJob job, ClaimsPrincipal user) =>
+        job.CreatedBy == user.GetSubject() || permissionChecker.IsAdmin(user);
+
+    /// <inheritdoc/>
+    public async Task<BatchDetails> GetDetailsAsync(
+        Guid jobId,
+        ClaimsPrincipal user,
+        CancellationToken cancellationToken
+    )
+    {
+        var job =
+            await jobRepository.FindAsync(jobId, cancellationToken)
+            ?? throw new PseudonymizationJobNotFoundException(jobId);
+
+        var namespaces = job
+            .ColumnMappings.Select(m => m.Namespace)
+            .Where(n => !string.IsNullOrEmpty(n))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        // No namespace re-check for the creator or an admin, unlike GetAsync: this is a record
+        // of what the batch was, not access to its data - downloading the output still goes
+        // through GetDownloadUrlAsync and its own check.
+        var isOwner = IsOwnedBy(job, user);
+        if (!isOwner)
+        {
+            var permissions = await permissionChecker.ResolveAsync(user, cancellationToken);
+            var takesNamespacesFromAColumn = job.ColumnMappings.Any(m =>
+                !string.IsNullOrEmpty(m.NamespaceColumn)
+            );
+            var maySeeSummary = takesNamespacesFromAColumn
+                ? permissions.HasReadAccessToAllNamespaces
+                : namespaces.Any(permissions.HasReadAccess);
+            if (!maySeeSummary)
+            {
+                throw new ForbiddenException(
+                    "Read access to a namespace this batch worked on is required."
+                );
+            }
+        }
+
+        var names = await principalDirectory.DescribeSubjectsAsync(
+            job.DeletedBy is null ? [job.CreatedBy] : [job.CreatedBy, job.DeletedBy],
+            cancellationToken
+        );
+
+        return new BatchDetails(
+            job.Id,
+            job.Direction,
+            job.Status,
+            job.OriginalFileName,
+            namespaces,
+            job.RowsProcessed,
+            job.CreatedAt,
+            job.LastUpdatedAt,
+            names[job.CreatedBy],
+            job.DeletedAt,
+            job.DeletedBy is null ? null : names[job.DeletedBy],
+            isOwner ? job : null
+        );
     }
 }

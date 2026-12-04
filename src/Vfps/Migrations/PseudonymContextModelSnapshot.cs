@@ -16,7 +16,7 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204215930_AddPseudonymCreatorsAndPrincipals";
+    public override string LastMigrationId => "20261204223842_AddBatchSoftDelete";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -432,6 +432,14 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("created_by");
+
+                b.Property<DateTimeOffset?>("DeletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deleted_at");
+
+                b.Property<string>("DeletedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("deleted_by");
 
                 b.Property<string>("Delimiter")
                     .IsRequired()

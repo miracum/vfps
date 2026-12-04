@@ -427,12 +427,13 @@
                                     <span>@createdBy</span>
                                     @if (p.CreatedByBatchId is { } batchId)
                                     {
-                                        <span
-                                            class="bb:block bb:text-xs bb:text-muted-foreground"
+                                        <a
+                                            class="meta-link bb:block"
+                                            href="@($"/ui/batches/{batchId}")"
                                             title="@batchId"
                                         >
                                             @Localizer["App.Pseudonyms.CreatedByBatch", batchId.ToString("N")[..8]]
-                                        </span>
+                                        </a>
                                     }
                                 }
                                 else

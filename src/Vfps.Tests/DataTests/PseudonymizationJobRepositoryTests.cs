@@ -219,14 +219,100 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
 
         var deletedCount = await sut.DeleteFinishedAsync(
             null,
+            "admin",
             TestContext.Current.CancellationToken
         );
 
         deletedCount.Should().Be(4);
         var remainingIds = await InMemoryPseudonymContext
-            .PseudonymizationJobs.Select(j => j.Id)
+            .PseudonymizationJobs.Where(j => j.DeletedAt == null)
+            .Select(j => j.Id)
             .ToListAsync(TestContext.Current.CancellationToken);
         remainingIds.Should().BeEquivalentTo([running.Id, queued.Id, awaitingUpload.Id]);
+    }
+
+    [Fact]
+    public async Task DeleteFinishedAsync_ShouldKeepTheRowsAsDeletedAndClearTheirErrors()
+    {
+        var failed = CreateJob(PseudonymizationJobStatus.Failed, DateTimeOffset.UtcNow, "alice");
+        failed.ErrorMessage = "row 3 could not be read";
+        InMemoryPseudonymContext.PseudonymizationJobs.Add(failed);
+        await InMemoryPseudonymContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        InMemoryPseudonymContext.ChangeTracker.Clear();
+        var sut = new PseudonymizationJobRepository(ContextFactory);
+
+        await sut.DeleteFinishedAsync(null, "bob", TestContext.Current.CancellationToken);
+
+        var stored = await sut.FindAsync(failed.Id, TestContext.Current.CancellationToken);
+        stored.Should().NotBeNull();
+        stored!.DeletedAt.Should().NotBeNull();
+        stored.DeletedBy.Should().Be("bob");
+        stored.ErrorMessage.Should().BeNull();
+        (await sut.ListAsync(null, TestContext.Current.CancellationToken)).Should().BeEmpty();
+        (await sut.ListPageAsync(null, null, 10, TestContext.Current.CancellationToken))
+            .Should()
+            .BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteFinishedAsync_ShouldNotCountBatchesDeletedBefore()
+    {
+        var completed = CreateJob(PseudonymizationJobStatus.Completed, DateTimeOffset.UtcNow);
+        InMemoryPseudonymContext.PseudonymizationJobs.Add(completed);
+        await InMemoryPseudonymContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        InMemoryPseudonymContext.ChangeTracker.Clear();
+        var sut = new PseudonymizationJobRepository(ContextFactory);
+        await sut.DeleteFinishedAsync(null, "bob", TestContext.Current.CancellationToken);
+
+        var secondCount = await sut.DeleteFinishedAsync(
+            null,
+            "carol",
+            TestContext.Current.CancellationToken
+        );
+
+        secondCount.Should().Be(0);
+        (await sut.FindAsync(completed.Id, TestContext.Current.CancellationToken))!
+            .DeletedBy.Should()
+            .Be("bob");
+    }
+
+    [Fact]
+    public async Task DeleteIfFinishedAsync_ShouldDeleteAFinishedBatchOnlyOnce()
+    {
+        var job = await SeedAsync(PseudonymizationJobStatus.Completed);
+        var sut = new PseudonymizationJobRepository(ContextFactory);
+
+        var first = await sut.DeleteIfFinishedAsync(
+            job.Id,
+            "bob",
+            TestContext.Current.CancellationToken
+        );
+        var second = await sut.DeleteIfFinishedAsync(
+            job.Id,
+            "carol",
+            TestContext.Current.CancellationToken
+        );
+
+        first.Should().BeTrue();
+        second.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteIfFinishedAsync_ForARunningBatch_ShouldLeaveItAlone()
+    {
+        var job = await SeedAsync(PseudonymizationJobStatus.Running);
+        var sut = new PseudonymizationJobRepository(ContextFactory);
+
+        var deleted = await sut.DeleteIfFinishedAsync(
+            job.Id,
+            "bob",
+            TestContext.Current.CancellationToken
+        );
+
+        deleted.Should().BeFalse();
+        (await sut.FindAsync(job.Id, TestContext.Current.CancellationToken))!
+            .DeletedAt.Should()
+            .BeNull();
     }
 
     [Fact]
@@ -244,13 +330,14 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
 
         var deletedCount = await sut.DeleteFinishedAsync(
             "alice",
+            "alice",
             TestContext.Current.CancellationToken
         );
 
         deletedCount.Should().Be(1);
-        var remaining = await InMemoryPseudonymContext.PseudonymizationJobs.ToListAsync(
-            TestContext.Current.CancellationToken
-        );
+        var remaining = await InMemoryPseudonymContext
+            .PseudonymizationJobs.Where(j => j.DeletedAt == null)
+            .ToListAsync(TestContext.Current.CancellationToken);
         remaining.Should().ContainSingle().Which.CreatedBy.Should().Be("bob");
     }
 

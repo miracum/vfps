@@ -87,6 +87,22 @@ public class PrincipalDirectory(IPrincipalRepository repository) : IPrincipalDir
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyDictionary<string, string>> DescribeSubjectsAsync(
+        IEnumerable<string> subjects,
+        CancellationToken cancellationToken
+    )
+    {
+        var distinct = subjects.ToHashSet(StringComparer.Ordinal);
+        var stored = await repository.GetDisplayNamesAsync(distinct, cancellationToken);
+
+        return distinct.ToDictionary(
+            subject => subject,
+            subject => stored.GetValueOrDefault(subject, subject),
+            StringComparer.Ordinal
+        );
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyDictionary<long, CreatorDisplay>> DescribeCreatorsAsync(
         IEnumerable<long> creatorIds,
         CancellationToken cancellationToken

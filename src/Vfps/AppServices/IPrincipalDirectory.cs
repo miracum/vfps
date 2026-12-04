@@ -25,6 +25,15 @@ public interface IPrincipalDirectory
     Task<long> GetCreatorIdAsync(PseudonymCreator creator, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The display name for each of <paramref name="subjects"/>; a subject with none on file maps
+    /// to itself.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> DescribeSubjectsAsync(
+        IEnumerable<string> subjects,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// How each of <paramref name="creatorIds"/> is shown: the display name on file for its
     /// subject, or the subject itself if there is none, and its batch if it is one.
     /// </summary>

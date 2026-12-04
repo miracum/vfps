@@ -14,6 +14,12 @@ public interface IPrincipalRepository
     /// </summary>
     Task UpsertAsync(string subject, string displayName, CancellationToken cancellationToken);
 
+    /// <summary>The stored display names of whichever of <paramref name="subjects"/> have one.</summary>
+    Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(
+        IReadOnlyCollection<string> subjects,
+        CancellationToken cancellationToken
+    );
+
     /// <summary>
     /// The id of the <see cref="Creator"/> row for <paramref name="subject"/> calling directly
     /// (<paramref name="batchId"/> null) or for batch <paramref name="batchId"/>, adding the row

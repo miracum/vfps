@@ -1239,6 +1239,25 @@ select:not([multiple]) {
 }
 
 /*
+ * A link that is secondary detail under something more important - "via batch 2e07b8a4" under
+ * the creator's name in the pseudonyms list. Muted and regular weight so it never outweighs the
+ * line above it; the faint underline is what still marks it as a link.
+ */
+.meta-link {
+  color: var(--muted-foreground);
+  font-size: var(--bb-text-xs);
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, currentcolor 30%, transparent);
+  text-underline-offset: 0.2em;
+}
+
+.meta-link:hover {
+  color: var(--foreground);
+  text-decoration-color: currentcolor;
+}
+
+/*
  * The home page's two lists: rows divided by a rule, the name and what it is on the left and its
  * figure or status at the right edge. No icon per row - each repeated the list's own heading.
  */
