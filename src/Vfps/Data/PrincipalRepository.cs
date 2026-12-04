@@ -50,7 +50,11 @@ public class PrincipalRepository(IDbContextFactory<PseudonymContext> contextFact
                 await context.SaveChangesAsync(cancellationToken);
                 return;
             }
-            catch (UniqueConstraintException) when (attempt == 0) { }
+            catch (UniqueConstraintException) when (attempt == 0)
+            {
+                // A concurrent call stored the same row first: the next attempt reads it.
+                continue;
+            }
         }
     }
 
@@ -106,7 +110,11 @@ public class PrincipalRepository(IDbContextFactory<PseudonymContext> contextFact
                 await context.SaveChangesAsync(cancellationToken);
                 return creator.Id;
             }
-            catch (UniqueConstraintException) when (attempt == 0) { }
+            catch (UniqueConstraintException) when (attempt == 0)
+            {
+                // A concurrent call stored the same row first: the next attempt reads it.
+                continue;
+            }
         }
     }
 

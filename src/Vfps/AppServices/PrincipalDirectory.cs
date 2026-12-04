@@ -15,7 +15,8 @@ public class PrincipalDirectory(IPrincipalRepository repository) : IPrincipalDir
 
     private readonly ConcurrentDictionary<string, string> recorded = new(StringComparer.Ordinal);
 
-    private readonly ConcurrentDictionary<(string Subject, Guid? BatchId), long> creatorIds = new();
+    private readonly ConcurrentDictionary<(string Subject, Guid? BatchId), long> creatorIdCache =
+        new();
 
     /// <summary>
     /// The name shown for <paramref name="user"/>: <c>preferred_username</c> (also what the
@@ -64,7 +65,7 @@ public class PrincipalDirectory(IPrincipalRepository repository) : IPrincipalDir
     )
     {
         var key = (creator.Subject, creator.BatchId);
-        if (creatorIds.TryGetValue(key, out var id))
+        if (creatorIdCache.TryGetValue(key, out var id))
         {
             return id;
         }
@@ -77,12 +78,12 @@ public class PrincipalDirectory(IPrincipalRepository repository) : IPrincipalDir
 
         // Same bound as the name memo: a creator per batch means this one grows with every batch
         // run, so it can reach the cap in a long-lived process where the other never would.
-        if (creatorIds.Count >= MaxRecorded)
+        if (creatorIdCache.Count >= MaxRecorded)
         {
-            creatorIds.Clear();
+            creatorIdCache.Clear();
         }
 
-        creatorIds[key] = id;
+        creatorIdCache[key] = id;
         return id;
     }
 
