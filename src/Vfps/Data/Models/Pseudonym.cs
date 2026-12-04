@@ -22,4 +22,25 @@ public class Pseudonym : TracksCreationAndUpdates
     /// itself, so there is no window in which one exists without the other.
     /// </summary>
     public Guid? AppendRequestId { get; set; }
+
+    /// <summary>
+    /// The <c>sub</c> of whoever caused this pseudonym to be stored: the caller of Create, Append
+    /// or Import, or - for a batch - the user who started the batch. A service account's subject
+    /// is <c>service-account:&lt;name&gt;</c> (see <see cref="Authorization.AccessTokenPrincipal"/>).
+    /// Resolved to something readable through <see cref="Principal"/>. Null for every pseudonym
+    /// stored before this was recorded, which is not the same as "nobody": it means unknown.
+    /// </summary>
+    /// <remarks>
+    /// Written in the same INSERT as the pseudonym and never updated afterwards: the store never
+    /// overwrites a pseudonym, so the first caller to store it stays its creator, however many
+    /// later calls return it.
+    /// </remarks>
+    public string? CreatedBy { get; set; }
+
+    /// <summary>
+    /// The batch (<see cref="PseudonymizationJob"/>) that stored this pseudonym, if one did. Not a
+    /// foreign key: finished batches can be deleted, and the pseudonyms they stored outlive them.
+    /// <see cref="CreatedBy"/> still names the user who started the batch after that.
+    /// </summary>
+    public Guid? CreatedByBatchId { get; set; }
 }

@@ -24,7 +24,8 @@ public class PseudonymizationJobAppService(
     INamespacePermissionChecker permissionChecker,
     IAmazonS3 s3,
     IBackgroundJobClient backgroundJobClient,
-    IOptions<S3Config> s3Config
+    IOptions<S3Config> s3Config,
+    IPrincipalDirectory principalDirectory
 ) : IPseudonymizationJobAppService
 {
     /// <summary>
@@ -99,6 +100,10 @@ public class PseudonymizationJobAppService(
             user,
             cancellationToken
         );
+
+        // Every pseudonym the job stores names this user as its creator (see
+        // PseudonymCreator.For(PseudonymizationJob)), so their name has to be on file.
+        await principalDirectory.RecordAsync(user, cancellationToken);
 
         var jobId = Guid.NewGuid();
         var now = DateTimeOffset.UtcNow;

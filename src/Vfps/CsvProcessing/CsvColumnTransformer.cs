@@ -254,6 +254,7 @@ internal sealed class CsvColumnTransformer(
             {
                 resolved = await pseudonymAppService.CreateTrustedBatchAsync(
                     requests,
+                    PseudonymCreator.For(job),
                     CancellationToken.None
                 );
             }

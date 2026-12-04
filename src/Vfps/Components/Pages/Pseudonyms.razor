@@ -420,14 +420,32 @@
                                 @BrowserTime.Format(p.CreatedAt, _browserTimeZone)
                             </CellTemplate>
                         </BbDataGridPropertyColumn>
-                        <BbDataGridPropertyColumn
-                            Property="@(p => p.LastUpdatedAt)"
-                            Title="@Localizer["App.Pseudonyms.LastUpdated"]"
-                        >
-                            <CellTemplate Context="p">
-                                @BrowserTime.Format(p.LastUpdatedAt, _browserTimeZone)
-                            </CellTemplate>
-                        </BbDataGridPropertyColumn>
+                        <BbDataGridTemplateColumn Title="@Localizer["App.Pseudonyms.CreatedBy"]">
+                            <ChildContent Context="p">
+                                @if (p.CreatedBy is { } createdBy)
+                                {
+                                    <span>@createdBy</span>
+                                    @if (p.CreatedByBatchId is { } batchId)
+                                    {
+                                        <span
+                                            class="bb:block bb:text-xs bb:text-muted-foreground"
+                                            title="@batchId"
+                                        >
+                                            @Localizer["App.Pseudonyms.CreatedByBatch", batchId.ToString("N")[..8]]
+                                        </span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span
+                                        class="bb:text-muted-foreground"
+                                        title="@Localizer["App.Pseudonyms.CreatedByUnknownHint"]"
+                                    >
+                                        @Localizer["App.Pseudonyms.CreatedByUnknown"]
+                                    </span>
+                                }
+                            </ChildContent>
+                        </BbDataGridTemplateColumn>
                         @if (_children.Count > 0)
                         {
                             <BbDataGridTemplateColumn Title="@Localizer["App.Common.Actions"]">

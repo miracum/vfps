@@ -16,7 +16,7 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203090446_AddUnresolvedValueReplacement";
+    public override string LastMigrationId => "20261204214128_AddPseudonymCreatorAndPrincipals";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -231,6 +231,27 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                 b.ToTable("namespace_access_grants");
             });
 
+        modelBuilder.Entity("Vfps.Data.Models.Principal", b =>
+            {
+                b.Property<string>("Subject")
+                    .HasColumnType("text")
+                    .HasColumnName("subject");
+
+                b.Property<string>("DisplayName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("display_name");
+
+                b.Property<DateTimeOffset>("LastUpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_updated_at");
+
+                b.HasKey("Subject")
+                    .HasName("pk_principals");
+
+                b.ToTable("principals");
+            });
+
         modelBuilder.Entity("Vfps.Data.Models.Project", b =>
             {
                 b.Property<string>("Name")
@@ -295,6 +316,14 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .HasColumnType("text")
+                    .HasColumnName("created_by");
+
+                b.Property<Guid?>("CreatedByBatchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_batch_id");
 
                 b.Property<DateTimeOffset>("LastUpdatedAt")
                     .HasColumnType("timestamp with time zone")

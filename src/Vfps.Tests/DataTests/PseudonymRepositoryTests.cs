@@ -45,7 +45,15 @@ public class PseudonymRepositoryTests
         parameters
             .Should()
             .BeEquivalentTo(
-                new object[] { "ns", "value1", "pseudonym-of-value1", 0 },
+                new object[]
+                {
+                    "ns",
+                    "value1",
+                    "pseudonym-of-value1",
+                    0,
+                    DBNull.Value,
+                    DBNull.Value,
+                },
                 o => o.WithStrictOrdering()
             );
     }
@@ -84,6 +92,9 @@ public class PseudonymRepositoryTests
                     "value3",
                     "pseudonym-of-value3",
                     0,
+                    // No creator: the two statement-wide creator parameters come last.
+                    DBNull.Value,
+                    DBNull.Value,
                 },
                 o => o.WithStrictOrdering()
             );
@@ -139,8 +150,53 @@ public class PseudonymRepositoryTests
         parameters
             .Should()
             .BeEquivalentTo(
-                new object[] { "ns", "value1", "first", 0, "ns", "value1", "second", 1 },
+                new object[]
+                {
+                    "ns",
+                    "value1",
+                    "first",
+                    0,
+                    "ns",
+                    "value1",
+                    "second",
+                    1,
+                    DBNull.Value,
+                    DBNull.Value,
+                },
                 o => o.WithStrictOrdering()
             );
+    }
+
+    [Fact]
+    public void BuildBatchUpsertSql_WithCreator_ShouldPassItOnceAfterTheRows()
+    {
+        var batchId = Guid.NewGuid();
+        var pseudonyms = new[] { CreatePseudonym("ns", "value1"), CreatePseudonym("ns", "value2") };
+        foreach (var pseudonym in pseudonyms)
+        {
+            pseudonym.CreatedBy = "user-sub";
+            pseudonym.CreatedByBatchId = batchId;
+        }
+
+        var sql = PseudonymRepository.BuildBatchUpsertSql(pseudonyms, out var parameters);
+
+        sql.Should().Contain("created_by, created_by_batch_id, created_at");
+        sql.Should().Contain("{8}::text, {9}::uuid");
+        parameters.Should().HaveCount(10);
+        parameters[8].Should().Be("user-sub");
+        parameters[9].Should().Be(batchId);
+    }
+
+    [Fact]
+    public void BuildBatchUpsertSql_WithDifferentCreators_ShouldThrow()
+    {
+        var first = CreatePseudonym("ns", "value1");
+        first.CreatedBy = "alice";
+        var second = CreatePseudonym("ns", "value2");
+        second.CreatedBy = "bob";
+
+        var act = () => PseudonymRepository.BuildBatchUpsertSql([first, second], out _);
+
+        act.Should().Throw<ArgumentException>();
     }
 }

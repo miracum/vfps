@@ -19,6 +19,8 @@ namespace Vfps.Tests.CsvProcessingTests;
 // through the calls made to the pseudonym app service/repository and the job repository instead.
 public class CsvNamespaceImportExportTests
 {
+    private static readonly PseudonymCreator TestCreator = new("test-subject");
+
     private const string Bucket = "test-bucket";
 
     private readonly IPseudonymizationJobRepository jobRepository =
@@ -205,6 +207,7 @@ public class CsvNamespaceImportExportTests
                 pseudonymAppService.ImportTrustedBatchAsync(
                     A<Data.Models.Namespace>._,
                     A<IReadOnlyList<PseudonymImportEntry>>._,
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -234,6 +237,7 @@ public class CsvNamespaceImportExportTests
                         new PseudonymImportEntry("alice", "psn-1"),
                         new PseudonymImportEntry("bob", "psn-2")
                     ),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -259,6 +263,7 @@ public class CsvNamespaceImportExportTests
         A.CallTo(() =>
                 pseudonymAppService.CreateTrustedBatchAsync(
                     A<IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)>>._,
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -268,6 +273,7 @@ public class CsvNamespaceImportExportTests
                     A<Data.Models.Namespace>._,
                     A<string>._,
                     A<long>._,
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -292,6 +298,7 @@ public class CsvNamespaceImportExportTests
                     A<IReadOnlyList<PseudonymImportEntry>>.That.IsSameSequenceAs(
                         new PseudonymImportEntry("alice", "psn-1")
                     ),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -316,6 +323,7 @@ public class CsvNamespaceImportExportTests
                     A<IReadOnlyList<PseudonymImportEntry>>.That.IsSameSequenceAs(
                         new PseudonymImportEntry("alice", "psn-1")
                     ),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -349,6 +357,7 @@ public class CsvNamespaceImportExportTests
                     A<IReadOnlyList<PseudonymImportEntry>>.That.IsSameSequenceAs(
                         new PseudonymImportEntry("bob", "psn-2")
                     ),
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )
@@ -590,6 +599,7 @@ public class CsvNamespaceImportExportTests
                 pseudonymAppService.ImportTrustedBatchAsync(
                     A<Data.Models.Namespace>._,
                     A<IReadOnlyList<PseudonymImportEntry>>._,
+                    A<PseudonymCreator>._,
                     A<CancellationToken>._
                 )
             )

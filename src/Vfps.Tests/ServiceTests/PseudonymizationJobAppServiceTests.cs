@@ -52,7 +52,8 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
             CreatePermissionChecker(config, grants),
             s3,
             backgroundJobClient,
-            Options.Create(new S3Config { Bucket = Bucket })
+            Options.Create(new S3Config { Bucket = Bucket }),
+            A.Fake<IPrincipalDirectory>()
         );
 
         return (sut, repository, s3, backgroundJobClient);
@@ -284,7 +285,8 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
             CreatePermissionChecker(),
             A.Fake<IAmazonS3>(),
             A.Fake<IBackgroundJobClient>(),
-            Options.Create(new S3Config { Bucket = Bucket, ObjectKeyPrefix = "/vfps/batches" })
+            Options.Create(new S3Config { Bucket = Bucket, ObjectKeyPrefix = "/vfps/batches" }),
+            A.Fake<IPrincipalDirectory>()
         );
 
         var (job, _) = await sut.CreateJobAsync(
@@ -804,7 +806,8 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
             CreatePermissionChecker(),
             A.Fake<IAmazonS3>(),
             backgroundJobClient,
-            Options.Create(new S3Config { Bucket = Bucket })
+            Options.Create(new S3Config { Bucket = Bucket }),
+            A.Fake<IPrincipalDirectory>()
         );
 
         await sut.CancelAsync(job.Id, UserWithSubject("alice"), CancellationToken.None);

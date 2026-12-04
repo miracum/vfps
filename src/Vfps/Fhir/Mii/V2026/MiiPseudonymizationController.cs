@@ -36,7 +36,8 @@ namespace Vfps.Fhir.Mii.V2026;
 [ProducesResponseType(typeof(OperationOutcome), StatusCodes.Status500InternalServerError)]
 public class MiiPseudonymizationController(
     ILogger<MiiPseudonymizationController> logger,
-    IPseudonymAppService pseudonymAppService
+    IPseudonymAppService pseudonymAppService,
+    IPrincipalDirectory principalDirectory
 ) : ControllerBase
 {
     /// <summary>The FHIR base URL this version is served from.</summary>
@@ -293,10 +294,12 @@ public class MiiPseudonymizationController(
                 );
             }
 
+            await principalDirectory.RecordAsync(user, cancellationToken);
             var pseudonyms = await pseudonymAppService.CreateTrustedAsync(
                 @namespace,
                 original.Value,
                 1,
+                PseudonymCreator.For(user),
                 cancellationToken
             );
 
@@ -371,6 +374,7 @@ public class MiiPseudonymizationController(
                 // the very thing secondary pseudonyms exist to prevent. Not atomic: should one
                 // Append fail, the ones before it stay stored without being returned, which only
                 // ever leaves unused pseudonyms behind, never a shared one.
+                await principalDirectory.RecordAsync(user, cancellationToken);
                 var appended = new List<Data.Models.Pseudonym>(count);
                 for (var i = 0; i < count; i++)
                 {
@@ -379,6 +383,7 @@ public class MiiPseudonymizationController(
                             @namespace,
                             original.Value,
                             null,
+                            PseudonymCreator.For(user),
                             cancellationToken
                         )
                     );

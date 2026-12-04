@@ -195,7 +195,7 @@ public class PseudonymResolveTests : ServiceTestBase
             n.Name == "multiPsnNamespace"
         );
 
-        await sut.CreateTrustedAsync(@namespace, "multi", 3, CancellationToken.None);
+        await sut.CreateTrustedAsync(@namespace, "multi", 3, TestCreator, CancellationToken.None);
         InMemoryPseudonymContext.ChangeTracker.Clear();
 
         var stored = InMemoryPseudonymContext

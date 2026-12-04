@@ -272,4 +272,5 @@ public class PseudonymContext(DbContextOptions<PseudonymContext> options) : DbCo
     public DbSet<ProjectNamespace> ProjectNamespaces { get; set; }
     public DbSet<ServiceAccount> ServiceAccounts { get; set; }
     public DbSet<AccessToken> AccessTokens { get; set; }
+    public DbSet<Principal> Principals { get; set; }
 }

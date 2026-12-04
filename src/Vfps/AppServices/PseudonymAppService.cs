@@ -19,7 +19,8 @@ public class PseudonymAppService(
     IPseudonymRepository pseudonymRepository,
     INamespacePermissionChecker permissionChecker,
     PseudonymizationMethodsLookup methodsLookup,
-    IDataProtectionProvider dataProtectionProvider
+    IDataProtectionProvider dataProtectionProvider,
+    IPrincipalDirectory principalDirectory
 ) : IPseudonymAppService
 {
     private const int DefaultPageSize = 25;
@@ -79,8 +80,15 @@ public class PseudonymAppService(
     )
     {
         var @namespace = await GetNamespaceForWriteAsync(namespaceName, user, cancellationToken);
+        await principalDirectory.RecordAsync(user, cancellationToken);
 
-        return await CreateTrustedAsync(@namespace, originalValue, count, cancellationToken);
+        return await CreateTrustedAsync(
+            @namespace,
+            originalValue,
+            count,
+            PseudonymCreator.For(user),
+            cancellationToken
+        );
     }
 
     /// <inheritdoc/>
@@ -146,8 +154,15 @@ public class PseudonymAppService(
     )
     {
         var @namespace = await GetNamespaceForWriteAsync(namespaceName, user, cancellationToken);
+        await principalDirectory.RecordAsync(user, cancellationToken);
 
-        return await AppendTrustedAsync(@namespace, originalValue, requestId, cancellationToken);
+        return await AppendTrustedAsync(
+            @namespace,
+            originalValue,
+            requestId,
+            PseudonymCreator.For(user),
+            cancellationToken
+        );
     }
 
     /// <inheritdoc/>
@@ -155,6 +170,7 @@ public class PseudonymAppService(
         Data.Models.Namespace @namespace,
         string originalValue,
         Guid? requestId,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
@@ -202,17 +218,19 @@ public class PseudonymAppService(
 
         for (var attempt = 0; attempt < MaxAppendAttempts; attempt++)
         {
-            var candidate = new Data.Models.Pseudonym
-            {
-                NamespaceName = @namespace.Name,
-                OriginalValue = originalValue,
-                PseudonymValue = GenerateUniquePseudonymValue(
-                    @namespace,
-                    stored.Select(p => p.PseudonymValue).ToHashSet(StringComparer.Ordinal)
-                ),
-                SequenceNumber = stored.Count == 0 ? 0 : stored.Max(p => p.SequenceNumber) + 1,
-                AppendRequestId = requestId,
-            };
+            var candidate = creator.ApplyTo(
+                new Data.Models.Pseudonym
+                {
+                    NamespaceName = @namespace.Name,
+                    OriginalValue = originalValue,
+                    PseudonymValue = GenerateUniquePseudonymValue(
+                        @namespace,
+                        stored.Select(p => p.PseudonymValue).ToHashSet(StringComparer.Ordinal)
+                    ),
+                    SequenceNumber = stored.Count == 0 ? 0 : stored.Max(p => p.SequenceNumber) + 1,
+                    AppendRequestId = requestId,
+                }
+            );
 
             try
             {
@@ -284,6 +302,7 @@ public class PseudonymAppService(
         Data.Models.Namespace @namespace,
         string originalValue,
         long count,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
@@ -384,6 +403,11 @@ public class PseudonymAppService(
                     }
                 );
             }
+        }
+
+        foreach (var candidate in candidates)
+        {
+            creator.ApplyTo(candidate);
         }
 
         var stored = await pseudonymRepository.CreateSetIfNotExistAsync(
@@ -522,6 +546,7 @@ public class PseudonymAppService(
         IReadOnlyDictionary<(string Namespace, string OriginalValue), Data.Models.Pseudonym>
     > CreateTrustedBatchAsync(
         IReadOnlyList<(Data.Models.Namespace Namespace, string OriginalValue)> requests,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
@@ -640,7 +665,7 @@ public class PseudonymAppService(
         }
 
         var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
-            [.. distinctByKey.Values],
+            [.. distinctByKey.Values.Select(creator.ApplyTo)],
             cancellationToken
         );
 
@@ -697,10 +722,13 @@ public class PseudonymAppService(
             );
         }
 
+        await principalDirectory.RecordAsync(user, cancellationToken);
+
         var result = (
             await ImportTrustedBatchAsync(
                 @namespace,
                 [new PseudonymImportEntry(originalValue, pseudonymValue)],
+                PseudonymCreator.For(user),
                 cancellationToken
             )
         )[0];
@@ -736,6 +764,7 @@ public class PseudonymAppService(
     public async Task<IReadOnlyList<PseudonymImportResult>> ImportTrustedBatchAsync(
         Data.Models.Namespace @namespace,
         IReadOnlyList<PseudonymImportEntry> entries,
+        PseudonymCreator creator,
         CancellationToken cancellationToken
     )
     {
@@ -896,13 +925,15 @@ public class PseudonymAppService(
             nextSequenceByOriginal[originalValue] = nextSequence + 1;
             candidateEntryIndexes.Add(i);
             candidates.Add(
-                new Data.Models.Pseudonym
-                {
-                    NamespaceName = @namespace.Name,
-                    OriginalValue = originalValue,
-                    PseudonymValue = pseudonymValue,
-                    SequenceNumber = nextSequence,
-                }
+                creator.ApplyTo(
+                    new Data.Models.Pseudonym
+                    {
+                        NamespaceName = @namespace.Name,
+                        OriginalValue = originalValue,
+                        PseudonymValue = pseudonymValue,
+                        SequenceNumber = nextSequence,
+                    }
+                )
             );
         }
 
@@ -1054,13 +1085,21 @@ public class PseudonymAppService(
             cancellationToken
         );
 
+        // One lookup for the whole page: a page rarely holds more than a couple of creators.
+        var displayNames = await principalDirectory.GetDisplayNamesAsync(
+            pseudonyms.Select(p => p.CreatedBy).OfType<string>(),
+            cancellationToken
+        );
+
         var items = pseudonyms
             .Select(p => new PseudonymSearchItemDto(
                 p.NamespaceName,
                 p.PseudonymValue,
                 canRevealOriginalValues ? p.OriginalValue : null,
                 p.CreatedAt,
-                p.LastUpdatedAt
+                p.LastUpdatedAt,
+                p.CreatedBy is { } subject ? displayNames[subject] : null,
+                p.CreatedByBatchId
             ))
             .ToList();
 

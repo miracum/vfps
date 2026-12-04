@@ -913,8 +913,17 @@
   <data name="App.Pseudonyms.Heading" xml:space="preserve">
     <value>Pseudonyme in {0}</value>
   </data>
-  <data name="App.Pseudonyms.LastUpdated" xml:space="preserve">
-    <value>Zuletzt aktualisiert</value>
+  <data name="App.Pseudonyms.CreatedBy" xml:space="preserve">
+    <value>Erstellt von</value>
+  </data>
+  <data name="App.Pseudonyms.CreatedByBatch" xml:space="preserve">
+    <value>über Batch {0}</value>
+  </data>
+  <data name="App.Pseudonyms.CreatedByUnknown" xml:space="preserve">
+    <value>unbekannt</value>
+  </data>
+  <data name="App.Pseudonyms.CreatedByUnknownHint" xml:space="preserve">
+    <value>Gespeichert, bevor vfps erfasst hat, wer Pseudonyme erstellt.</value>
   </data>
   <data name="App.Pseudonyms.LoadErrorTitle" xml:space="preserve">
     <value>Pseudonyme konnten nicht geladen werden</value>

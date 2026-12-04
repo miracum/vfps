@@ -167,6 +167,9 @@ internal sealed class CsvNamespaceImporter(
                 ),
             chunk =>
                 FlushChunkAsync(
+                    // The user who started the import, and the import itself - never anything
+                    // from the file, which carries no creator column.
+                    PseudonymCreator.For(job),
                     fixedNamespace,
                     namespacesByName,
                     chunk,
@@ -198,6 +201,7 @@ internal sealed class CsvNamespaceImporter(
     /// distinct namespace appearing in the chunk.
     /// </summary>
     private async Task FlushChunkAsync(
+        PseudonymCreator creator,
         Namespace? fixedNamespace,
         Dictionary<string, Namespace?> namespacesByName,
         List<BufferedRow> chunk,
@@ -254,6 +258,7 @@ internal sealed class CsvNamespaceImporter(
                 var results = await pseudonymAppService.ImportTrustedBatchAsync(
                     batch.Namespace,
                     batch.Entries,
+                    creator,
                     CancellationToken.None
                 );
 
