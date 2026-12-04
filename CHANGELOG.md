@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.1](https://github.com/miracum/vfps/compare/v1.32.0...v1.32.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* tune initial pseudonym list load ([#463](https://github.com/miracum/vfps/issues/463)) ([57a9d94](https://github.com/miracum/vfps/commit/57a9d94902e512a42c1b36291abc5d6ba1376d7d))
+
 ## [1.32.0](https://github.com/miracum/vfps/compare/v1.31.3...v1.32.0) (2026-12-03)
 
 
