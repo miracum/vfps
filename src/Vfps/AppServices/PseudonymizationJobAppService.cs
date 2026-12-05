@@ -113,7 +113,7 @@ public class PseudonymizationJobAppService(
             Direction = request.Direction,
             PseudonymizeMode = request.PseudonymizeMode,
             UnresolvedValueReplacement = replacement,
-            CreatedBy = user.GetSubject(),
+            CreatedBy = OwnerSubject(user),
             InputObjectKey = $"{Config.NormalizedObjectKeyPrefix}{jobId}/input.csv",
             OriginalFileName = request.OriginalFileName,
             Encoding = CsvFileEncodings.ToName(request.Encoding),
@@ -179,7 +179,7 @@ public class PseudonymizationJobAppService(
         {
             Id = jobId,
             Direction = PseudonymizationJobDirection.Export,
-            CreatedBy = user.GetSubject(),
+            CreatedBy = OwnerSubject(user),
             // No input object at all - an export's rows come from the database. Every other
             // direction's "wait for the upload, then verify it landed" dance exists only to get
             // one, so an export skips straight past AwaitingUpload to Queued. TotalBytes stays 0
@@ -369,7 +369,7 @@ public class PseudonymizationJobAppService(
         CancellationToken cancellationToken
     )
     {
-        var createdBy = permissionChecker.IsAdmin(user) ? null : user.GetSubject();
+        var createdBy = permissionChecker.IsAdmin(user) ? null : OwnerSubject(user);
         return await jobRepository.ListAsync(createdBy, cancellationToken);
     }
 
@@ -383,7 +383,7 @@ public class PseudonymizationJobAppService(
     {
         var take = pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
         var after = DecodeCursor(pageToken);
-        var createdBy = permissionChecker.IsAdmin(user) ? null : user.GetSubject();
+        var createdBy = permissionChecker.IsAdmin(user) ? null : OwnerSubject(user);
 
         var jobs = await jobRepository.ListPageAsync(createdBy, after, take, cancellationToken);
 
@@ -572,7 +572,7 @@ public class PseudonymizationJobAppService(
         CancellationToken cancellationToken
     )
     {
-        var createdBy = permissionChecker.IsAdmin(user) ? null : user.GetSubject();
+        var createdBy = permissionChecker.IsAdmin(user) ? null : OwnerSubject(user);
         // So the batch page can name who deleted them.
         await principalDirectory.RecordAsync(user, cancellationToken);
         return await jobRepository.DeleteFinishedAsync(
@@ -707,8 +707,33 @@ public class PseudonymizationJobAppService(
         return job;
     }
 
+    // Admin first, so an admin is never refused for lacking a "sub" it doesn't need here.
     private bool IsOwnedBy(PseudonymizationJob job, ClaimsPrincipal user) =>
-        job.CreatedBy == user.GetSubject() || permissionChecker.IsAdmin(user);
+        permissionChecker.IsAdmin(user) || job.CreatedBy == OwnerSubject(user);
+
+    /// <summary>
+    /// The value a batch's ownership is recorded and checked against: the caller's "sub".
+    ///
+    /// GetSubject() falls back to the literal "anonymous" when there is no "sub" claim, and as an
+    /// owner that literal is shared by every such caller - each would own every other's batches.
+    /// That is intended with authorization off, where every caller is unauthenticated and the
+    /// whole app is open anyway. An *authenticated* principal without a "sub", though, comes from
+    /// an identity provider that issues tokens without one (Keycloak does for a client missing
+    /// the "basic" client scope), and is refused rather than pooled with all the others.
+    /// </summary>
+    private static string OwnerSubject(ClaimsPrincipal user)
+    {
+        if (user.Identity?.IsAuthenticated == true && user.FindFirstValue("sub") is null)
+        {
+            throw new ForbiddenException(
+                "Batches need a caller with a \"sub\" claim to record as their owner, and this "
+                    + "token carries none. Configure the identity provider to include \"sub\" in "
+                    + "the access tokens it issues to this client."
+            );
+        }
+
+        return user.GetSubject();
+    }
 
     /// <inheritdoc/>
     public async Task<BatchDetails> GetDetailsAsync(

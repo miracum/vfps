@@ -456,13 +456,23 @@
                         {
                             <BbDataGridTemplateColumn Title="@Localizer["App.Common.Actions"]">
                                 <ChildContent Context="p">
-                                    <BbButton
-                                        Variant="ButtonVariant.Outline"
-                                        Size="ButtonSize.Small"
-                                        OnClick="() => StartChain(p.PseudonymValue)"
-                                    >
-                                        @Localizer["App.Pseudonyms.ChainAction"]
-                                    </BbButton>
+                                    @* An icon with a tooltip, like the batch list's actions: the
+                                       label never fit the column. The wrapper-span trigger with
+                                       Focusable=false keeps the button the only tab stop. *@
+                                    <BbTooltip>
+                                        <BbTooltipTrigger Focusable="false">
+                                            <BbButton
+                                                Variant="ButtonVariant.Ghost"
+                                                Size="ButtonSize.IconSmall"
+                                                data-testid="chainPseudonymButton"
+                                                AriaLabel="@Localizer["App.Pseudonyms.ChainTitle"]"
+                                                OnClick="() => StartChain(p.PseudonymValue)"
+                                            >
+                                                <LucideIcon aria-hidden="true" Name="copy-plus" Size="16" />
+                                            </BbButton>
+                                        </BbTooltipTrigger>
+                                        <BbTooltipContent>@Localizer["App.Pseudonyms.ChainTitle"]</BbTooltipContent>
+                                    </BbTooltip>
                                 </ChildContent>
                             </BbDataGridTemplateColumn>
                         }

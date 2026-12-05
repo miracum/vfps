@@ -26,6 +26,26 @@ public class HttpEndpointTests(IntegrationTestFactory<Program, PseudonymContext>
         response.Content.Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task UiPage_ShouldCarryTheBrowserHardeningHeaders()
+    {
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/ui/", TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        response.Headers.GetValues("X-Frame-Options").Should().Equal("DENY");
+        response.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
+        response
+            .Headers.GetValues("Content-Security-Policy")
+            .Single()
+            .Should()
+            .Contain("frame-ancestors 'none'")
+            // form-action would also govern the redirect that follows the sign-out form's POST,
+            // which leads on to the identity provider - see Program.cs.
+            .And.NotContain("form-action");
+    }
+
     /// <summary>
     /// A FHIR client fetches the CapabilityStatement with a plain GET, which carries no
     /// Content-Type - and routing passes over an action with a [Consumes] constraint for such a

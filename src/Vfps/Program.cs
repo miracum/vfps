@@ -121,6 +121,11 @@ builder.Services.Configure<HostOptions>(hostOptions =>
 // port answering nothing during tests.
 var metricsPort = builder.Configuration.GetValue<ushort>("MetricsPort", 8082);
 
+// Kestrel writes "Server: Kestrel" itself, after any middleware has had its say - which is why the
+// security headers policy below can't remove it. Merged with the Kestrel:Endpoints configuration
+// from appsettings.json rather than replacing it.
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
+
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc(
@@ -912,6 +917,36 @@ var forwardedHeadersOptions = new ForwardedHeadersOptions
 forwardedHeadersOptions.KnownIPNetworks.Clear();
 forwardedHeadersOptions.KnownProxies.Clear();
 app.UseForwardedHeaders(forwardedHeadersOptions);
+
+// Browser-facing hardening headers on every response. After UseForwardedHeaders, because HSTS is
+// only ever sent over HTTPS, and behind the ingress that is only known once X-Forwarded-Proto has
+// been applied. Built up explicitly rather than from AddDefaultSecurityHeaders(): that default's
+// CSP carries form-action 'self', which browsers also enforce on the redirects that follow a form
+// submission - and the sign-out form POSTs to /authentication/logout, which redirects on to the
+// identity provider's end-session endpoint, so logout would be blocked. The CSP is therefore
+// limited to directives that cannot break the Blazor UI, Swagger UI or the Hangfire dashboard:
+// frame-ancestors is what stops another site framing the admin UI to click through it
+// (clickjacking), with X-Frame-Options as its equivalent for older browsers.
+app.UseSecurityHeaders(
+    new HeaderPolicyCollection()
+        .AddFrameOptionsDeny()
+        .AddContentTypeOptionsNoSniff()
+        .AddReferrerPolicyStrictOriginWhenCrossOrigin()
+        .AddCrossOriginOpenerPolicy(policy => policy.SameOrigin())
+        .AddContentSecurityPolicy(csp =>
+        {
+            csp.AddFrameAncestors().None();
+            csp.AddObjectSrc().None();
+            csp.AddBaseUri().Self();
+        })
+        // One year, the usual value. No includeSubDomains: other services on sibling hosts are
+        // not this app's to commit to HTTPS.
+        .AddStrictTransportSecurity(
+            maxAgeInSeconds: 60 * 60 * 24 * 365,
+            includeSubdomains: false,
+            preload: false
+        )
+);
 
 app.UseRequestLocalization();
 
