@@ -892,9 +892,6 @@
   <data name="App.Pseudonyms.CreateCount" xml:space="preserve">
     <value>Count</value>
   </data>
-  <data name="App.Pseudonyms.ChainAction" xml:space="preserve">
-    <value>Pseudonymize into…</value>
-  </data>
   <data name="App.Pseudonyms.ChainTitle" xml:space="preserve">
     <value>Pseudonymize into a child namespace</value>
   </data>
