@@ -1,9 +1,9 @@
 @page "/access-tokens"
-@rendermode InteractiveServer
 @using Microsoft.Extensions.Options
 @using Vfps.Authorization
 @using Vfps.Config
 @using Vfps.Data.Models
+@inherits LifetimeComponentBase
 @inject IOptions<AuthorizationConfig> AuthorizationConfigOptions
 @inject INamespacePermissionChecker PermissionChecker
 @inject IAccessTokenAppService AccessTokenAppService
@@ -11,6 +11,7 @@
 @inject IJSRuntime JS
 @inject ILogger<AccessTokens> Logger
 @inject NavigationManager Navigation
+@inject BrowserTimeZone BrowserTimeZone
 
 @*
     Self-service personal access tokens: any signed-in user can mint a credential that carries
@@ -299,7 +300,6 @@
     private string? _createError;
     private string? _issuedSecret;
     private bool _secretCopied;
-    private TimeZoneInfo _browserTimeZone = TimeZoneInfo.Utc;
 
     private AccessTokenConfig TokenConfig => AuthorizationConfigOptions.Value.AccessTokens;
 
@@ -353,7 +353,10 @@
     {
         if (firstRender && IsUsable)
         {
-            await ResolveBrowserTimeZoneAsync();
+            if (await BrowserTimeZone.EnsureResolvedAsync())
+            {
+                StateHasChanged();
+            }
         }
     }
 
@@ -361,11 +364,11 @@
 
     private async Task LoadAsync()
     {
-        _myTokens = await AccessTokenAppService.GetMineAsync(_user, CancellationToken.None);
+        _myTokens = await AccessTokenAppService.GetMineAsync(_user, Lifetime);
 
         if (_isAdmin)
         {
-            _allTokens = await AccessTokenAppService.GetAllAsync(_user, CancellationToken.None);
+            _allTokens = await AccessTokenAppService.GetAllAsync(_user, Lifetime);
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -375,7 +378,7 @@
             access[token.Id] = await AccessTokenAppService.GetPermissionsAsync(
                 token,
                 _user,
-                CancellationToken.None
+                Lifetime
             );
         }
 
@@ -518,16 +521,10 @@
         _secretCopied = false;
     }
 
-    private async Task ResolveBrowserTimeZoneAsync()
-    {
-        _browserTimeZone = await BrowserTime.GetZoneAsync(JS, Logger);
-        StateHasChanged();
-    }
-
     private string Format(DateTimeOffset? timestamp) =>
         timestamp is null
             ? Localizer["App.AccessTokens.Never"].Value
-            : BrowserTime.Format(timestamp.Value, _browserTimeZone);
+            : BrowserTime.Format(timestamp.Value, BrowserTimeZone.Current);
 
     private RenderFragment MyTokensCard =>
         @<BbCard>

@@ -1,0 +1,418 @@
+@*
+    The form that creates a namespace. The page owns whether it is open, and reloads once
+    OnCreated is raised; this owns the form, and keeps what was typed while it is closed.
+*@
+@using System.ComponentModel.DataAnnotations
+@using Vfps.Data.Models
+@using Vfps.PseudonymGenerators
+@inject INamespaceAppService NamespaceAppService
+@inject IProjectAppService ProjectAppService
+@inject PseudonymizationMethodsLookup MethodsLookup
+@inject IStringLocalizer<SharedResources> Localizer
+
+@* Controlled rather than trigger-driven: the dialog closes itself from code once the namespace
+   has actually been created. Width and height are set as a
+   plain style rather than through Class: BbDialogContent's own "max-w-lg" stays in the class
+   list either way (its class merging leaves both in place, and the library's own rule wins),
+   so a max-w-* class passed here has no effect at all - see the note in wwwroot/app.css. *@
+<BbDialog Open="Open" OpenChanged="OnOpenChangedAsync">
+    <BbDialogContent style="max-width: 46rem;">
+        <BbDialogHeader>
+            <BbDialogTitle Class="bb:leading-tight">@Localizer["App.Namespaces.CreateTitle"]</BbDialogTitle>
+            <BbDialogDescription>
+                @Localizer["App.Namespaces.CreateDescription"]
+            </BbDialogDescription>
+        </BbDialogHeader>
+
+        @* The create error belongs in here rather than with the page's other alerts: while
+           the dialog is open its overlay covers the page, so an alert out there would be
+           invisible at exactly the moment it matters. *@
+        @if (_errorMessage is not null)
+        {
+            <BbAlert Variant="AlertVariant.Danger">
+                <BbAlertTitle As="p">@Localizer["App.Namespaces.CreateErrorTitle"]</BbAlertTitle>
+                <BbAlertDescription>@_errorMessage</BbAlertDescription>
+            </BbAlert>
+        }
+
+        <EditForm
+            Model="_newNamespace"
+            FormName="create-namespace"
+            OnValidSubmit="CreateNamespaceAsync"
+        >
+            <DataAnnotationsValidator />
+            @* One field per row, label right-aligned in a narrow column and the control
+               in a wide one - the layout the component library's own dialog example uses.
+               col-span-3 is the one utility in it that the shipped blazorblueprint.css
+               doesn't carry, so wwwroot/app.css defines it (see the note there). *@
+            @* Only the fields scroll, so the header stays put and Create/Cancel remain
+               reachable without scrolling to the bottom of a ten-row form. *@
+            <div class="dialog-body bb:grid bb:gap-4 bb:py-4">
+                <div class="bb:grid bb:grid-cols-4 bb:items-center bb:gap-4">
+                    <BbLabel For="name" Class="text-right">@Localizer["App.Common.Name"]</BbLabel>
+                    <div class="col-span-3">
+                        <BbInput
+                            @ref="_nameInput"
+                            @bind-Value="_newNamespace.Name"
+                            Id="name"
+                            Required="true"
+                        />
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-center bb:gap-4">
+                    <BbLabel For="description" Class="text-right">@Localizer["App.Common.Description"]</BbLabel>
+                    <div class="col-span-3">
+                        <BbInput @bind-Value="_newNamespace.Description" Id="description" />
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-center bb:gap-4">
+                    <BbLabel For="method" Class="text-right">@Localizer["App.Namespaces.GenerationMethod"]</BbLabel>
+                    <div class="col-span-3">
+                        <select
+                            @bind="_selectedMethod"
+                            @bind:after="OnMethodChanged"
+                            id="method"
+                            class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
+                        >
+                            @foreach (var method in PseudonymGenerationMethodDisplay.SelectableFor(MethodsLookup))
+                            {
+                                <option value="@method">
+                                    @PseudonymGenerationMethodDisplay.FriendlyName(method)
+                                </option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-start bb:gap-4">
+                    <BbLabel For="length" Class="text-right bb:pt-2">@Localizer["App.Namespaces.Length"]</BbLabel>
+                    <div class="col-span-3">
+                        <BbNumericInput
+                            @bind-Value="_newNamespace.PseudonymLength"
+                            Id="length"
+                            Min="1"
+                            TValue="uint"
+                            Disabled="@FixedPseudonymLength.HasValue"
+                        />
+                        @if (FixedPseudonymLength is not null)
+                        {
+                            <p class="bb:mt-1 bb:text-xs bb:text-muted-foreground">
+                                @Localizer["App.Namespaces.FixedLengthNote", FixedPseudonymLength]
+                            </p>
+                        }
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-center bb:gap-4">
+                    <BbLabel For="prefix" Class="text-right">@Localizer["App.Namespaces.Prefix"]</BbLabel>
+                    <div class="col-span-3">
+                        <BbInput @bind-Value="_newNamespace.PseudonymPrefix" Id="prefix" />
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-center bb:gap-4">
+                    <BbLabel For="suffix" Class="text-right">@Localizer["App.Namespaces.Suffix"]</BbLabel>
+                    <div class="col-span-3">
+                        <BbInput @bind-Value="_newNamespace.PseudonymSuffix" Id="suffix" />
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-start bb:gap-4">
+                    <BbLabel For="validationRegex" Class="text-right bb:pt-2">@Localizer["App.Namespaces.ValidationRegex"]</BbLabel>
+                    <div class="col-span-3">
+                        <ValidationRegexInput
+                            @bind-Value="_newNamespace.OriginalValueValidationRegex"
+                            @bind-Sample="_validationRegexSample"
+                            Id="validationRegex"
+                        />
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-center bb:gap-4">
+                    <BbLabel For="allowsMultiplePseudonyms" Class="text-right">@Localizer["App.Namespaces.AllowsMultiplePseudonyms"]</BbLabel>
+                    <div class="col-span-3">
+                        <BbSwitch
+                            @bind-Checked="_newNamespace.AllowsMultiplePseudonyms"
+                            Id="allowsMultiplePseudonyms"
+                        />
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-start bb:gap-4">
+                    <BbLabel For="parentName" Class="text-right bb:pt-2">@Localizer["App.Namespaces.Parent"]</BbLabel>
+                    <div class="col-span-3">
+                        <select
+                            @bind="_newNamespace.ParentName"
+                            id="parentName"
+                            class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
+                        >
+                            <option value="">@Localizer["App.Namespaces.NoParent"]</option>
+                            @foreach (var candidate in Namespaces)
+                            {
+                                <option value="@candidate.Name">@candidate.Name</option>
+                            }
+                        </select>
+                        <p class="bb:mt-1 bb:text-xs bb:text-muted-foreground">
+                            @Localizer["App.Namespaces.ParentHelp"]
+                        </p>
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-start bb:gap-4">
+                    <BbLabel For="ensureParentPseudonymExists" Class="text-right">@Localizer["App.Namespaces.EnsureParentPseudonymExists"]</BbLabel>
+                    <div class="col-span-3">
+                        <BbSwitch
+                            @bind-Checked="_newNamespace.EnsureParentPseudonymExists"
+                            Id="ensureParentPseudonymExists"
+                            Disabled="@string.IsNullOrEmpty(_newNamespace.ParentName)"
+                        />
+                        <p class="bb:mt-1 bb:text-xs bb:text-muted-foreground">
+                            @Localizer["App.Namespaces.EnsureParentPseudonymExistsHelp"]
+                        </p>
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-start bb:gap-4">
+                    <BbLabel Class="text-right bb:pt-2">@Localizer["App.Namespaces.Projects"]</BbLabel>
+                    <div class="col-span-3">
+                        <NameChecklist
+                            Items="ProjectNames"
+                            Selected="_newNamespaceProjects"
+                            IdPrefix="newNamespaceProject"
+                            EmptyText="@Localizer["App.Projects.PickerEmpty"]"
+                            AriaLabel="@Localizer["App.Namespaces.Projects"]"
+                        />
+                        <p class="bb:mt-1 bb:text-xs bb:text-muted-foreground">
+                            @Localizer["App.Namespaces.ProjectsHelp"]
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <BbDialogFooter Class="bb:mt-4">
+                <BbButton
+                    id="cancelCreateNamespaceButton"
+                    Type="ButtonType.Button"
+                    Variant="ButtonVariant.Outline"
+                    OnClick="CloseAsync"
+                >
+                    @Localizer["App.Common.Cancel"]
+                </BbButton>
+                <BbButton Type="ButtonType.Submit" Loading="_isCreating">
+                    @Localizer["App.Common.Create"]
+                </BbButton>
+            </BbDialogFooter>
+        </EditForm>
+    </BbDialogContent>
+</BbDialog>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>Every namespace the caller can read: the candidates for a parent.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Namespace> Namespaces { get; set; } = [];
+
+    /// <summary>The projects the new namespace can be put in.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> ProjectNames { get; set; } = [];
+
+    /// <summary>Raised once the namespace exists, just before the dialog closes.</summary>
+    [Parameter]
+    public EventCallback<CreatedNamespace> OnCreated { get; set; }
+
+    /// <param name="ProjectsError">
+    /// Why putting it in its projects failed, which is a second step after the create: the
+    /// namespace exists either way, and only this part needs reporting.
+    /// </param>
+    public sealed record CreatedNamespace(string Name, string? ProjectsError);
+
+    private BbInput? _nameInput;
+    private bool _shouldFocusName;
+
+    private async Task<ClaimsPrincipal> GetUserAsync() =>
+        AuthenticationState is null ? new ClaimsPrincipal() : (await AuthenticationState).User;
+
+    // The project checkboxes. A plain set, read on submit.
+    private readonly HashSet<string> _newNamespaceProjects = new(StringComparer.Ordinal);
+
+    private NewNamespaceModel _newNamespace = new();
+    private string _selectedMethod = Vfps
+        .Protos
+        .PseudonymGenerationMethod
+        .FullRandomHexEncoded.ToString();
+    private string? _errorMessage;
+
+    // The value tried against the create form's validation regex. Kept here rather than in
+    // ValidationRegexInput, which is torn down along with the dialog's content when it closes -
+    // see that component for why the sample has to survive that.
+    private string? _validationRegexSample;
+
+    private bool _isCreating;
+
+    // Null for a freely-configurable method - non-null (e.g. Uuid4's 36) means the length field
+    // is locked to this value, since the generator itself has no length concept to configure.
+    private uint? FixedPseudonymLength =>
+        MethodsLookup.GetFixedPseudonymLength(
+            Enum.Parse<Vfps.Protos.PseudonymGenerationMethod>(_selectedMethod)
+        );
+
+    // Whether the dialog was open at the last parameter set: opening and closing are both
+    // decided by the page, so this is where either is noticed.
+    private bool _wasOpen;
+
+    protected override void OnParametersSet()
+    {
+        if (Open == _wasOpen)
+        {
+            return;
+        }
+
+        _wasOpen = Open;
+
+        // Focusing the name field on the render that reveals the form scrolls it into view and
+        // lets typing start straight away.
+        _shouldFocusName = Open;
+
+        // The form deliberately keeps what was typed when the dialog is dismissed - see the
+        // duplicate-name flow, which relies on it - and the checker recomputes its verdict from
+        // whatever the pattern field holds, so a retained pattern reopens with its verdict beside
+        // it. A successful create blanks the model before closing, which is the case the sample
+        // is dropped for.
+        if (string.IsNullOrEmpty(_newNamespace.OriginalValueValidationRegex))
+        {
+            _validationRegexSample = null;
+        }
+
+        if (!Open)
+        {
+            _errorMessage = null;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shouldFocusName && _nameInput is not null)
+        {
+            _shouldFocusName = false;
+            await _nameInput.FocusAsync();
+        }
+    }
+
+    // Also reached when the dialog closes itself - the overlay, the Escape key, or its own close
+    // button.
+    private Task OnOpenChangedAsync(bool open) => OpenChanged.InvokeAsync(open);
+
+    private Task CloseAsync() => OpenChanged.InvokeAsync(false);
+
+    private void OnMethodChanged()
+    {
+        if (FixedPseudonymLength is { } fixedLength)
+        {
+            _newNamespace.PseudonymLength = fixedLength;
+        }
+    }
+
+    private async Task CreateNamespaceAsync()
+    {
+        // Guards against re-entrant invocation: Blazor Server dispatches each click as a
+        // separate event, and if a second click arrives before this method's first `await`
+        // suspends and the resulting "disabled" render reaches the client, both invocations
+        // would submit the same namespace and the loser would report it as already existing.
+        if (_isCreating)
+        {
+            return;
+        }
+
+        _isCreating = true;
+        _errorMessage = null;
+        string? projectsError = null;
+        try
+        {
+            var user = await GetUserAsync();
+            await NamespaceAppService.CreateAsync(
+                new Namespace
+                {
+                    Name = _newNamespace.Name,
+                    Description = _newNamespace.Description,
+                    PseudonymGenerationMethod = Enum.Parse<Vfps.Protos.PseudonymGenerationMethod>(
+                        _selectedMethod
+                    ),
+                    PseudonymLength = _newNamespace.PseudonymLength,
+                    PseudonymPrefix = _newNamespace.PseudonymPrefix,
+                    PseudonymSuffix = _newNamespace.PseudonymSuffix,
+                    OriginalValueValidationRegex = _newNamespace.OriginalValueValidationRegex,
+                    AllowsMultiplePseudonyms = _newNamespace.AllowsMultiplePseudonyms,
+                    ParentName = string.IsNullOrEmpty(_newNamespace.ParentName)
+                        ? null
+                        : _newNamespace.ParentName,
+                    // The checkbox is disabled without a parent, but a stale value could still
+                    // survive picking a parent and then clearing it again before submitting.
+                    ParentValidationMode =
+                        _newNamespace.EnsureParentPseudonymExists
+                        && !string.IsNullOrEmpty(_newNamespace.ParentName)
+                            ? Vfps.Protos.ParentValidationMode.EnsureExists
+                            : Vfps.Protos.ParentValidationMode.Unspecified,
+                },
+                user,
+                CancellationToken.None
+            );
+
+            // A second step, after the namespace exists: the create call has no notion of
+            // projects. Should it fail the namespace is still there, and what is reported is
+            // exactly that - not a failed create, which would invite creating it a second time.
+            if (_newNamespaceProjects.Count > 0)
+            {
+                try
+                {
+                    await ProjectAppService.SetProjectsOfNamespaceAsync(
+                        _newNamespace.Name,
+                        _newNamespaceProjects,
+                        user,
+                        CancellationToken.None
+                    );
+                }
+                catch (VfpsException ex)
+                {
+                    projectsError = Localizer[
+                        "App.Namespaces.ProjectsErrorCreated",
+                        _newNamespace.Name,
+                        ex.Message
+                    ];
+                }
+            }
+
+            var created = new CreatedNamespace(_newNamespace.Name, projectsError);
+            _newNamespace = new NewNamespaceModel();
+            _newNamespaceProjects.Clear();
+            await OnCreated.InvokeAsync(created);
+
+            // The namespace is in the tree behind the dialog now, so there's nothing left to look
+            // at in here - and leaving it open over a blanked-out form reads like the create
+            // didn't take. Creating several in a row costs one more click on the header button.
+            await CloseAsync();
+        }
+        catch (VfpsException ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+
+    private sealed class NewNamespaceModel
+    {
+        [Required]
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+
+        [Range(1, int.MaxValue)]
+        public uint PseudonymLength { get; set; } = 16;
+        public string? PseudonymPrefix { get; set; }
+        public string? PseudonymSuffix { get; set; }
+        public string? OriginalValueValidationRegex { get; set; }
+        public bool AllowsMultiplePseudonyms { get; set; }
+        public string? ParentName { get; set; }
+        public bool EnsureParentPseudonymExists { get; set; }
+    }
+}

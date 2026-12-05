@@ -1,0 +1,242 @@
+@*
+    The form that edits a namespace. The description, the validation regex and its projects are
+    all of a namespace that can change after creation, so this is the whole edit form. Unlike the
+    create form, nothing typed here is kept once the dialog closes: reopening starts again from
+    what is stored. The page owns whether it is open, and reloads when OnChanged is raised.
+
+    Wider than the description alone would need: the regex checker's sample box sits beside its
+    verdict.
+*@
+@using Vfps.Data.Models
+@inject INamespaceAppService NamespaceAppService
+@inject IProjectAppService ProjectAppService
+@inject IStringLocalizer<SharedResources> Localizer
+
+<BbDialog Open="Open" OpenChanged="OnOpenChangedAsync">
+    <BbDialogContent style="max-width: 42rem;">
+        <BbDialogHeader>
+            <BbDialogTitle Class="bb:leading-tight">
+                @Localizer["App.Namespaces.EditTitle", Namespace.Name]
+            </BbDialogTitle>
+            <BbDialogDescription>
+                @Localizer["App.Namespaces.EditDescription"]
+            </BbDialogDescription>
+        </BbDialogHeader>
+
+        @* In here rather than with the page's other alerts, for the same reason as the
+           create dialog's error: the overlay would hide it. *@
+        @if (_errorMessage is not null)
+        {
+            <BbAlert Variant="AlertVariant.Danger">
+                <BbAlertTitle As="p">@Localizer["App.Namespaces.EditErrorTitle"]</BbAlertTitle>
+                <BbAlertDescription>@_errorMessage</BbAlertDescription>
+            </BbAlert>
+        }
+
+        <EditForm
+            Model="_model"
+            FormName="edit-namespace"
+            OnValidSubmit="SaveAsync"
+        >
+            <div class="bb:grid bb:gap-4 bb:py-4">
+                <div class="bb:grid bb:grid-cols-4 bb:items-center bb:gap-4">
+                    <BbLabel For="editDescription" Class="text-right">@Localizer["App.Common.Description"]</BbLabel>
+                    <div class="col-span-3">
+                        <BbInput
+                            @ref="_descriptionInput"
+                            @bind-Value="_model.Description"
+                            Id="editDescription"
+                        />
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-start bb:gap-4">
+                    <BbLabel For="editValidationRegex" Class="text-right bb:pt-2">@Localizer["App.Namespaces.ValidationRegex"]</BbLabel>
+                    <div class="col-span-3">
+                        <ValidationRegexInput
+                            @bind-Value="_model.OriginalValueValidationRegex"
+                            @bind-Sample="_validationRegexSample"
+                            Id="editValidationRegex"
+                        />
+                    </div>
+                </div>
+                <div class="bb:grid bb:grid-cols-4 bb:items-start bb:gap-4">
+                    <BbLabel Class="text-right bb:pt-2">@Localizer["App.Namespaces.Projects"]</BbLabel>
+                    <div class="col-span-3">
+                        <NameChecklist
+                            Items="ProjectNames"
+                            Selected="_projects"
+                            IdPrefix="editNamespaceProject"
+                            EmptyText="@Localizer["App.Projects.PickerEmpty"]"
+                            AriaLabel="@Localizer["App.Namespaces.Projects"]"
+                        />
+                        <p class="bb:mt-1 bb:text-xs bb:text-muted-foreground">
+                            @Localizer["App.Namespaces.ProjectsHelp"]
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <BbDialogFooter>
+                <BbButton
+                    id="cancelEditNamespaceButton"
+                    Type="ButtonType.Button"
+                    Variant="ButtonVariant.Outline"
+                    OnClick="CloseAsync"
+                >
+                    @Localizer["App.Common.Cancel"]
+                </BbButton>
+                <BbButton
+                    id="saveNamespaceButton"
+                    Type="ButtonType.Submit"
+                    Loading="_isSaving"
+                >
+                    @Localizer["App.Common.Save"]
+                </BbButton>
+            </BbDialogFooter>
+        </EditForm>
+    </BbDialogContent>
+</BbDialog>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    /// <summary>The namespace being edited, as it was when the dialog opened.</summary>
+    [Parameter, EditorRequired]
+    public Namespace Namespace { get; set; } = null!;
+
+    /// <summary>The projects the namespace is in now: what a save compares the checkboxes to.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyCollection<string> CurrentProjects { get; set; } = [];
+
+    /// <summary>Every project the namespace could be put in.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> ProjectNames { get; set; } = [];
+
+    /// <summary>Raised after anything was written, including a save that failed half-way.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private EditNamespaceModel _model = new();
+    private readonly HashSet<string> _projects = new(StringComparer.Ordinal);
+    private string? _validationRegexSample;
+    private string? _errorMessage;
+    private bool _isSaving;
+    private BbInput? _descriptionInput;
+    private bool _shouldFocusDescription;
+
+    // Whether the dialog was open at the last parameter set: the page decides both opening and
+    // closing, so this is where either is noticed.
+    private bool _wasOpen;
+
+    protected override void OnParametersSet()
+    {
+        if (Open == _wasOpen)
+        {
+            return;
+        }
+
+        _wasOpen = Open;
+        _errorMessage = null;
+        if (!Open)
+        {
+            return;
+        }
+
+        _model = new EditNamespaceModel
+        {
+            Description = Namespace.Description,
+            OriginalValueValidationRegex = Namespace.OriginalValueValidationRegex,
+        };
+        _projects.Clear();
+        _projects.UnionWith(CurrentProjects);
+        _validationRegexSample = null;
+        _shouldFocusDescription = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shouldFocusDescription && _descriptionInput is not null)
+        {
+            _shouldFocusDescription = false;
+            await _descriptionInput.FocusAsync();
+        }
+    }
+
+    // Also reached when the dialog closes itself - the overlay, Escape, or its own close button.
+    private Task OnOpenChangedAsync(bool open) => OpenChanged.InvokeAsync(open);
+
+    private Task CloseAsync() => OpenChanged.InvokeAsync(false);
+
+    private async Task<ClaimsPrincipal> GetUserAsync() =>
+        AuthenticationState is null ? new ClaimsPrincipal() : (await AuthenticationState).User;
+
+    private async Task SaveAsync()
+    {
+        // Same re-entrancy guard as CreateNamespaceDialog's.
+        if (_isSaving)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+        try
+        {
+            var user = await GetUserAsync();
+
+            // A cleared field removes the value (NULL) rather than storing an empty one - the
+            // same thing a namespace created without it carries.
+            await NamespaceAppService.UpdateAsync(
+                Namespace.Name,
+                NullIfBlank(_model.Description),
+                NullIfBlank(_model.OriginalValueValidationRegex),
+                user,
+                CancellationToken.None
+            );
+
+            // Only when the set changed: it is a second write, and most edits are of the
+            // description.
+            if (!_projects.SetEquals(CurrentProjects))
+            {
+                await ProjectAppService.SetProjectsOfNamespaceAsync(
+                    Namespace.Name,
+                    _projects,
+                    user,
+                    CancellationToken.None
+                );
+            }
+
+            await OnChanged.InvokeAsync();
+            await CloseAsync();
+        }
+        catch (ProjectNotFoundException ex)
+        {
+            // Deleted since the page loaded. The description was saved before this was found out.
+            _errorMessage = ex.Message;
+            await OnChanged.InvokeAsync();
+        }
+        catch (VfpsException ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private static string? NullIfBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private sealed class EditNamespaceModel
+    {
+        public string? Description { get; set; }
+        public string? OriginalValueValidationRegex { get; set; }
+    }
+}

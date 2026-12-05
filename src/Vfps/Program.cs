@@ -60,6 +60,10 @@ builder.Configuration.GetSection("Authorization").Bind(authConfig);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddBlazorBlueprintComponents();
 builder.Services.AddCascadingAuthenticationState();
+
+// Scoped: one per circuit, so the browser is asked for its time zone once per tab rather than
+// on every page.
+builder.Services.AddScoped<Vfps.Components.BrowserTimeZone>();
 builder.Services.AddAuthorization();
 
 builder.Services.AddLocalization();

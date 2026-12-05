@@ -1,0 +1,168 @@
+@*
+    Creates the pseudonym of an original value in one namespace. Stays open after a success, so the
+    next value can go straight in, and starts from a blank field whenever it is opened again. The
+    result and any error stay in here: the overlay covers the page while it is open.
+*@
+@using Vfps.Data.Models
+@inject IPseudonymAppService PseudonymAppService
+@inject IStringLocalizer<SharedResources> Localizer
+
+<BbDialog Open="Open" OpenChanged="OnOpenChangedAsync">
+    <BbDialogContent>
+        <BbDialogHeader>
+            <BbDialogTitle Class="bb:leading-tight">@Localizer["App.Pseudonyms.CreateTitle"]</BbDialogTitle>
+            <BbDialogDescription>@Localizer["App.Pseudonyms.CreateDescription"]</BbDialogDescription>
+        </BbDialogHeader>
+        <form class="bb:space-y-4" @onsubmit="CreateAsync">
+            <div class="bb:flex bb:flex-wrap bb:items-end bb:gap-2">
+                <BbField Class="bb:min-w-0 bb:flex-1">
+                    <BbFieldLabel For="originalValue">@Localizer["App.Pseudonyms.OriginalValue"]</BbFieldLabel>
+                    <BbFieldContent>
+                        <BbInput
+                            @bind-Value="_value"
+                            UpdateTiming="UpdateTiming.Immediate"
+                            Id="originalValue"
+                            Required="true"
+                        />
+                    </BbFieldContent>
+                </BbField>
+                @if (AllowsMultiplePseudonyms)
+                {
+                    <BbField Class="bb:w-24">
+                        <BbFieldLabel For="createCount">@Localizer["App.Pseudonyms.CreateCount"]</BbFieldLabel>
+                        <BbFieldContent>
+                            <BbNumericInput TValue="int" @bind-Value="_count" Id="createCount" Min="1" />
+                        </BbFieldContent>
+                    </BbField>
+                }
+            </div>
+            @if (_error is not null)
+            {
+                <BbAlert id="createPseudonymError" Variant="AlertVariant.Danger">
+                    <BbAlertDescription>@_error</BbAlertDescription>
+                </BbAlert>
+            }
+            @if (_results.Count > 0)
+            {
+                <div class="bb:flex bb:flex-wrap bb:items-center bb:gap-2 bb:text-sm">
+                    <span>@Localizer["App.Pseudonyms.PseudonymLabel"]:</span>
+                    @foreach (var p in _results)
+                    {
+                        <PseudonymValue Value="@p.PseudonymValue" Prefix="@Prefix" Suffix="@Suffix" />
+                    }
+                </div>
+            }
+            <BbDialogFooter>
+                <BbButton Variant="ButtonVariant.Outline" OnClick="CloseAsync">
+                    @Localizer["App.Common.Close"]
+                </BbButton>
+                <BbButton id="createPseudonymButton" Type="ButtonType.Submit" Loading="_isCreating">
+                    @Localizer["App.Common.Create"]
+                </BbButton>
+            </BbDialogFooter>
+        </form>
+    </BbDialogContent>
+</BbDialog>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public string NamespaceName { get; set; } = null!;
+
+    /// <summary>
+    /// Whether the namespace allows more than one pseudonym per original value - gates the count
+    /// input; for any other namespace CreateAsync rejects a count above 1 anyway.
+    /// </summary>
+    [Parameter]
+    public bool AllowsMultiplePseudonyms { get; set; }
+
+    /// <summary>The namespace's fixed prefix, which PseudonymValue dims.</summary>
+    [Parameter]
+    public string? Prefix { get; set; }
+
+    /// <summary>The namespace's fixed suffix, which PseudonymValue dims.</summary>
+    [Parameter]
+    public string? Suffix { get; set; }
+
+    /// <summary>Raised after every create, for the page to list what was created.</summary>
+    [Parameter]
+    public EventCallback OnCreated { get; set; }
+
+    private string _value = string.Empty;
+    private int _count = 1;
+    private bool _isCreating;
+    private string? _error;
+    private IReadOnlyList<Pseudonym> _results = [];
+    private bool _wasOpen;
+
+    protected override void OnParametersSet()
+    {
+        if (_wasOpen && !Open)
+        {
+            _value = string.Empty;
+            _error = null;
+            _results = [];
+        }
+
+        _wasOpen = Open;
+    }
+
+    // Also reached when the dialog closes itself - the overlay, Escape, or its own close button.
+    private Task OnOpenChangedAsync(bool open) => OpenChanged.InvokeAsync(open);
+
+    private Task CloseAsync() => OpenChanged.InvokeAsync(false);
+
+    private async Task<ClaimsPrincipal> GetUserAsync() =>
+        AuthenticationState is null ? new ClaimsPrincipal() : (await AuthenticationState).User;
+
+    private async Task CreateAsync()
+    {
+        // Guards against re-entrant invocation - see the identical comment in
+        // CreateNamespaceDialog for why this matters under Blazor Server.
+        if (_isCreating)
+        {
+            return;
+        }
+
+        _isCreating = true;
+        _error = null;
+        _results = [];
+        try
+        {
+            var user = await GetUserAsync();
+            // The count input only appears (and only means anything) for a multi-psn namespace -
+            // force 1 otherwise regardless of stray field state, since CreateAsync would reject
+            // anything above that anyway. CreateAsync returns every pseudonym now stored for this
+            // original value, not just newly-created ones, so a count that was already satisfied
+            // by existing pseudonyms still shows the full set here.
+            var count = AllowsMultiplePseudonyms ? Math.Max(1, _count) : 1;
+            var created = await PseudonymAppService.CreateAsync(
+                NamespaceName,
+                _value,
+                count,
+                user,
+                CancellationToken.None
+            );
+            _results = created;
+            _value = string.Empty;
+
+            await OnCreated.InvokeAsync();
+        }
+        catch (VfpsException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+}

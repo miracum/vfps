@@ -1,5 +1,6 @@
 @using System.Security.Claims
 @using Vfps.Data.Models
+@inherits LifetimeComponentBase
 @inject INamespaceAccessGrantAppService GrantAppService
 @inject IServiceAccountAppService ServiceAccountAppService
 @inject IStringLocalizer<SharedResources> Localizer
@@ -328,21 +329,9 @@
     // on; nothing has been saved.
     private Guid? _pendingReverseLookupGrantId;
 
-    // The namespace the currently loaded grants belong to. Blazor reuses this component instance
-    // when the host reopens its dialog for a different namespace, so a parameter change has to
-    // reload rather than relying on OnInitializedAsync running again.
-    private string? _loadedFor;
-
-    protected override async Task OnParametersSetAsync()
-    {
-        if (!string.Equals(_loadedFor, NamespaceName, StringComparison.Ordinal))
-        {
-            _loadedFor = NamespaceName;
-            _error = null;
-            _createError = null;
-            await LoadAsync();
-        }
-    }
+    // Loaded once: the host keys this component by NamespaceName, so another namespace gets a new
+    // instance - new grant form and all - rather than this one being handed a new name.
+    protected override async Task OnInitializedAsync() => await LoadAsync();
 
     private async Task LoadAsync()
     {
@@ -355,13 +344,13 @@
         {
             _serviceAccounts =
             [
-                .. await ServiceAccountAppService.GetAllAsync(User, CancellationToken.None),
+                .. await ServiceAccountAppService.GetAllAsync(User, Lifetime),
             ];
 
             DefaultGranteeToFirstServiceAccount();
         }
 
-        var grants = await GrantAppService.GetAllAsync(User, CancellationToken.None);
+        var grants = await GrantAppService.GetAllAsync(User, Lifetime);
 
         _scopedGrants =
         [

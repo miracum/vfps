@@ -1,13 +1,14 @@
 @page "/batches/{BatchId:guid}"
-@rendermode InteractiveServer
 @using System.Security.Claims
 @using Microsoft.Extensions.DependencyInjection
 @using Vfps.Data.Models
+@inherits LifetimeComponentBase
 @inject IServiceProvider ServiceProvider
 @inject IStringLocalizer<SharedResources> Localizer
 @inject ILogger<BatchPage> Logger
 @inject ToastService Toast
 @inject IJSRuntime JS
+@inject BrowserTimeZone BrowserTimeZone
 
 @*
     One batch, read-only - deleted or not. Its main use is answering "where did these pseudonyms
@@ -50,7 +51,7 @@
             <BbAlert Variant="AlertVariant.Default" data-testid="batch-deleted">
                 <BbAlertTitle As="p">@Localizer["App.BatchPage.DeletedTitle"]</BbAlertTitle>
                 <BbAlertDescription>
-                    @Localizer["App.BatchPage.DeletedBody", BrowserTime.Format(deletedAt, _browserTimeZone), d.DeletedByName ?? "—"]
+                    @Localizer["App.BatchPage.DeletedBody", BrowserTime.Format(deletedAt, BrowserTimeZone.Current), d.DeletedByName ?? "—"]
                 </BbAlertDescription>
             </BbAlert>
         }
@@ -101,11 +102,11 @@
                     </div>
                     <div>
                         <dt>@Localizer["App.Batches.CreatedAt"]</dt>
-                        <dd class="bb:tabular-nums">@BrowserTime.Format(d.CreatedAt, _browserTimeZone)</dd>
+                        <dd class="bb:tabular-nums">@BrowserTime.Format(d.CreatedAt, BrowserTimeZone.Current)</dd>
                     </div>
                     <div>
                         <dt>@Localizer["App.BatchPage.LastUpdated"]</dt>
-                        <dd class="bb:tabular-nums">@BrowserTime.Format(d.LastUpdatedAt, _browserTimeZone)</dd>
+                        <dd class="bb:tabular-nums">@BrowserTime.Format(d.LastUpdatedAt, BrowserTimeZone.Current)</dd>
                     </div>
                     <div>
                         <dt>@Localizer["App.BatchPage.Rows"]</dt>
@@ -222,7 +223,6 @@
 
     private BatchDetails? _details;
     private string? _errorMessage;
-    private TimeZoneInfo _browserTimeZone = TimeZoneInfo.Utc;
 
     // Resolved rather than injected: it is only registered with object storage configured, the
     // same as on the batches page.
@@ -248,30 +248,41 @@
             return;
         }
 
+        // Supersedes any load still running: following a link from one batch to another while
+        // the first is still loading must not end with the first one's details on screen.
+        var cancellationToken = BeginLoad();
+        BatchDetails? details = null;
+        string? errorMessage = null;
         try
         {
-            _details = await _jobAppService.GetDetailsAsync(
+            details = await _jobAppService.GetDetailsAsync(
                 BatchId,
                 await GetUserAsync(),
-                CancellationToken.None
+                cancellationToken
             );
         }
         catch (PseudonymizationJobNotFoundException)
         {
-            _errorMessage = Localizer["App.BatchPage.NotFound"];
+            errorMessage = Localizer["App.BatchPage.NotFound"];
         }
         catch (VfpsException ex)
         {
-            _errorMessage = ex.Message;
+            errorMessage = ex.Message;
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        _details = details;
+        _errorMessage = errorMessage;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            _browserTimeZone = await BrowserTime.GetZoneAsync(JS, Logger);
-            StateHasChanged();
+            if (await BrowserTimeZone.EnsureResolvedAsync())
+            {
+                StateHasChanged();
+            }
         }
     }
 
@@ -282,7 +293,7 @@
             var download = await _jobAppService!.GetDownloadUrlAsync(
                 BatchId,
                 await GetUserAsync(),
-                CancellationToken.None
+                Lifetime
             );
             await JS.InvokeVoidAsync("open", download.Url, "_blank");
         }

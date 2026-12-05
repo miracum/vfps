@@ -493,6 +493,28 @@ public class NamespacesTests(PlaywrightFixture fixture) : VfpsPageTestBase(fixtu
     /// </summary>
     private const string CreateSubmitSelector = "form:has(#name) button[type=submit]";
 
+    [Fact]
+    public async Task TreeSearch_LeavesTheMatchReachableByKeyboard()
+    {
+        // BbTreeItem registers its Value with the tree only once, when it is created. Filtering
+        // the tree without keying its nodes reused the first node for the match, so the tree
+        // went on believing the namespace that used to be first was still there, and knew
+        // nothing of the match: a screen reader was told it was item 0 of 0.
+        var prefix = UniqueName();
+        var first = $"{prefix}-a";
+        var match = $"{prefix}-b";
+
+        await GotoAsync("/ui/namespaces");
+        await CreateNamespaceAsync(first);
+        await CreateNamespaceAsync(match);
+
+        await FillInputAsync("#namespaceSearch", match);
+        await Expect(TreeNode(first)).ToHaveCountAsync(0);
+
+        await Expect(TreeNode(match)).ToHaveAttributeAsync("aria-setsize", "1");
+        await Expect(TreeNode(match)).ToHaveAttributeAsync("aria-posinset", "1");
+    }
+
     private ILocator TreeNode(string namespaceName) =>
         Page.Locator($"[role=treeitem][data-value=\"{namespaceName}\"]");
 
