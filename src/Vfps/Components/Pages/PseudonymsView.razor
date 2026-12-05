@@ -1,12 +1,12 @@
 @* The pseudonyms page itself. Pseudonyms.razor routes to it and keys it by namespace, so each
    namespace gets a fresh instance - see the comment there. *@
+@inherits LifetimeComponentBase
 @inject IPseudonymAppService PseudonymAppService
 @inject INamespaceAppService NamespaceAppService
 @inject INamespacePermissionChecker PermissionChecker
 @inject IStringLocalizer<SharedResources> Localizer
 @inject ILogger<PseudonymsView> Logger
-@inject IJSRuntime JS
-@implements IDisposable
+@inject BrowserTimeZone BrowserTimeZone
 
 <PageTitle>@Localizer["App.Pseudonyms.PageTitle", NamespaceName]</PageTitle>
 
@@ -37,7 +37,7 @@
                         id="showReverseLookupButton"
                         Variant="ButtonVariant.Outline"
                         IconPosition="IconPosition.Start"
-                        OnClick="() => OnLookupDialogOpenChanged(true)"
+                        OnClick="() => _showLookupDialog = true"
                     >
                         <Icon>
                             <LucideIcon aria-hidden="true" Name="eye" Size="16" Class="reveal-mark" />
@@ -52,7 +52,7 @@
                     <BbButton
                         id="showCreatePseudonymButton"
                         IconPosition="IconPosition.Start"
-                        OnClick="() => OnCreateDialogOpenChanged(true)"
+                        OnClick="() => _showCreateDialog = true"
                     >
                         <Icon>
                             <LucideIcon aria-hidden="true" Name="plus" Size="16" />
@@ -66,227 +66,35 @@
         }
     </div>
 
-    @* The settings every pseudonym below was made with, fixed when the namespace was created -
-       so what the list shows can be read against them without going back to the namespace page:
-       why these pseudonyms are this long, where their prefix comes from, which namespace's
-       pseudonyms are this one's original values. *@
+    @* The settings every pseudonym below was made with - see NamespaceSettings. *@
     @if (_namespace is { } ns)
     {
-        <dl class="spec-row" data-testid="namespace-settings">
-            <div>
-                <dt>@Localizer["App.Namespaces.GenerationMethodColumn"]</dt>
-                <dd>@PseudonymGenerationMethodDisplay.FriendlyName(ns.PseudonymGenerationMethod)</dd>
-            </div>
-            <div>
-                <dt>@Localizer["App.Namespaces.LengthColumn"]</dt>
-                <dd class="bb:tabular-nums">@ns.PseudonymLength</dd>
-            </div>
-            @if (!string.IsNullOrEmpty(ns.PseudonymPrefix))
-            {
-                <div>
-                    <dt>@Localizer["App.Namespaces.Prefix"]</dt>
-                    <dd><PseudonymValue Value="@ns.PseudonymPrefix" /></dd>
-                </div>
-            }
-            @if (!string.IsNullOrEmpty(ns.PseudonymSuffix))
-            {
-                <div>
-                    <dt>@Localizer["App.Namespaces.Suffix"]</dt>
-                    <dd><PseudonymValue Value="@ns.PseudonymSuffix" /></dd>
-                </div>
-            }
-            @if (!string.IsNullOrEmpty(ns.OriginalValueValidationRegex))
-            {
-                <div>
-                    <dt>@Localizer["App.Namespaces.ValidationRegex"]</dt>
-                    <dd><code class="break-anywhere">@ns.OriginalValueValidationRegex</code></dd>
-                </div>
-            }
-            @if (ns.AllowsMultiplePseudonyms)
-            {
-                <div>
-                    <dt>@Localizer["App.Namespaces.AllowsMultiplePseudonymsColumn"]</dt>
-                    <dd>@Localizer["App.Common.Yes"]</dd>
-                </div>
-            }
-            @if (!string.IsNullOrEmpty(ns.ParentName))
-            {
-                <div>
-                    <dt>@Localizer["App.Namespaces.ParentColumn"]</dt>
-                    <dd><a class="section-link" href="@($"/ui/namespaces/{Uri.EscapeDataString(ns.ParentName)}/pseudonyms")">@ns.ParentName</a></dd>
-                </div>
-            }
-        </dl>
+        <NamespaceSettings Namespace="ns" />
     }
 
-    @* Results and errors stay inside each dialog: its overlay covers the page while it's open.
-       Each dialog stays open after a success so the next value can go straight in. *@
-    <BbDialog Open="_showCreateDialog" OpenChanged="OnCreateDialogOpenChanged">
-        <BbDialogContent>
-            <BbDialogHeader>
-                <BbDialogTitle Class="bb:leading-tight">@Localizer["App.Pseudonyms.CreateTitle"]</BbDialogTitle>
-                <BbDialogDescription>@Localizer["App.Pseudonyms.CreateDescription"]</BbDialogDescription>
-            </BbDialogHeader>
-            <form class="bb:space-y-4" @onsubmit="CreatePseudonymAsync">
-                <div class="bb:flex bb:flex-wrap bb:items-end bb:gap-2">
-                    <BbField Class="bb:min-w-0 bb:flex-1">
-                        <BbFieldLabel For="originalValue">@Localizer["App.Pseudonyms.OriginalValue"]</BbFieldLabel>
-                        <BbFieldContent>
-                            <BbInput
-                                @bind-Value="_createValue"
-                                UpdateTiming="UpdateTiming.Immediate"
-                                Id="originalValue"
-                                Required="true"
-                            />
-                        </BbFieldContent>
-                    </BbField>
-                    @if (_allowsMultiplePseudonyms)
-                    {
-                        <BbField Class="bb:w-24">
-                            <BbFieldLabel For="createCount">@Localizer["App.Pseudonyms.CreateCount"]</BbFieldLabel>
-                            <BbFieldContent>
-                                <BbNumericInput TValue="int" @bind-Value="_createCount" Id="createCount" Min="1" />
-                            </BbFieldContent>
-                        </BbField>
-                    }
-                </div>
-                @if (_createError is not null)
-                {
-                    <BbAlert id="createPseudonymError" Variant="AlertVariant.Danger">
-                        <BbAlertDescription>@_createError</BbAlertDescription>
-                    </BbAlert>
-                }
-                @if (_createResults.Count > 0)
-                {
-                    <div class="bb:flex bb:flex-wrap bb:items-center bb:gap-2 bb:text-sm">
-                        <span>@Localizer["App.Pseudonyms.PseudonymLabel"]:</span>
-                        @foreach (var p in _createResults)
-                        {
-                            <PseudonymValue Value="@p.PseudonymValue" Prefix="@_prefix" Suffix="@_suffix" />
-                        }
-                    </div>
-                }
-                <BbDialogFooter>
-                    <BbButton Variant="ButtonVariant.Outline" OnClick="() => OnCreateDialogOpenChanged(false)">
-                        @Localizer["App.Common.Close"]
-                    </BbButton>
-                    <BbButton id="createPseudonymButton" Type="ButtonType.Submit" Loading="_isCreating">
-                        @Localizer["App.Common.Create"]
-                    </BbButton>
-                </BbDialogFooter>
-            </form>
-        </BbDialogContent>
-    </BbDialog>
+    <CreatePseudonymDialog
+        Open="_showCreateDialog"
+        OpenChanged="value => _showCreateDialog = value"
+        NamespaceName="@NamespaceName"
+        AllowsMultiplePseudonyms="_allowsMultiplePseudonyms"
+        Prefix="@_prefix"
+        Suffix="@_suffix"
+        OnCreated="RefreshGridAsync"
+    />
 
-    <BbDialog Open="_showLookupDialog" OpenChanged="OnLookupDialogOpenChanged">
-        <BbDialogContent>
-            <BbDialogHeader>
-                <BbDialogTitle Class="bb:leading-tight bb:flex bb:items-center bb:gap-2">
-                    <LucideIcon aria-hidden="true" Name="eye" Size="18" Class="reveal-mark" />
-                    @Localizer["App.Pseudonyms.ReverseLookupTitle"]
-                </BbDialogTitle>
-                <BbDialogDescription>@Localizer["App.Pseudonyms.ReverseLookupDescription"]</BbDialogDescription>
-            </BbDialogHeader>
-            <form class="bb:space-y-4" @onsubmit="ReverseLookupAsync">
-                <BbField>
-                    <BbFieldLabel For="lookupValue">@Localizer["App.Pseudonyms.PseudonymValue"]</BbFieldLabel>
-                    <BbFieldContent>
-                        <BbInput
-                            @bind-Value="_lookupValue"
-                            UpdateTiming="UpdateTiming.Immediate"
-                            Id="lookupValue"
-                        />
-                    </BbFieldContent>
-                </BbField>
-                @if (_lookupError is not null)
-                {
-                    <BbAlert Variant="AlertVariant.Danger">
-                        <BbAlertDescription>@_lookupError</BbAlertDescription>
-                    </BbAlert>
-                }
-                @if (_lookupResult is not null)
-                {
-                    <p class="bb:text-sm">
-                        @Localizer["App.Pseudonyms.OriginalValueLabel"]: <OriginalValue Value="@_lookupResult.OriginalValue" />
-                    </p>
-                }
-                <BbDialogFooter>
-                    <BbButton Variant="ButtonVariant.Outline" OnClick="() => OnLookupDialogOpenChanged(false)">
-                        @Localizer["App.Common.Close"]
-                    </BbButton>
-                    <BbButton id="reverseLookupButton" Type="ButtonType.Submit" Loading="_isLookingUp">
-                        @Localizer["App.Pseudonyms.LookUp"]
-                    </BbButton>
-                </BbDialogFooter>
-            </form>
-        </BbDialogContent>
-    </BbDialog>
+    <ReverseLookupDialog
+        Open="_showLookupDialog"
+        OpenChanged="value => _showLookupDialog = value"
+        NamespaceName="@NamespaceName"
+    />
 
-    @* Opened from a row's chain action, so it comes up over that row rather than as a card that
-       appeared above the list, out of sight of the row that asked for it. *@
-    <BbDialog Open="@(_chainSourceValue is not null)" OpenChanged="OnChainDialogOpenChanged">
-        <BbDialogContent>
-            @if (_chainSourceValue is { } chainSourceValue)
-            {
-                <BbDialogHeader>
-                    <BbDialogTitle Class="bb:leading-tight">@Localizer["App.Pseudonyms.ChainTitle"]</BbDialogTitle>
-                    <BbDialogDescription>@Localizer["App.Pseudonyms.ChainDescription", NamespaceName]</BbDialogDescription>
-                </BbDialogHeader>
-                <form class="bb:space-y-4" @onsubmit="ChainPseudonymAsync">
-                    <p class="bb:text-sm">
-                        @Localizer["App.Pseudonyms.ChainOriginalValue"]:
-                        <PseudonymValue Value="@chainSourceValue" Prefix="@_prefix" Suffix="@_suffix" />
-                    </p>
-                    <BbField>
-                        <BbFieldLabel For="chainTarget">@Localizer["App.Pseudonyms.ChainTarget"]</BbFieldLabel>
-                        <BbFieldContent>
-                            <select
-                                @bind="_chainTargetNamespace"
-                                id="chainTarget"
-                                class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
-                            >
-                                @foreach (var child in _children)
-                                {
-                                    <option value="@child.Name">@child.Name</option>
-                                }
-                            </select>
-                        </BbFieldContent>
-                    </BbField>
-                    @if (_chainError is not null)
-                    {
-                        <BbAlert Variant="AlertVariant.Danger">
-                            <BbAlertDescription>@_chainError</BbAlertDescription>
-                        </BbAlert>
-                    }
-                    @if (_chainResult is not null)
-                    {
-                        <p class="bb:text-sm">
-                            @Localizer["App.Pseudonyms.PseudonymLabel"]:
-                            <PseudonymValue Value="@_chainResult.PseudonymValue" />
-                            <BbButton
-                                Variant="ButtonVariant.Link"
-                                Size="ButtonSize.Small"
-                                Href="@($"/ui/namespaces/{Uri.EscapeDataString(_chainResult.NamespaceName)}/pseudonyms")"
-                            >
-                                @Localizer["App.Common.Browse"]
-                            </BbButton>
-                        </p>
-                    }
-                    <BbDialogFooter>
-                        <BbButton Variant="ButtonVariant.Outline" OnClick="CancelChain">
-                            @(_chainResult is null ? Localizer["App.Common.Cancel"] : Localizer["App.Common.Close"])
-                        </BbButton>
-                        @if (_chainResult is null)
-                        {
-                            <BbButton id="chainPseudonymButton" Type="ButtonType.Submit" Loading="_isChaining">
-                                @Localizer["App.Common.Create"]
-                            </BbButton>
-                        }
-                    </BbDialogFooter>
-                </form>
-            }
-        </BbDialogContent>
-    </BbDialog>
+    <ChainPseudonymDialog
+        @bind-SourceValue="_chainSourceValue"
+        NamespaceName="@NamespaceName"
+        Children="_children"
+        Prefix="@_prefix"
+        Suffix="@_suffix"
+    />
 
     @if (_errorMessage is not null)
     {
@@ -418,7 +226,7 @@
                             Title="@Localizer["App.Pseudonyms.CreatedAt"]"
                         >
                             <CellTemplate Context="p">
-                                @BrowserTime.Format(p.CreatedAt, _browserTimeZone)
+                                @BrowserTime.Format(p.CreatedAt, BrowserTimeZone.Current)
                             </CellTemplate>
                         </BbDataGridPropertyColumn>
                         <BbDataGridTemplateColumn Title="@Localizer["App.Pseudonyms.CreatedBy"]">
@@ -467,7 +275,7 @@
                                                 Size="ButtonSize.IconSmall"
                                                 data-testid="chainPseudonymButton"
                                                 AriaLabel="@Localizer["App.Pseudonyms.ChainTitle"]"
-                                                OnClick="() => StartChain(p.PseudonymValue)"
+                                                OnClick="() => _chainSourceValue = p.PseudonymValue"
                                             >
                                                 <LucideIcon aria-hidden="true" Name="copy-plus" Size="16" />
                                             </BbButton>
@@ -550,28 +358,18 @@
     // (e.g. permissions changed mid-session) can't let anyone search original values they aren't
     // allowed to see.
     // Both start out true and are corrected as soon as the checks below return. The usual caller
-    // can do both, and starting from false would make their buttons blink out and back while the
-    // circuit takes over from the prerender. The app service enforces both regardless.
+    // can do both, and starting from false would make their buttons pop in a moment after the
+    // rest of the page. The app service enforces both regardless.
     private bool _hasReverseLookupAccess = true;
     private bool _hasWriteAccess = true;
 
-    private TimeZoneInfo _browserTimeZone = TimeZoneInfo.Utc;
-
-    // The create and reverse-lookup dialogs. Each one's result and error belong to that dialog, so
-    // they are cleared when it closes - reopening it later starts from a blank field.
+    // Whether the create and reverse-lookup dialogs are open. Each dialog owns its own field,
+    // result and error, and clears them when it closes.
     private bool _showCreateDialog;
     private bool _showLookupDialog;
 
-    private string _lookupValue = string.Empty;
-    private bool _isLookingUp;
-    private string? _lookupError;
-    private Vfps.Data.Models.Pseudonym? _lookupResult;
-
-    private string _createValue = string.Empty;
-    private int _createCount = 1;
-    private bool _isCreating;
-    private string? _createError;
-    private IReadOnlyList<Vfps.Data.Models.Pseudonym> _createResults = [];
+    // The pseudonym a row's chain action was clicked for; its dialog is open while this is set.
+    private string? _chainSourceValue;
 
     // Whether this namespace allows more than one pseudonym per original value - gates the count
     // input above the create form; a non-multi namespace never needs it, since CreateAsync always
@@ -590,18 +388,14 @@
     private string? _prefix;
     private string? _suffix;
 
-    private string? _chainSourceValue;
-    private string _chainTargetNamespace = string.Empty;
-    private bool _isChaining;
-    private string? _chainError;
-    private Vfps.Data.Models.Pseudonym? _chainResult;
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            _browserTimeZone = await BrowserTime.GetZoneAsync(JS, Logger);
-            StateHasChanged();
+            if (await BrowserTimeZone.EnsureResolvedAsync())
+            {
+                StateHasChanged();
+            }
         }
     }
 
@@ -612,12 +406,12 @@
         _hasReverseLookupAccess = await PermissionChecker.HasReverseLookupAccessAsync(
             user,
             NamespaceName,
-            CancellationToken.None
+            Lifetime
         );
         _hasWriteAccess = await PermissionChecker.HasWriteAccessAsync(
             user,
             NamespaceName,
-            CancellationToken.None
+            Lifetime
         );
 
         try
@@ -625,7 +419,7 @@
             _children = await NamespaceAppService.ListChildrenAsync(
                 NamespaceName,
                 user,
-                CancellationToken.None
+                Lifetime
             );
         }
         catch (VfpsException)
@@ -640,7 +434,7 @@
             var @namespace = await NamespaceAppService.GetAsync(
                 NamespaceName,
                 user,
-                CancellationToken.None
+                Lifetime
             );
             _namespace = @namespace;
             _allowsMultiplePseudonyms = @namespace.AllowsMultiplePseudonyms;
@@ -654,90 +448,27 @@
         }
     }
 
-    private void StartChain(string pseudonymValue)
+    // Leaving the page, or switching namespace (see Pseudonyms.razor), throws this instance away;
+    // a search it still has running is for a page nobody is looking at any more. The search runs
+    // on the grid's own token linked to the Cancel button, not on Lifetime, hence this.
+    protected override void Dispose(bool disposing)
     {
-        _chainSourceValue = pseudonymValue;
-        _chainTargetNamespace = _children[0].Name;
-        _chainError = null;
-        _chainResult = null;
+        if (disposing)
+        {
+            _run.Cts?.Cancel();
+        }
+
+        base.Dispose(disposing);
     }
 
-    private void CancelChain()
+    // A created pseudonym belongs in the list straight away.
+    private async Task RefreshGridAsync()
     {
-        _chainSourceValue = null;
-        _chainError = null;
-        _chainResult = null;
-    }
-
-    // Also reached when a dialog closes itself - the overlay, Escape, or its own close button.
-    private void OnChainDialogOpenChanged(bool open)
-    {
-        if (!open)
+        if (_grid is not null)
         {
-            CancelChain();
+            await _grid.RefreshDataAsync();
         }
     }
-
-    private void OnCreateDialogOpenChanged(bool open)
-    {
-        _showCreateDialog = open;
-        if (!open)
-        {
-            _createValue = string.Empty;
-            _createError = null;
-            _createResults = [];
-        }
-    }
-
-    private void OnLookupDialogOpenChanged(bool open)
-    {
-        _showLookupDialog = open;
-        if (!open)
-        {
-            _lookupValue = string.Empty;
-            _lookupError = null;
-            _lookupResult = null;
-        }
-    }
-
-    private async Task ChainPseudonymAsync()
-    {
-        // Same re-entrancy guard as CreatePseudonymAsync above.
-        if (_isChaining || _chainSourceValue is null)
-        {
-            return;
-        }
-
-        _isChaining = true;
-        _chainError = null;
-        _chainResult = null;
-        try
-        {
-            var user = await GetUserAsync();
-            // This namespace's pseudonym value becomes the child namespace's original value -
-            // that chaining is the whole point of a parent/child hierarchy.
-            var created = await PseudonymAppService.CreateAsync(
-                _chainTargetNamespace,
-                _chainSourceValue,
-                1,
-                user,
-                CancellationToken.None
-            );
-            _chainResult = created[0];
-        }
-        catch (VfpsException ex)
-        {
-            _chainError = ex.Message;
-        }
-        finally
-        {
-            _isChaining = false;
-        }
-    }
-
-    // Switching namespace throws this instance away (see Pseudonyms.razor); a search it still
-    // has running is for a page nobody is looking at any more.
-    public void Dispose() => _run.Cts?.Cancel();
 
     private async Task<ClaimsPrincipal> GetUserAsync() =>
         AuthenticationState is null ? new ClaimsPrincipal() : (await AuthenticationState).User;
@@ -910,92 +641,6 @@
             }
 
             StateHasChanged();
-        }
-    }
-
-    private async Task CreatePseudonymAsync()
-    {
-        // Guards against re-entrant invocation - see the identical comment on
-        // Namespaces.razor's CreateNamespaceAsync for why this matters under Blazor Server.
-        if (_isCreating)
-        {
-            return;
-        }
-
-        _isCreating = true;
-        _createError = null;
-        _createResults = [];
-        try
-        {
-            var user = await GetUserAsync();
-            // The count input only appears (and only means anything) for a multi-psn namespace -
-            // force 1 otherwise regardless of stray field state, since CreateAsync would reject
-            // anything above that anyway. CreateAsync returns every pseudonym now stored for this
-            // original value, not just newly-created ones, so a count that was already satisfied
-            // by existing pseudonyms still shows the full set here.
-            var count = _allowsMultiplePseudonyms ? Math.Max(1, _createCount) : 1;
-            var created = await PseudonymAppService.CreateAsync(
-                NamespaceName,
-                _createValue,
-                count,
-                user,
-                CancellationToken.None
-            );
-            _createResults = created;
-            _createValue = string.Empty;
-
-            if (_grid is not null)
-            {
-                await _grid.RefreshDataAsync();
-            }
-        }
-        catch (VfpsException ex)
-        {
-            _createError = ex.Message;
-        }
-        finally
-        {
-            _isCreating = false;
-        }
-    }
-
-    private async Task ReverseLookupAsync()
-    {
-        // Guards against re-entrant invocation - see the identical comment on
-        // Namespaces.razor's CreateNamespaceAsync for why this matters under Blazor Server.
-        if (_isLookingUp)
-        {
-            return;
-        }
-
-        _isLookingUp = true;
-        _lookupError = null;
-        _lookupResult = null;
-        try
-        {
-            var user = await GetUserAsync();
-            _lookupResult = await PseudonymAppService.ReverseLookupAsync(
-                NamespaceName,
-                _lookupValue,
-                user,
-                CancellationToken.None
-            );
-            if (_lookupResult is null)
-            {
-                _lookupError = Localizer[
-                    "App.Pseudonyms.NotFoundInNamespace",
-                    _lookupValue,
-                    NamespaceName
-                ];
-            }
-        }
-        catch (VfpsException ex)
-        {
-            _lookupError = ex.Message;
-        }
-        finally
-        {
-            _isLookingUp = false;
         }
     }
 }

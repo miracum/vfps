@@ -1,8 +1,8 @@
 @page "/access-control"
-@rendermode InteractiveServer
 @using Microsoft.Extensions.Options
 @using Vfps.Config
 @using Vfps.Data.Models
+@inherits LifetimeComponentBase
 @inject IOptions<AuthorizationConfig> AuthorizationConfigOptions
 @inject INamespacePermissionChecker PermissionChecker
 @inject INamespaceAppService NamespaceAppService
@@ -170,8 +170,8 @@
     {
         // An admin's own listing is the full set - GetAllAsync filters to what the caller can
         // read, and a non-admin has already been turned away above.
-        _namespaces = await NamespaceAppService.GetAllAsync(_user, CancellationToken.None);
-        _grants = await GrantAppService.GetAllAsync(_user, CancellationToken.None);
+        _namespaces = await NamespaceAppService.GetAllAsync(_user, Lifetime);
+        _grants = await GrantAppService.GetAllAsync(_user, Lifetime);
     }
 
     /// <summary>

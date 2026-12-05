@@ -1,0 +1,73 @@
+@*
+    The second step of a de-pseudonymization or an export: exactly what is about to be revealed,
+    shown before anything starts. Display only - NewBatchDialog owns the confirmation.
+*@
+@using Vfps.Data.Models
+@inject IStringLocalizer<SharedResources> Localizer
+
+<div class="bb:space-y-4 bb:py-2" id="revealReview">
+    <div class="reveal-note bb:space-y-1">
+        <p class="bb:flex bb:items-center bb:gap-2 bb:font-medium">
+            <LucideIcon aria-hidden="true" Name="eye" Size="16" />
+            @Localizer["App.Batches.ReviewTitle"]
+        </p>
+        <p class="bb:text-sm">
+            @(IsExport
+                ? Localizer["App.Batches.ReviewExportBody"].Value
+                : Localizer["App.Batches.ReviewDepseudonymizeBody"].Value)
+        </p>
+    </div>
+    @if (IsExport)
+    {
+        <dl class="detail-list bb:text-sm">
+            <dt>@Localizer["App.Batches.ReviewNamespace"]</dt>
+            <dd class="bb:font-mono">@NamespaceName</dd>
+        </dl>
+    }
+    else
+    {
+        <dl class="detail-list bb:text-sm">
+            <dt>@Localizer["App.Batches.ReviewFile"]</dt>
+            <dd class="bb:font-mono">@FileName</dd>
+        </dl>
+        <table class="review-table bb:text-sm">
+            <thead>
+                <tr>
+                    <th scope="col">@Localizer["App.Batches.SourceColumn"]</th>
+                    <th scope="col">@Localizer["App.Batches.TargetColumn"]</th>
+                    <th scope="col">@Localizer["App.Batches.ReviewNamespace"]</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var mapping in Mappings)
+                {
+                    <tr>
+                        <td class="bb:font-mono">@mapping.SourceColumn</td>
+                        <td class="@(mapping.TargetColumn is null ? "bb:text-muted-foreground" : "bb:font-mono")">
+                            @(mapping.TargetColumn ?? Localizer["App.Batches.ReviewInPlace"].Value)
+                        </td>
+                        <td class="bb:font-mono">@mapping.Namespace</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    /// <summary>An export of a whole namespace, rather than a file's columns de-pseudonymized.</summary>
+    [Parameter]
+    public bool IsExport { get; set; }
+
+    /// <summary>The namespace an export reads.</summary>
+    [Parameter]
+    public string? NamespaceName { get; set; }
+
+    /// <summary>The file a de-pseudonymization reads.</summary>
+    [Parameter]
+    public string? FileName { get; set; }
+
+    /// <summary>The columns a de-pseudonymization reveals, and from which namespace.</summary>
+    [Parameter]
+    public IReadOnlyList<ColumnMapping> Mappings { get; set; } = [];
+}

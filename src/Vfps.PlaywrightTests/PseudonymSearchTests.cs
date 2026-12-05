@@ -166,7 +166,8 @@ public class PseudonymSearchTests(PlaywrightFixture fixture) : VfpsPageTestBase(
 
         await Page.Locator("[data-testid=chainPseudonymButton]").ClickAsync();
         await Page.ClickAsync("#chainPseudonymButton");
-        await Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Browse" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Browse" })
+            .ClickAsync();
 
         await Expect(Page.Locator("h1")).ToContainTextAsync(child);
         await Expect(OriginalValue("bob")).ToBeVisibleAsync();

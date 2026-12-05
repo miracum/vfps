@@ -1273,6 +1273,9 @@
   <data name="App.Common.Yes" xml:space="preserve">
     <value>Yes</value>
   </data>
+  <data name="App.Common.Loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
   <data name="App.Common.MoreAbout" xml:space="preserve">
     <value>More about {0}</value>
   </data>

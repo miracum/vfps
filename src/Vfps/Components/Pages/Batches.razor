@@ -1,14 +1,13 @@
 @page "/batches"
 @* the page's former address, kept so existing bookmarks still land here *@
 @page "/csv-jobs"
-@rendermode InteractiveServer
 @implements IAsyncDisposable
 @using System.Security.Claims
 @using Microsoft.Extensions.DependencyInjection
 @using Microsoft.Extensions.Options
 @using Vfps.Config
-@using Vfps.CsvProcessing
 @using Vfps.Data.Models
+@inherits LifetimeComponentBase
 @inject IOptions<S3Config> S3ConfigOptions
 @inject IServiceProvider ServiceProvider
 @inject INamespaceAppService NamespaceAppService
@@ -18,6 +17,7 @@
 @inject ILogger<Batches> Logger
 @inject ToastService Toast
 @inject IStringLocalizer<SharedResources> Localizer
+@inject BrowserTimeZone BrowserTimeZone
 
 <PageTitle>@Localizer["App.Batches.PageTitle"]</PageTitle>
 
@@ -70,509 +70,13 @@ else
         }
 
         @* The form is a dialog opened from the header, so the jobs - what a returning user comes
-           here to check on - are what the page opens on. Its width is a plain style for the
-           reason given on Namespaces.razor's create dialog. Only the fields scroll, so the submit
-           button stays in reach however many mapping rows there are. The dialog stays open while
-           the file uploads, its progress shown in here, and closes once the job exists. *@
-        <BbDialog Open="_showNewJobDialog" OpenChanged="OnNewJobDialogOpenChanged">
-            <BbDialogContent style="max-width: 56rem;">
-                <BbDialogHeader>
-                    <BbDialogTitle Class="bb:leading-tight">@Localizer["App.Batches.NewBatchTitle"]</BbDialogTitle>
-                    <BbDialogDescription Class="job-dialog-intro">
-                        @Localizer["App.Batches.NewBatchDescription"]
-                    </BbDialogDescription>
-                </BbDialogHeader>
-
-                @* In here rather than on the page: the dialog's overlay covers the page. *@
-                @if (_createError is not null)
-                {
-                    <BbAlert Variant="AlertVariant.Danger">
-                        <BbAlertTitle As="p">@Localizer["App.Batches.CreateErrorTitle"]</BbAlertTitle>
-                        <BbAlertDescription>@_createError</BbAlertDescription>
-                    </BbAlert>
-                }
-
-                @* Hidden rather than removed while the review below is showing: taking the form out
-                   of the DOM would take its file picker - and the file the browser holds in it -
-                   with it, and the upload would have nothing to send. *@
-                <div class="dialog-body bb:space-y-6 bb:py-2" hidden="@_isReviewing">
-                <div class="bb:grid bb:grid-cols-1 bb:gap-4 bb:sm:grid-cols-2">
-                    <BbField>
-                        <BbFieldLabel For="direction">@Localizer["App.Batches.Direction"]</BbFieldLabel>
-                        <BbFieldContent>
-                            <select
-                                @bind="_direction"
-                                @bind:after="OnDirectionChanged"
-                                id="direction"
-                                class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
-                            >
-                                <option value="@nameof(PseudonymizationJobDirection.Pseudonymize)">
-                                    @Localizer["App.Batches.DirectionPseudonymizeOption"]
-                                </option>
-                                <option value="@nameof(PseudonymizationJobDirection.Depseudonymize)">
-                                    @Localizer["App.Batches.DirectionDepseudonymizeOption"]
-                                </option>
-                                <option value="@nameof(PseudonymizationJobDirection.Import)">
-                                    @Localizer["App.Batches.DirectionImportOption"]
-                                </option>
-                                <option value="@nameof(PseudonymizationJobDirection.Export)">
-                                    @Localizer["App.Batches.DirectionExportOption"]
-                                </option>
-                            </select>
-                            @* The options are short names - a full sentence each got cut off in
-                               the select - and what the chosen one does is said here instead. The
-                               two directions that reveal original values say it in their warning
-                               below, so they get no second description here. *@
-                            @if (DirectionHint is { } directionHint)
-                            {
-                                <p class="bb:mt-1 bb:text-xs bb:text-muted-foreground" id="directionHint">
-                                    @directionHint
-                                </p>
-                            }
-                        </BbFieldContent>
-                    </BbField>
-                    @* An export has nothing to upload - its rows come from the database - so the
-                       file picker and the header-row question don't apply to it. Encoding and
-                       delimiter still do: they describe the file being written. *@
-                    @if (RequiresInputFile)
-                    {
-                        <BbField>
-                            <BbFieldLabel For="csvFileInput">@Localizer["App.Batches.CsvFile"]</BbFieldLabel>
-                            <BbFieldContent>
-                                <input
-                                    type="file"
-                                    id="csvFileInput"
-                                    accept=".csv,text/csv"
-                                    @onchange="OnFileSelectedAsync"
-                                    class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:file:border-0 bb:file:bg-transparent bb:file:text-sm bb:file:font-medium"
-                                />
-                            </BbFieldContent>
-                        </BbField>
-                    }
-                </div>
-
-                @* Both of these hand back original values in bulk, so both get the same
-                   "this reveals the data" warning the manual reverse-lookup box carries. *@
-                @if (SelectedDirection is PseudonymizationJobDirection.Depseudonymize
-                    or PseudonymizationJobDirection.Export)
-                {
-                    <BbAlert Variant="AlertVariant.Warning">
-                        <BbAlertDescription>
-                            @(SelectedDirection == PseudonymizationJobDirection.Export
-                                ? Localizer["App.Batches.ExportWarning"].Value
-                                : Localizer["App.Batches.DepseudonymizeWarning"].Value)
-                        </BbAlertDescription>
-                    </BbAlert>
-                }
-
-                @* Most files need none of this changed, so it stays folded away with what it's set
-                   to in plain view - which is how a semicolon-separated file that came out as one
-                   long column gets noticed. Right under the file picker rather than at the end of
-                   the form, because the source columns below are read using these settings. A
-                   native details element: nothing about opening it needs the server, and the fields
-                   stay in the DOM when it's closed. *@
-                <details class="file-format">
-                    <summary>
-                        <LucideIcon aria-hidden="true" Name="chevron-right" Size="16" Class="file-format-chevron" />
-                        <span class="bb:text-sm bb:font-medium">@Localizer["App.Batches.FileFormat"]</span>
-                        <span class="bb:text-sm bb:text-muted-foreground" id="fileFormatSummary">@FileFormatSummary</span>
-                    </summary>
-                    <div class="bb:mt-3 bb:grid bb:grid-cols-1 bb:gap-4 bb:sm:grid-cols-3">
-                        <BbField>
-                            <BbFieldLabel For="encoding">@Localizer["App.Batches.Encoding"]</BbFieldLabel>
-                            <BbFieldContent>
-                                <select
-                                    @bind="_encoding"
-                                    id="encoding"
-                                    class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
-                                >
-                                    @foreach (var encoding in Enum.GetValues<CsvFileEncoding>())
-                                    {
-                                        <option value="@encoding">@CsvFileEncodings.ToDisplayName(encoding)</option>
-                                    }
-                                </select>
-                            </BbFieldContent>
-                        </BbField>
-                        <BbField>
-                            <BbFieldLabel For="delimiter">@Localizer["App.Batches.Delimiter"]</BbFieldLabel>
-                            <BbFieldContent>
-                                <BbInput
-                                    @bind-Value="_delimiter"
-                                    @bind-Value:after="DetectColumnsAsync"
-                                    Id="delimiter"
-                                />
-                            </BbFieldContent>
-                        </BbField>
-                        @if (RequiresInputFile)
-                        {
-                            <BbField>
-                                <BbFieldLabel For="hasHeaderRow">@Localizer["App.Batches.HeaderRow"]</BbFieldLabel>
-                                <BbFieldContent>
-                                    <div class="bb:flex bb:h-10 bb:items-center bb:gap-2">
-                                        <BbCheckbox
-                                            Checked="_hasHeaderRow"
-                                            CheckedChanged="OnHasHeaderRowChangedAsync"
-                                            Id="hasHeaderRow"
-                                        />
-                                        <label for="hasHeaderRow" class="bb:text-sm">@Localizer["App.Batches.HasHeaderRow"]</label>
-                                    </div>
-                                </BbFieldContent>
-                            </BbField>
-                        }
-                    </div>
-                </details>
-
-                @* Only a pseudonymizing job can be told not to create: every other direction
-                   either reads pseudonyms or stores pairs the caller already holds. The app
-                   service rejects a mode set on one of those rather than ignoring it, so this
-                   must not offer one there. *@
-                @if (SelectedDirection == PseudonymizationJobDirection.Pseudonymize)
-                {
-                    <BbField>
-                        <BbFieldLabel For="pseudonymizeMode">
-                            @Localizer["App.Batches.PseudonymizeMode"]
-                        </BbFieldLabel>
-                        <div class="field-with-note">
-                            <BbFieldContent>
-                                <select
-                                    @bind="_pseudonymizeMode"
-                                    id="pseudonymizeMode"
-                                    class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
-                                >
-                                    <option value="@nameof(PseudonymizeMode.CreateIfMissing)">
-                                        @Localizer["App.Batches.PseudonymizeModeCreateIfMissingOption"]
-                                    </option>
-                                    <option value="@nameof(PseudonymizeMode.FailIfMissing)">
-                                        @Localizer["App.Batches.PseudonymizeModeFailIfMissingOption"]
-                                    </option>
-                                    <option value="@nameof(PseudonymizeMode.KeepIfMissing)">
-                                        @Localizer["App.Batches.PseudonymizeModeKeepIfMissingOption"]
-                                    </option>
-                                    <option value="@nameof(PseudonymizeMode.ReplaceIfMissing)">
-                                        @Localizer["App.Batches.PseudonymizeModeReplaceIfMissingOption"]
-                                    </option>
-                                </select>
-                            </BbFieldContent>
-                            @* Keeping the original value means a "pseudonymized" file can still hold
-                               identifying data, so that one is said in the reveal style
-                               (wwwroot/app.css) rather than as ordinary help text. *@
-                            @if (SelectedPseudonymizeMode == PseudonymizeMode.KeepIfMissing)
-                            {
-                                <p class="reveal-note bb:text-xs" id="pseudonymizeModeHint">
-                                    @Localizer["App.Batches.PseudonymizeModeKeepIfMissingHint"]
-                                </p>
-                            }
-                            else
-                            {
-                                <p class="bb:text-xs bb:text-muted-foreground" id="pseudonymizeModeHint">
-                                    @(SelectedPseudonymizeMode switch
-                                    {
-                                        PseudonymizeMode.FailIfMissing => Localizer["App.Batches.PseudonymizeModeFailIfMissingHint"],
-                                        PseudonymizeMode.ReplaceIfMissing => Localizer["App.Batches.PseudonymizeModeReplaceIfMissingHint"],
-                                        _ => Localizer["App.Batches.PseudonymizeModeCreateIfMissingHint"],
-                                    })
-                                </p>
-                            }
-                        </div>
-                    </BbField>
-                    @if (SelectedPseudonymizeMode == PseudonymizeMode.ReplaceIfMissing)
-                    {
-                        <BbField>
-                            <BbFieldLabel For="unresolvedValueReplacement">
-                                @Localizer["App.Batches.UnresolvedValueReplacement"]
-                            </BbFieldLabel>
-                            <BbFieldContent>
-                                <BbInput
-                                    @bind-Value="_unresolvedValueReplacement"
-                                    Id="unresolvedValueReplacement"
-                                    maxlength="@PseudonymizationJobAppService.MaxUnresolvedValueReplacementLength"
-                                    Placeholder="@Localizer["App.Batches.UnresolvedValueReplacementPlaceholder"]"
-                                />
-                            </BbFieldContent>
-                        </BbField>
-                    }
-                }
-
-                @* Import and export both act on exactly one namespace rather than an
-                   arbitrary set of column mappings, so each gets its own, much smaller form -
-                   see ColumnMapping's own doc comment for how the one mapping they do carry is
-                   read back. *@
-                @if (IsColumnTransform)
-                {
-                    <div>
-                        <h3 class="bb:text-sm bb:font-medium">@Localizer["App.Batches.ColumnMappings"]</h3>
-                        @* Both sentences on one line, with the space between them written out:
-                           split across a @if block, Razor dropped the whitespace and the two ran
-                           together ("...in place).Pick a CSV file"). *@
-                        <p class="bb:mt-1 bb:text-sm bb:text-muted-foreground">
-                            @(_direction == nameof(PseudonymizationJobDirection.Depseudonymize) ? Localizer["App.Batches.ColumnMappingsHintDepseudonymize"] : Localizer["App.Batches.ColumnMappingsHintPseudonymize"]) @Localizer["App.Batches.ColumnMappingsHintSuffix"]
-                        </p>
-
-                        <div class="bb:mt-3 bb:space-y-3">
-                            @foreach (var row in _columnMappings)
-                            {
-                                <div class="field-box mapping-row">
-                                    <BbField>
-                                        <BbFieldLabel For="@row.SourceColumnId">
-                                            @Localizer["App.Batches.SourceColumn"]
-                                        </BbFieldLabel>
-                                        <BbFieldContent>
-                                            <CsvColumnSelector
-                                                Value="@row.SourceColumn"
-                                                ValueChanged="@(value => row.SourceColumn = value ?? string.Empty)"
-                                                Columns="_detectedColumns"
-                                                Id="@row.SourceColumnId"
-                                                Placeholder="@Localizer["App.Batches.SourceColumnPlaceholder"]"
-                                            />
-                                        </BbFieldContent>
-                                    </BbField>
-                                    <BbField>
-                                        <BbFieldLabel For="@row.TargetColumnId">
-                                            @Localizer["App.Batches.TargetColumn"]
-                                        </BbFieldLabel>
-                                        <BbFieldContent>
-                                            <BbInput
-                                                @bind-Value="row.TargetColumn"
-                                                Id="@row.TargetColumnId"
-                                                Placeholder="@Localizer["App.Batches.TargetColumnPlaceholder"]"
-                                            />
-                                        </BbFieldContent>
-                                    </BbField>
-                                    <BbField>
-                                        <BbFieldLabel For="@row.NamespaceId">@Localizer["App.Batches.NamespaceLabel"]</BbFieldLabel>
-                                        <BbFieldContent>
-                                            <select
-                                                @bind="row.Namespace"
-                                                id="@row.NamespaceId"
-                                                class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
-                                            >
-                                                <option value="">@Localizer["App.Batches.SelectNamespace"]</option>
-                                                @foreach (var ns in _namespaces)
-                                                {
-                                                    <option value="@ns.Name">@ns.Name</option>
-                                                }
-                                            </select>
-                                        </BbFieldContent>
-                                    </BbField>
-                                    <BbButton
-                                        Variant="ButtonVariant.Ghost"
-                                        Size="ButtonSize.Icon"
-                                        OnClick="() => RemoveMappingRow(row)"
-                                        Disabled="@(_columnMappings.Count == 1)"
-                                        AriaLabel="@Localizer["App.Batches.RemoveMapping"]"
-                                    >
-                                        <LucideIcon aria-hidden="true" Name="x" Size="16" />
-                                    </BbButton>
-                                </div>
-                            }
-                        </div>
-
-                        <BbButton Variant="ButtonVariant.Outline" Size="ButtonSize.Small" OnClick="AddMappingRow" Class="bb:mt-3">
-                            <LucideIcon aria-hidden="true" Name="plus" Size="16" />
-                            @Localizer["App.Batches.AddColumnMapping"]
-                        </BbButton>
-                    </div>
-                }
-                else
-                {
-                    @* One form for both: an export picks a namespace, and an import picks the same
-                       plus which two columns of its file hold the pair. *@
-                    <div>
-                        <h3 class="bb:text-sm bb:font-medium">
-                            @(!IsImport
-                                ? Localizer["App.Batches.ExportTitle"].Value
-                                : ImportsIntoNamespaceColumn
-                                    // There is no single namespace to name once each row carries
-                                    // its own, so the heading stops promising one.
-                                    ? Localizer["App.Batches.ImportTitleNamespaceColumn"].Value
-                                    : Localizer["App.Batches.ImportTitle"].Value)
-                        </h3>
-                        <p class="bb:mt-1 bb:text-sm bb:text-muted-foreground">
-                            @(IsImport
-                                ? Localizer["App.Batches.ImportHint"].Value
-                                : Localizer["App.Batches.ExportHint"].Value)
-                        </p>
-
-                        <div class="field-box bb:mt-3">
-                            @* An import that reads its namespace from a column has no single
-                               namespace to pick, so the picker gives way to the column selector
-                               below rather than sitting there meaning nothing. *@
-                            @if (!ImportsIntoNamespaceColumn)
-                            {
-                                <BbField>
-                                    <BbFieldLabel For="batchNamespace">@Localizer["App.Batches.NamespaceLabel"]</BbFieldLabel>
-                                    <BbFieldContent>
-                                        <select
-                                            @bind="_namespaceMapping.Namespace"
-                                            id="batchNamespace"
-                                            class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
-                                        >
-                                            <option value="">@Localizer["App.Batches.SelectNamespace"]</option>
-                                            @foreach (var ns in _namespaces)
-                                            {
-                                                <option value="@ns.Name">@ns.Name</option>
-                                            }
-                                        </select>
-                                    </BbFieldContent>
-                                </BbField>
-                            }
-                            @* Only an import reads columns; an export writes the two it is told to
-                               here by CreateCsvExportJobRequest's own defaults. All three offer
-                               the uploaded file's own header row where there is one - the same
-                               selector the transform mappings above use. *@
-                            @if (IsImport)
-                            {
-                                <BbField>
-                                    <BbFieldLabel For="originalValueColumn">
-                                        @Localizer["App.Batches.OriginalValueColumn"]
-                                    </BbFieldLabel>
-                                    <BbFieldContent>
-                                        <CsvColumnSelector
-                                            Value="@_namespaceMapping.SourceColumn"
-                                            ValueChanged="@(value => _namespaceMapping.SourceColumn = value ?? string.Empty)"
-                                            Columns="_detectedColumns"
-                                            Id="originalValueColumn"
-                                        />
-                                    </BbFieldContent>
-                                </BbField>
-                                <BbField>
-                                    <BbFieldLabel For="pseudonymValueColumn">
-                                        @Localizer["App.Batches.PseudonymValueColumn"]
-                                    </BbFieldLabel>
-                                    <BbFieldContent>
-                                        <CsvColumnSelector
-                                            Value="@_namespaceMapping.TargetColumn"
-                                            ValueChanged="@(value => _namespaceMapping.TargetColumn = value)"
-                                            Columns="_detectedColumns"
-                                            Id="pseudonymValueColumn"
-                                        />
-                                    </BbFieldContent>
-                                </BbField>
-                                <BbField>
-                                    <BbFieldLabel For="namespaceColumn">
-                                        @Localizer["App.Batches.NamespaceColumn"]
-                                    </BbFieldLabel>
-                                    <BbFieldContent>
-                                        <CsvColumnSelector
-                                            Value="@_namespaceMapping.NamespaceColumn"
-                                            ValueChanged="@(value => _namespaceMapping.NamespaceColumn = value)"
-                                            Columns="_detectedColumns"
-                                            Id="namespaceColumn"
-                                            Placeholder="@Localizer["App.Batches.NamespaceColumnPlaceholder"]"
-                                        />
-                                    </BbFieldContent>
-                                </BbField>
-                            }
-                        </div>
-                        @if (IsImport)
-                        {
-                            <p class="bb:mt-2 bb:text-sm bb:text-muted-foreground">
-                                @(ImportsIntoNamespaceColumn
-                                    ? Localizer["App.Batches.NamespaceColumnSetHint"].Value
-                                    : Localizer["App.Batches.NamespaceColumnHint"].Value)
-                            </p>
-                        }
-                    </div>
-                }
-
-                </div>
-
-                @* Only while the browser-to-S3 PUT itself is in flight - the job already exists
-                   server-side by this point (see StartUploadJobAsync), so this is purely local,
-                   client-side upload progress, distinct from the per-job processing progress the
-                   jobs grid shows once the runner picks the job up. *@
-                @if (_uploadProgressPercent is { } uploadProgressPercent)
-                {
-                    <div class="bb:space-y-1" id="uploadProgress">
-                        <p class="bb:text-sm bb:text-muted-foreground">
-                            @Localizer["App.Batches.Uploading"]
-                        </p>
-                        <BbProgress Value="@BatchDisplay.ProgressValue(uploadProgressPercent)" ShowLabel="true" aria-label="@Localizer["App.Batches.Uploading"]" />
-                    </div>
-                }
-
-                @* The second step of a de-pseudonymization or an export: what is about to be revealed,
-                   in full, before anything starts. Both hand back original values in bulk into a
-                   file anyone who can download it can read - see SubmitJobAsync. *@
-                @if (_isReviewing)
-                {
-                    var isExport = SelectedDirection == PseudonymizationJobDirection.Export;
-                    <div class="bb:space-y-4 bb:py-2" id="revealReview">
-                        <div class="reveal-note bb:space-y-1">
-                            <p class="bb:flex bb:items-center bb:gap-2 bb:font-medium">
-                                <LucideIcon aria-hidden="true" Name="eye" Size="16" />
-                                @Localizer["App.Batches.ReviewTitle"]
-                            </p>
-                            <p class="bb:text-sm">
-                                @(isExport
-                                    ? Localizer["App.Batches.ReviewExportBody"].Value
-                                    : Localizer["App.Batches.ReviewDepseudonymizeBody"].Value)
-                            </p>
-                        </div>
-                        @if (isExport)
-                        {
-                            <dl class="detail-list bb:text-sm">
-                                <dt>@Localizer["App.Batches.ReviewNamespace"]</dt>
-                                <dd class="bb:font-mono">@_namespaceMapping.Namespace</dd>
-                            </dl>
-                        }
-                        else
-                        {
-                            <dl class="detail-list bb:text-sm">
-                                <dt>@Localizer["App.Batches.ReviewFile"]</dt>
-                                <dd class="bb:font-mono">@_fileName</dd>
-                            </dl>
-                            <table class="review-table bb:text-sm">
-                                <thead>
-                                    <tr>
-                                        <th scope="col">@Localizer["App.Batches.SourceColumn"]</th>
-                                        <th scope="col">@Localizer["App.Batches.TargetColumn"]</th>
-                                        <th scope="col">@Localizer["App.Batches.ReviewNamespace"]</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var mapping in _reviewMappings)
-                                    {
-                                        <tr>
-                                            <td class="bb:font-mono">@mapping.SourceColumn</td>
-                                            <td class="@(mapping.TargetColumn is null ? "bb:text-muted-foreground" : "bb:font-mono")">
-                                                @(mapping.TargetColumn ?? Localizer["App.Batches.ReviewInPlace"].Value)
-                                            </td>
-                                            <td class="bb:font-mono">@mapping.Namespace</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        }
-                    </div>
-                }
-
-                <BbDialogFooter>
-                    @if (_isReviewing)
-                    {
-                        <BbButton Variant="ButtonVariant.Outline" Disabled="_isCreating" OnClick="() => _isReviewing = false">
-                            @Localizer["App.Common.Back"]
-                        </BbButton>
-                        <BbButton id="confirmRevealBatchButton" OnClick="SubmitJobAsync" Loading="_isCreating">
-                            @(SelectedDirection == PseudonymizationJobDirection.Export
-                                ? Localizer["App.Batches.ReviewConfirmExport"].Value
-                                : Localizer["App.Batches.ReviewConfirmDepseudonymize"].Value)
-                        </BbButton>
-                    }
-                    else
-                    {
-                        <BbButton Variant="ButtonVariant.Outline" OnClick="() => OnNewJobDialogOpenChanged(false)">
-                            @Localizer["App.Common.Cancel"]
-                        </BbButton>
-                        <BbButton id="submitBatchButton" OnClick="SubmitJobAsync" Loading="_isCreating">
-                            @(RequiresInputFile
-                                ? Localizer["App.Batches.UploadAndProcess"].Value
-                                : Localizer["App.Batches.StartExport"].Value)
-                        </BbButton>
-                    }
-                </BbDialogFooter>
-            </BbDialogContent>
-        </BbDialog>
+           here to check on - are what the page opens on. *@
+        <NewBatchDialog
+            Open="_showNewJobDialog"
+            OpenChanged="OnNewJobDialogOpenChanged"
+            Namespaces="_namespaces"
+            OnCreated="ReloadJobsAsync"
+        />
 
         <BbCard>
             <BbCardHeader>
@@ -734,7 +238,7 @@ else
                         <BbDataGridTemplateColumn Title="@Localizer["App.Batches.CreatedAt"]">
                             <ChildContent Context="j">
                                 <span class="batch-created bb:tabular-nums">
-                                    @BrowserTime.Format(j.CreatedAt, _browserTimeZone)
+                                    @BrowserTime.Format(j.CreatedAt, BrowserTimeZone.Current)
                                 </span>
                             </ChildContent>
                         </BbDataGridTemplateColumn>
@@ -872,41 +376,7 @@ else
 
     private IPseudonymizationJobAppService? _jobAppService;
     private IReadOnlyList<Namespace> _namespaces = [];
-    private readonly List<ColumnMappingRow> _columnMappings = [new()];
 
-    // The single namespace (and, for an import, the two column names) an import or export job
-    // acts on. Reuses ColumnMappingRow because that's exactly the shape those jobs store - one
-    // ColumnMapping, read back by PseudonymizationJobAppService.ResolveSingleNamespaceMapping.
-    // Its generated per-row element ids go unused here: there is only ever one of these on the
-    // page, so its fields carry plain literal ids instead. Kept across submits so importing
-    // several files into the same namespace doesn't mean re-picking it every time.
-    private readonly ColumnMappingRow _namespaceMapping = new()
-    {
-        SourceColumn = CsvNamespaceColumns.OriginalValue,
-        TargetColumn = CsvNamespaceColumns.PseudonymValue,
-    };
-
-    private string _direction = nameof(PseudonymizationJobDirection.Pseudonymize);
-
-    // Defaults to today's behavior, which is also what the create-if-not-exist API does: a job
-    // submitted without thinking about this question behaves exactly as it always has.
-    private string _pseudonymizeMode = nameof(PseudonymizeMode.CreateIfMissing);
-
-    // Empty by default: an unresolved value becomes a blank cell unless a marker is typed in.
-    // Nullable because BbInput reports an emptied field as null.
-    private string? _unresolvedValueReplacement;
-    private CsvFileEncoding _encoding = CsvFileEncoding.Utf8;
-    private string _delimiter = ",";
-    private bool _hasHeaderRow = true;
-    private string? _fileName;
-    private IReadOnlyList<string> _detectedColumns = [];
-    private bool _isCreating;
-
-    // Set only while StartUploadJobAsync's browser-to-S3 PUT is in flight - see
-    // OnUploadProgress. Null the rest of the time, including once the upload finishes, so the
-    // progress bar in the markup disappears again rather than getting stuck at 100%.
-    private double? _uploadProgressPercent;
-    private string? _createError;
     private IReadOnlyList<PseudonymizationJob> _jobs = [];
     private bool _isAdmin;
     private bool _showClearFinishedConfirm;
@@ -922,46 +392,8 @@ else
     private readonly Dictionary<Guid, (long Rows, DateTimeOffset At)> _lastProgressSnapshot = [];
     private readonly Dictionary<Guid, double> _throughputByJobId = [];
 
-    private CancellationTokenSource? _pollCts;
+    // Runs on Lifetime, so disposing the page stops it.
     private Task? _pollTask;
-
-    private PseudonymizationJobDirection SelectedDirection =>
-        Enum.Parse<PseudonymizationJobDirection>(_direction);
-
-    // Only ever sent for a Pseudonymize job - the app service rejects it on any other direction,
-    // and the selector that sets it is not rendered there, so a direction change leaving a stale
-    // value behind must not reach the request.
-    private PseudonymizeMode SelectedPseudonymizeMode =>
-        SelectedDirection == PseudonymizationJobDirection.Pseudonymize
-            ? Enum.Parse<PseudonymizeMode>(_pseudonymizeMode)
-            : PseudonymizeMode.CreateIfMissing;
-
-    // Whether the file picker was on screen before the last direction change - see
-    // OnDirectionChanged.
-    private bool _hadInputFile = true;
-
-    // Pseudonymize and Depseudonymize share one form (an arbitrary number of column mappings);
-    // Import and Export each have their own, single-namespace one.
-    private bool IsColumnTransform =>
-        SelectedDirection
-            is PseudonymizationJobDirection.Pseudonymize
-                or PseudonymizationJobDirection.Depseudonymize;
-
-    private bool IsImport => SelectedDirection == PseudonymizationJobDirection.Import;
-
-    // An import whose target namespace comes from a column of the file rather than from the
-    // picker. Blank-checked rather than null-checked because clearing the selector back to its
-    // empty option yields "" - which has to mean "not set", or the form would look like it had a
-    // namespace column while submitting a job with none.
-    private bool ImportsIntoNamespaceColumn =>
-        IsImport && !string.IsNullOrWhiteSpace(_namespaceMapping.NamespaceColumn);
-
-    // Everything except an export starts with a file the browser uploads straight to S3; an
-    // export's rows come from the database, so it has no file picker, no header-row question and
-    // no upload step at all.
-    private bool RequiresInputFile => SelectedDirection != PseudonymizationJobDirection.Export;
-
-    private TimeZoneInfo _browserTimeZone = TimeZoneInfo.Utc;
 
     // The home page's "New job" links here with ?new=1, which opens the form straight away. A
     // string rather than a bool: Blazor parses a bool query parameter strictly ("true"/"false"
@@ -971,6 +403,8 @@ else
     public string? OpenNewJob { get; set; }
 
     private bool _showNewJobDialog;
+
+    private void OnNewJobDialogOpenChanged(bool open) => _showNewJobDialog = open;
 
     protected override async Task OnInitializedAsync()
     {
@@ -983,13 +417,12 @@ else
 
         var user = await GetUserAsync();
         _isAdmin = PermissionChecker.IsAdmin(user);
-        _namespaces = await NamespaceAppService.GetAllAsync(user, CancellationToken.None);
+        _namespaces = await NamespaceAppService.GetAllAsync(user, Lifetime);
 
         await ReloadJobsAsync();
         _showNewJobDialog = OpenNewJob is "1" or "true";
 
-        _pollCts = new CancellationTokenSource();
-        _pollTask = PollLoopAsync(_pollCts.Token);
+        _pollTask = PollLoopAsync(Lifetime);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -999,8 +432,10 @@ else
             return;
         }
 
-        _browserTimeZone = await BrowserTime.GetZoneAsync(JS, Logger);
-        StateHasChanged();
+        if (await BrowserTimeZone.EnsureResolvedAsync())
+        {
+            StateHasChanged();
+        }
     }
 
     private async Task PollLoopAsync(CancellationToken cancellationToken)
@@ -1042,7 +477,7 @@ else
         }
 
         var user = await GetUserAsync();
-        _jobs = await _jobAppService.ListAsync(user, CancellationToken.None);
+        _jobs = await _jobAppService.ListAsync(user, Lifetime);
         UpdateThroughput(_jobs);
     }
 
@@ -1094,430 +529,6 @@ else
     private string HangfireJobDetailsUrl(string hangfireJobId) =>
         $"{NavigationManager.BaseUri}hangfire/jobs/details/{Uri.EscapeDataString(hangfireJobId)}";
 
-    private async Task OnHasHeaderRowChangedAsync(bool value)
-    {
-        _hasHeaderRow = value;
-        await DetectColumnsAsync();
-    }
-
-    // Runs on every file selection, regardless of _hasHeaderRow - the filename is purely a
-    // display label for the jobs list, unrelated to column detection.
-    private async Task OnFileSelectedAsync()
-    {
-        try
-        {
-            _fileName = await JS.InvokeAsync<string?>(
-                "vfpsCsvUpload.getSelectedFileName",
-                "csvFileInput"
-            );
-        }
-        catch (Microsoft.JSInterop.JSException)
-        {
-            _fileName = null;
-        }
-
-        await DetectColumnsAsync();
-    }
-
-    // Invoked from JS (vfpsCsvUpload.uploadFile's xhr.upload.onprogress) via the
-    // DotNetObjectReference passed into that call - see StartUploadJobAsync.
-    [JSInvokable]
-    public void OnUploadProgress(double loadedBytes, double totalBytes)
-    {
-        _uploadProgressPercent = totalBytes > 0 ? loadedBytes / totalBytes * 100.0 : 0;
-        StateHasChanged();
-    }
-
-    private async Task DetectColumnsAsync()
-    {
-        if (!_hasHeaderRow)
-        {
-            _detectedColumns = [];
-            return;
-        }
-
-        try
-        {
-            _detectedColumns = await JS.InvokeAsync<string[]>(
-                "vfpsCsvUpload.readHeaderRow",
-                "csvFileInput",
-                _delimiter
-            );
-        }
-        catch (Microsoft.JSInterop.JSException)
-        {
-            _detectedColumns = [];
-        }
-    }
-
-    private void OnDirectionChanged()
-    {
-        // The previous direction's error no longer describes what the form now asks for.
-        _createError = null;
-        _isReviewing = false;
-
-        // Switching to or from Export tears the file picker out of the DOM (or puts a fresh,
-        // empty one back), so the browser has no file selected any more while _fileName and
-        // _detectedColumns still describe the one picked before the switch. Only reset on that
-        // transition: switching between the two transform directions leaves the same input
-        // element - and the file in it - in place, and clearing the detected columns there would
-        // drop the source-column dropdowns back to free text for no reason.
-        if (RequiresInputFile != _hadInputFile)
-        {
-            _hadInputFile = RequiresInputFile;
-            _fileName = null;
-            _detectedColumns = [];
-        }
-    }
-
-    // Also reached when the dialog closes itself - the overlay, Escape, or its own close button.
-    // The settings and mappings filled in so far are kept, so reopening after a stray click
-    // doesn't mean starting over. The file is not: closing the dialog tears its file picker out of
-    // the DOM, so the browser no longer holds the file _fileName and _detectedColumns describe -
-    // the same reason OnDirectionChanged drops them.
-    private void OnNewJobDialogOpenChanged(bool open)
-    {
-        _showNewJobDialog = open;
-        if (!open)
-        {
-            _createError = null;
-            _fileName = null;
-            _detectedColumns = [];
-            _isReviewing = false;
-        }
-    }
-
-    // A de-pseudonymization or an export hands back original values in bulk, so its submit first
-    // shows exactly what is about to be revealed (the review panel), and only the explicit
-    // confirmation there starts the job. Every other direction starts straight away, as before.
-    private bool _isReviewing;
-    private IReadOnlyList<ColumnMapping> _reviewMappings = [];
-
-    private string? DirectionHint =>
-        SelectedDirection switch
-        {
-            PseudonymizationJobDirection.Pseudonymize =>
-                Localizer["App.Batches.DirectionHintPseudonymize"].Value,
-            PseudonymizationJobDirection.Import =>
-                Localizer["App.Batches.DirectionHintImport"].Value,
-            _ => null,
-        };
-
-    // What the folded File format group is set to. An export writes its file without a header-row
-    // question to answer, so it says nothing about one.
-    private string FileFormatSummary
-    {
-        get
-        {
-            var parts = new List<string>
-            {
-                CsvFileEncodings.ToDisplayName(_encoding),
-                Localizer["App.Batches.FileFormatDelimiter", _delimiter].Value,
-            };
-
-            if (RequiresInputFile)
-            {
-                parts.Add(
-                    _hasHeaderRow
-                        ? Localizer["App.Batches.FileFormatHasHeader"].Value
-                        : Localizer["App.Batches.FileFormatNoHeader"].Value
-                );
-            }
-
-            return string.Join(", ", parts);
-        }
-    }
-
-    private bool IsRevealingDirection =>
-        SelectedDirection
-            is PseudonymizationJobDirection.Depseudonymize
-                or PseudonymizationJobDirection.Export;
-
-    private async Task SubmitJobAsync()
-    {
-        if (IsRevealingDirection && !_isReviewing)
-        {
-            _isReviewing = PrepareReview();
-            return;
-        }
-
-        await CreateJobAsync();
-
-        // Back to the form whatever happened: on success the dialog has closed already, and on a
-        // failure the error is shown above the form it is about.
-        _isReviewing = false;
-    }
-
-    /// <summary>
-    /// The same checks the job would fail on, run before the review rather than after it - a
-    /// review of a job that can't start would only ask for a confirmation it then ignores.
-    /// </summary>
-    private bool PrepareReview()
-    {
-        _createError = null;
-
-        if (SelectedDirection == PseudonymizationJobDirection.Export)
-        {
-            if (string.IsNullOrWhiteSpace(_namespaceMapping.Namespace))
-            {
-                _createError = Localizer["App.Batches.NoNamespaceError"];
-                return false;
-            }
-
-            _reviewMappings = [];
-            return true;
-        }
-
-        if (string.IsNullOrEmpty(_fileName))
-        {
-            _createError = Localizer["App.Batches.NoFileError"];
-            return false;
-        }
-
-        var mappings = BuildColumnMappings();
-        if (mappings is null)
-        {
-            return false;
-        }
-
-        _reviewMappings = mappings;
-        return true;
-    }
-
-    private void AddMappingRow() => _columnMappings.Add(new ColumnMappingRow());
-
-    private void RemoveMappingRow(ColumnMappingRow row) => _columnMappings.Remove(row);
-
-    private async Task CreateJobAsync()
-    {
-        if (_jobAppService is null)
-        {
-            return;
-        }
-
-        // Guards against re-entrant invocation - see the identical comment on
-        // Namespaces.razor's CreateNamespaceAsync for why this matters under Blazor Server.
-        if (_isCreating)
-        {
-            return;
-        }
-
-        _isCreating = true;
-        _createError = null;
-        try
-        {
-            var user = await GetUserAsync();
-            if (SelectedDirection == PseudonymizationJobDirection.Export)
-            {
-                await StartExportJobAsync(user);
-            }
-            else
-            {
-                await StartUploadJobAsync(user);
-            }
-        }
-        catch (VfpsException ex)
-        {
-            _createError = ex.Message;
-        }
-        catch (Microsoft.JSInterop.JSException ex)
-        {
-            _createError = Localizer["App.Batches.UploadFailed", ex.Message];
-        }
-        finally
-        {
-            _isCreating = false;
-        }
-    }
-
-    // Everything but an export: create the job, then PUT the file straight to S3 from the browser
-    // and tell the server the upload landed - both done by vfpsCsvUpload.uploadFile itself, see
-    // its own call below for why.
-    private async Task StartUploadJobAsync(ClaimsPrincipal user)
-    {
-        var mappings = BuildColumnMappings();
-        if (mappings is null)
-        {
-            return;
-        }
-
-        var request = new CreateCsvJobRequest(
-            _encoding,
-            _delimiter,
-            _hasHeaderRow,
-            mappings,
-            SelectedDirection,
-            _fileName,
-            SelectedPseudonymizeMode,
-            // Only sent with the mode it belongs to - the app service rejects it on any other, and
-            // switching modes after typing one must not leave it behind in the request.
-            SelectedPseudonymizeMode == PseudonymizeMode.ReplaceIfMissing
-                ? _unresolvedValueReplacement ?? string.Empty
-                : string.Empty
-        );
-        var (job, upload) = await _jobAppService!.CreateJobAsync(
-            request,
-            user,
-            CancellationToken.None
-        );
-
-        _uploadProgressPercent = 0;
-
-        // Resolved against NavigationManager.BaseUri (which already carries the "/ui" PathBase),
-        // not hardcoded - see Program.cs's own comment on why every server-side route in this app
-        // is written without that prefix and added back at the middleware level.
-        var completeUrl = NavigationManager
-            .ToAbsoluteUri($"batches/{job.Id}/upload-complete")
-            .ToString();
-
-        using (var dotNetRef = DotNetObjectReference.Create(this))
-        {
-            try
-            {
-                // The CancellationToken overload, not the plain one: it bypasses Blazor Server's
-                // default one-minute JS-interop timeout (CircuitOptions.JSInteropDefaultCallTimeout),
-                // which otherwise applies to *any* awaited .NET-to-JS call regardless of how long
-                // the underlying operation legitimately takes. Without this, a multi-hundred-MB
-                // upload on anything slower than ~8 MB/s would have the .NET side give up and throw
-                // here while the browser's PUT keeps running in the background and succeeds anyway -
-                // what actually bounds how long this may run is the presigned URL's own expiry
-                // (S3Config.PresignedUrlExpiry), not this call.
-                //
-                // vfpsCsvUpload.uploadFile itself now also calls the /batches/{id}/upload-complete
-                // endpoint directly (a plain HTTP request, not routed through this interop call)
-                // right after its PUT succeeds - see that JS function and endpoint for why: the
-                // job must still get queued even if the circuit dies mid-upload, which this await
-                // alone can't guarantee no matter how its timeout is configured.
-                // BL0016 can't see the caller: CreateJobAsync catches the JSException this throws and
-                // reports it as "Upload failed" in the dialog.
-#pragma warning disable BL0016
-                await JS.InvokeVoidAsync(
-                    "vfpsCsvUpload.uploadFile",
-                    CancellationToken.None,
-                    "csvFileInput",
-                    upload.Url,
-                    completeUrl,
-                    dotNetRef
-                );
-#pragma warning restore BL0016
-            }
-            finally
-            {
-                // Cleared on both success and failure - a failed upload's error is shown via
-                // _createError (see CreateJobAsync's catch block), not a stalled progress bar.
-                _uploadProgressPercent = null;
-            }
-        }
-
-        Toast.Success(
-            job.OriginalFileName is null
-                ? Localizer["App.Batches.UploadedNoFileName"].Value
-                : Localizer["App.Batches.UploadedWithFileName", job.OriginalFileName].Value,
-            Localizer["App.Batches.BatchCreated"]
-        );
-
-        if (IsColumnTransform)
-        {
-            _columnMappings.Clear();
-            _columnMappings.Add(new ColumnMappingRow());
-        }
-
-        _detectedColumns = [];
-        _fileName = null;
-        _showNewJobDialog = false;
-        await ReloadJobsAsync();
-    }
-
-    // No file, no upload URL, no AwaitingUpload state - the job is queued the moment it's created.
-    private async Task StartExportJobAsync(ClaimsPrincipal user)
-    {
-        if (string.IsNullOrWhiteSpace(_namespaceMapping.Namespace))
-        {
-            _createError = Localizer["App.Batches.NoNamespaceError"];
-            return;
-        }
-
-        await _jobAppService!.CreateExportJobAsync(
-            new CreateCsvExportJobRequest(_namespaceMapping.Namespace, _encoding, _delimiter),
-            user,
-            CancellationToken.None
-        );
-
-        Toast.Success(
-            Localizer["App.Batches.ExportStarted", _namespaceMapping.Namespace].Value,
-            Localizer["App.Batches.BatchCreated"]
-        );
-
-        _showNewJobDialog = false;
-        await ReloadJobsAsync();
-    }
-
-    /// <summary>
-    /// The mappings to submit, or null when the form isn't filled in enough to submit at all
-    /// (with <see cref="_createError"/> already set to say why).
-    /// </summary>
-    private IReadOnlyList<ColumnMapping>? BuildColumnMappings()
-    {
-        if (IsImport)
-        {
-            if (
-                !ImportsIntoNamespaceColumn
-                && string.IsNullOrWhiteSpace(_namespaceMapping.Namespace)
-            )
-            {
-                _createError = Localizer["App.Batches.NoNamespaceError"];
-                return null;
-            }
-
-            if (
-                string.IsNullOrWhiteSpace(_namespaceMapping.SourceColumn)
-                || string.IsNullOrWhiteSpace(_namespaceMapping.TargetColumn)
-            )
-            {
-                _createError = Localizer["App.Batches.NoImportColumnsError"];
-                return null;
-            }
-
-            return
-            [
-                new ColumnMapping
-                {
-                    SourceColumn = _namespaceMapping.SourceColumn,
-                    TargetColumn = _namespaceMapping.TargetColumn,
-                    // Left empty when the namespace comes from a column: there is no single one,
-                    // and a leftover value from the picker would be a lie about where the rows
-                    // went. See ColumnMapping.NamespaceColumn.
-                    Namespace = ImportsIntoNamespaceColumn
-                        ? string.Empty
-                        : _namespaceMapping.Namespace,
-                    NamespaceColumn = ImportsIntoNamespaceColumn
-                        ? _namespaceMapping.NamespaceColumn
-                        : null,
-                },
-            ];
-        }
-
-        var mappings = _columnMappings
-            .Where(m =>
-                !string.IsNullOrWhiteSpace(m.SourceColumn) && !string.IsNullOrWhiteSpace(m.Namespace)
-            )
-            .Select(m => new ColumnMapping
-            {
-                SourceColumn = m.SourceColumn,
-                TargetColumn = string.IsNullOrWhiteSpace(m.TargetColumn) ? null : m.TargetColumn,
-                Namespace = m.Namespace,
-            })
-            .ToList();
-
-        if (mappings.Count == 0)
-        {
-            _createError = Localizer["App.Batches.NoMappingsError"];
-            return null;
-        }
-
-        return mappings;
-    }
-
     /// <summary>
     /// Runs a job-row action (cancel, download, clear-finished) and turns a known app-service
     /// failure into a toast instead of an unhandled exception. Unlike CreateJobAsync's own
@@ -1563,7 +574,7 @@ else
             var download = await _jobAppService!.GetDownloadUrlAsync(
                 jobId,
                 user,
-                CancellationToken.None
+                Lifetime
             );
             try
             {
@@ -1641,9 +652,12 @@ else
         }
     }
 
+    // Blazor calls DisposeAsync instead of Dispose on a component that has both, so this is
+    // where Lifetime gets cancelled - which stops the poll loop, and the query it may be waiting
+    // on, rather than leaving the page's disposal to wait that query out.
     public async ValueTask DisposeAsync()
     {
-        _pollCts?.Cancel();
+        Dispose();
         if (_pollTask is not null)
         {
             try
@@ -1655,27 +669,5 @@ else
                 // expected
             }
         }
-
-        _pollCts?.Dispose();
-    }
-
-    private sealed class ColumnMappingRow
-    {
-        // A stable per-row id, distinct from list position - looping with a mutable index
-        // variable and using it inside nested components' Id parameters isn't safe here, since
-        // those parameters are captured by reference in the surrounding ChildContent closures.
-        private readonly string _id = Guid.NewGuid().ToString("N");
-
-        public string SourceColumnId => $"sourceColumn-{_id}";
-        public string TargetColumnId => $"targetColumn-{_id}";
-        public string NamespaceId => $"namespace-{_id}";
-
-        public string SourceColumn { get; set; } = string.Empty;
-        public string? TargetColumn { get; set; }
-        public string Namespace { get; set; } = string.Empty;
-
-        // Import only, and only ever on the single _namespaceMapping row - see
-        // ColumnMapping.NamespaceColumn.
-        public string? NamespaceColumn { get; set; }
     }
 }

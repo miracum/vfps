@@ -16,7 +16,7 @@
    database icon on every top-level row said nothing the page's own heading doesn't. In the label
    rather than through BbTreeItem's Icon parameter, which renders it with role="img" and no way to
    mark it as decorative. *@
-<BbTreeItem Value="@Node.Name" IsLeaf="@(Children.Count == 0)">
+<BbTreeItem Value="@Node.Name" IsLeaf="@(_children.Count == 0)">
     <LabelTemplate>
         <span class="bb:flex bb:min-w-0 bb:items-center bb:gap-2">
             @if (Depth > 0)
@@ -27,14 +27,16 @@
         </span>
     </LabelTemplate>
     <ChildContent>
-        @foreach (var child in Children)
+        @foreach (var child in _children)
         {
+            @* Keyed for the same reason as the roots on the namespaces page. *@
             <NamespaceTreeNode
+                @key="child.Name"
                 Node="child"
                 ChildrenByParent="ChildrenByParent"
                 VisibleNames="VisibleNames"
                 Depth="Depth + 1"
-                Ancestry="NodeAncestry"
+                Ancestry="_nodeAncestry"
             />
         }
     </ChildContent>
@@ -68,11 +70,15 @@
     [Parameter]
     public IReadOnlySet<string> Ancestry { get; set; } = new HashSet<string>(StringComparer.Ordinal);
 
-    private HashSet<string> NodeAncestry =>
-        new(Ancestry, StringComparer.Ordinal) { Node.Name };
+    // Both derived from the parameters alone, so worked out once when they arrive rather than
+    // on every read - _children is read twice per render, and _nodeAncestry once per child.
+    private HashSet<string> _nodeAncestry = [];
+    private List<Namespace> _children = [];
 
-    private List<Namespace> Children =>
-        ChildrenByParent.TryGetValue(Node.Name, out var children)
+    protected override void OnParametersSet()
+    {
+        _nodeAncestry = new(Ancestry, StringComparer.Ordinal) { Node.Name };
+        _children = ChildrenByParent.TryGetValue(Node.Name, out var children)
             ?
             [
                 .. children.Where(c =>
@@ -82,4 +88,5 @@
                 ),
             ]
             : [];
+    }
 }

@@ -1,8 +1,8 @@
 @page "/projects"
 @page "/projects/{ProjectName}"
-@rendermode InteractiveServer
 @using System.ComponentModel.DataAnnotations
 @using Vfps.Data.Models
+@inherits LifetimeComponentBase
 @inject IProjectAppService ProjectAppService
 @inject INamespaceAppService NamespaceAppService
 @inject INamespacePermissionChecker PermissionChecker
@@ -390,34 +390,40 @@
 
     private async Task LoadAsync()
     {
-        _unavailableMessage = null;
+        // Supersedes any load still running: moving from one project to the next while the first
+        // is still loading must not end with the first one's data under the second one's address.
+        var cancellationToken = BeginLoad();
+        IReadOnlyList<Project> projects;
+        string? unavailableMessage = null;
         if (ProjectName is { } projectName)
         {
             try
             {
-                _projects =
-                [
-                    await ProjectAppService.GetAsync(projectName, _user, CancellationToken.None),
-                ];
+                projects = [await ProjectAppService.GetAsync(projectName, _user, cancellationToken)];
             }
             catch (VfpsException ex)
             {
-                _projects = [];
-                _unavailableMessage = ex.Message;
+                projects = [];
+                unavailableMessage = ex.Message;
             }
         }
         else
         {
-            _projects =
+            projects =
             [
-                .. (await ProjectAppService.GetAllAsync(_user, CancellationToken.None)).OrderBy(
+                .. (await ProjectAppService.GetAllAsync(_user, cancellationToken)).OrderBy(
                     p => p.Name,
                     StringComparer.Ordinal
                 ),
             ];
         }
 
-        _namespaces = await NamespaceAppService.GetAllAsync(_user, CancellationToken.None);
+        var namespaces = await NamespaceAppService.GetAllAsync(_user, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        _projects = projects;
+        _unavailableMessage = unavailableMessage;
+        _namespaces = namespaces;
     }
 
     private static List<string> MembersOf(Project project) =>

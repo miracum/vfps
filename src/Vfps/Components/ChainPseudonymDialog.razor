@@ -1,0 +1,173 @@
+@*
+    Pseudonymizes a pseudonym of one namespace again in one of its child namespaces: this
+    namespace's pseudonym becomes the child's original value - that chaining is the whole point of
+    a parent/child hierarchy. Opened from a row's chain action, so it comes up over that row rather
+    than as a card that appeared above the list, out of sight of the row that asked for it.
+
+    Open while SourceValue is set; closing it sets SourceValue back to null.
+*@
+@using Vfps.Data.Models
+@inject IPseudonymAppService PseudonymAppService
+@inject IStringLocalizer<SharedResources> Localizer
+
+<BbDialog Open="@(SourceValue is not null)" OpenChanged="OnOpenChangedAsync">
+    <BbDialogContent>
+        @if (SourceValue is { } sourceValue)
+        {
+            <BbDialogHeader>
+                <BbDialogTitle Class="bb:leading-tight">@Localizer["App.Pseudonyms.ChainTitle"]</BbDialogTitle>
+                <BbDialogDescription>@Localizer["App.Pseudonyms.ChainDescription", NamespaceName]</BbDialogDescription>
+            </BbDialogHeader>
+            <form class="bb:space-y-4" @onsubmit="CreateAsync">
+                <p class="bb:text-sm">
+                    @Localizer["App.Pseudonyms.ChainOriginalValue"]:
+                    <PseudonymValue Value="@sourceValue" Prefix="@Prefix" Suffix="@Suffix" />
+                </p>
+                <BbField>
+                    <BbFieldLabel For="chainTarget">@Localizer["App.Pseudonyms.ChainTarget"]</BbFieldLabel>
+                    <BbFieldContent>
+                        <select
+                            @bind="_targetNamespace"
+                            id="chainTarget"
+                            class="bb:flex bb:h-10 bb:w-full bb:rounded-md bb:border bb:border-input bb:bg-background bb:px-3 bb:py-2 bb:text-sm bb:focus-visible:outline-none bb:disabled:cursor-not-allowed bb:disabled:opacity-50"
+                        >
+                            @foreach (var child in Children)
+                            {
+                                <option value="@child.Name">@child.Name</option>
+                            }
+                        </select>
+                    </BbFieldContent>
+                </BbField>
+                @if (_error is not null)
+                {
+                    <BbAlert Variant="AlertVariant.Danger">
+                        <BbAlertDescription>@_error</BbAlertDescription>
+                    </BbAlert>
+                }
+                @if (_result is not null)
+                {
+                    <p class="bb:text-sm">
+                        @Localizer["App.Pseudonyms.PseudonymLabel"]:
+                        <PseudonymValue Value="@_result.PseudonymValue" />
+                        <BbButton
+                            Variant="ButtonVariant.Link"
+                            Size="ButtonSize.Small"
+                            Href="@($"/ui/namespaces/{Uri.EscapeDataString(_result.NamespaceName)}/pseudonyms")"
+                        >
+                            @Localizer["App.Common.Browse"]
+                        </BbButton>
+                    </p>
+                }
+                <BbDialogFooter>
+                    <BbButton Variant="ButtonVariant.Outline" OnClick="CloseAsync">
+                        @(_result is null ? Localizer["App.Common.Cancel"] : Localizer["App.Common.Close"])
+                    </BbButton>
+                    @if (_result is null)
+                    {
+                        <BbButton id="chainPseudonymButton" Type="ButtonType.Submit" Loading="_isCreating">
+                            @Localizer["App.Common.Create"]
+                        </BbButton>
+                    }
+                </BbDialogFooter>
+            </form>
+        }
+    </BbDialogContent>
+</BbDialog>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    /// <summary>The pseudonym being chained, or null while the dialog is closed.</summary>
+    [Parameter]
+    public string? SourceValue { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> SourceValueChanged { get; set; }
+
+    /// <summary>The namespace SourceValue belongs to.</summary>
+    [Parameter, EditorRequired]
+    public string NamespaceName { get; set; } = null!;
+
+    /// <summary>Its child namespaces: where the pseudonym can be chained into. Never empty.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Namespace> Children { get; set; } = [];
+
+    [Parameter]
+    public string? Prefix { get; set; }
+
+    [Parameter]
+    public string? Suffix { get; set; }
+
+    private string _targetNamespace = string.Empty;
+    private bool _isCreating;
+    private string? _error;
+    private Pseudonym? _result;
+
+    // The SourceValue at the last parameter set: a new one - including the same pseudonym again
+    // after the dialog was closed in between - starts the form over.
+    private string? _shownFor;
+
+    protected override void OnParametersSet()
+    {
+        if (SourceValue == _shownFor)
+        {
+            return;
+        }
+
+        _shownFor = SourceValue;
+        if (SourceValue is not null)
+        {
+            _targetNamespace = Children[0].Name;
+            _error = null;
+            _result = null;
+        }
+    }
+
+    // Also reached when the dialog closes itself - the overlay, Escape, or its own close button.
+    private async Task OnOpenChangedAsync(bool open)
+    {
+        if (!open)
+        {
+            await CloseAsync();
+        }
+    }
+
+    private Task CloseAsync() => SourceValueChanged.InvokeAsync(null);
+
+    private async Task<ClaimsPrincipal> GetUserAsync() =>
+        AuthenticationState is null ? new ClaimsPrincipal() : (await AuthenticationState).User;
+
+    private async Task CreateAsync()
+    {
+        // Same re-entrancy guard as CreatePseudonymDialog's.
+        if (_isCreating || SourceValue is null)
+        {
+            return;
+        }
+
+        _isCreating = true;
+        _error = null;
+        _result = null;
+        try
+        {
+            var user = await GetUserAsync();
+            var created = await PseudonymAppService.CreateAsync(
+                _targetNamespace,
+                SourceValue,
+                1,
+                user,
+                CancellationToken.None
+            );
+            _result = created[0];
+        }
+        catch (VfpsException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+}
