@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796498954122,
+  "lastUpdate": 1796506790132,
   "repoUrl": "https://github.com/miracum/vfps",
   "entries": {
     "PseudonymGeneratorBenchmarks": [
@@ -18594,6 +18594,66 @@ window.BENCHMARK_DATA = {
             "value": 813.8552896635873,
             "unit": "ns",
             "range": "± 2.261016058563395"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "chgl@users.noreply.github.com",
+            "name": "chgl",
+            "username": "chgl"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "009b63f6472dcc8ef8d7f9f0e3d18d8e0cfcca7a",
+          "message": "fix: fixed navigation error and refactored UI (#471)\n\n* fix(ui): fixed namespace navigation\n\n* refactor: refactor UI\n\nComponent split:\nWas\tNow\tExtracted\nBatches, 1,681 lines\t673\tNewBatchDialog, BatchRevealReview\nNamespaces, 1,331 lines\t834\tCreateNamespaceDialog, EditNamespaceDialog\nPseudonymsView, 1,001 lines\t646\tCreatePseudonymDialog, ReverseLookupDialog, ChainPseudonymDialog, NamespaceSettings",
+          "timestamp": "2026-12-05T22:36:06+01:00",
+          "tree_id": "131e31e41e4fc4099b06c54c6a42b823e861c064",
+          "url": "https://github.com/miracum/vfps/commit/009b63f6472dcc8ef8d7f9f0e3d18d8e0cfcca7a"
+        },
+        "date": 1796506789755,
+        "tool": "benchmarkdotnet",
+        "benches": [
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.CryptoRandomBase64UrlEncodedGenerator",
+            "value": 873.893144607544,
+            "unit": "ns",
+            "range": "± 5.680026179249787"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.Uuid4Generator",
+            "value": 78.88457590800066,
+            "unit": "ns",
+            "range": "± 0.21639910585524696"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.Uuid7Generator",
+            "value": 118.647974891322,
+            "unit": "ns",
+            "range": "± 0.36701211001325457"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomHexEncodedGenerator",
+            "value": 801.2147996902465,
+            "unit": "ns",
+            "range": "± 6.2421610856766945"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomBase62EncodedGenerator",
+            "value": 955.2878513336182,
+            "unit": "ns",
+            "range": "± 1.7368642721641951"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomBase32EncodedGenerator",
+            "value": 886.6605783303579,
+            "unit": "ns",
+            "range": "± 1.1400041136863721"
           }
         ]
       }
