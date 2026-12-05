@@ -606,8 +606,8 @@
         "type": "Project",
         "dependencies": {
           "Grpc.Net.ClientFactory": "[2.85.0, )",
-          "Vfps.Voprf": "[1.29.1, )",
-          "Vfps.Voprf.Contracts": "[1.29.1, )"
+          "Vfps.Voprf": "[1.33.1, )",
+          "Vfps.Voprf.Contracts": "[1.33.1, )"
         }
       },
       "vfps.voprf.contracts": {
@@ -625,8 +625,8 @@
           "Grpc.AspNetCore.Server.Reflection": "[2.85.0, )",
           "Microsoft.AspNetCore.Authentication.Certificate": "[11.0.0, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[11.0.0, )",
-          "Vfps.Voprf": "[1.29.1, )",
-          "Vfps.Voprf.Contracts": "[1.29.1, )"
+          "Vfps.Voprf": "[1.33.1, )",
+          "Vfps.Voprf.Contracts": "[1.33.1, )"
         }
       }
     }

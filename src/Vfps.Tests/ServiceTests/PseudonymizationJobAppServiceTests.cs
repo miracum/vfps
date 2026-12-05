@@ -448,6 +448,75 @@ public class PseudonymizationJobAppServiceTests : ServiceTestBase
         await act.Should().ThrowAsync<ForbiddenException>();
     }
 
+    // Authenticated, unlike the helpers above (an authentication type is what makes a
+    // ClaimsIdentity authenticated), and carrying no "sub" - what an identity provider that
+    // leaves "sub" out of its access tokens produces.
+    private static ClaimsPrincipal AuthenticatedUserWithoutSubject(params string[] roles) =>
+        new(new ClaimsIdentity(roles.Select(r => new Claim("roles", r)), "Bearer"));
+
+    [Fact]
+    public async Task CreateJobAsync_AsAnAuthenticatedCallerWithoutASub_ShouldThrowForbidden()
+    {
+        var (sut, _, _, _) = CreateSut(
+            new AuthorizationConfig { IsEnabled = true },
+            Grants.ForRole("existingNamespace", "writer", write: true)
+        );
+
+        var act = () =>
+            sut.CreateJobAsync(
+                JobIn("existingNamespace"),
+                AuthenticatedUserWithoutSubject("writer"),
+                CancellationToken.None
+            );
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task CancelAsync_AsAnAuthenticatedCallerWithoutASub_ShouldNotOwnAnAnonymousJob()
+    {
+        // A batch recorded under the "anonymous" fallback - as every batch is while authorization
+        // is off - must not become the property of every sub-less caller once it is on.
+        var (authorizationOff, _, _, _) = CreateSut();
+        var (job, _) = await authorizationOff.CreateJobAsync(
+            JobIn("existingNamespace"),
+            UserWithRoles(),
+            CancellationToken.None
+        );
+        job.CreatedBy.Should().Be("anonymous");
+
+        var (sut, _, _, _) = CreateSut(
+            new AuthorizationConfig { IsEnabled = true },
+            Grants.ForRole("existingNamespace", "writer", write: true)
+        );
+
+        var act = () =>
+            sut.CancelAsync(
+                job.Id,
+                AuthenticatedUserWithoutSubject("writer"),
+                CancellationToken.None
+            );
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task CreateJobAsync_WithAuthorizationOff_ShouldStillRecordUnauthenticatedCallersAsAnonymous()
+    {
+        // The shared owner is intended here: with authorization off the whole app is open.
+        var (sut, _, _, _) = CreateSut();
+
+        var (job, _) = await sut.CreateJobAsync(
+            JobIn("existingNamespace"),
+            UserWithRoles(),
+            CancellationToken.None
+        );
+
+        var act = () => sut.CancelAsync(job.Id, UserWithRoles(), CancellationToken.None);
+
+        await act.Should().NotThrowAsync();
+    }
+
     [Fact]
     public async Task ListAsync_AsNonAdmin_ShouldOnlyReturnOwnJobs()
     {

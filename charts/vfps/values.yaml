@@ -271,7 +271,7 @@ ingress:
   # -- create an Ingress for the application
   enabled: false
   # -- ingressClassName to use
-  className: ""
+  ingressClassName: ""
   # -- extra annotations to apply to the Ingress resource
   annotations: {}
     # kubernetes.io/ingress.class: nginx
