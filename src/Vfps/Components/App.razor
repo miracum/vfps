@@ -11,12 +11,12 @@
     <base href="/ui/"/>
     <link rel="icon" type="image/svg+xml" href="img/logo.svg" />
     <link rel="apple-touch-icon" href="img/vfps-app-icon-180.png" />
-    <link rel="stylesheet" href="_content/BlazorBlueprint.Components/css/themes.css" />
-    <link rel="stylesheet" href="_content/BlazorBlueprint.Components/blazorblueprint.css" />
-    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="@Assets["_content/BlazorBlueprint.Components/css/themes.css"]" />
+    <link rel="stylesheet" href="@Assets["_content/BlazorBlueprint.Components/blazorblueprint.css"]" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
     <!-- This app's own palette and type, overriding the library's theme variables above - see
          css/theme-vfps.css. -->
-    <link rel="stylesheet" href="css/theme-vfps.css" />
+    <link rel="stylesheet" href="@Assets["css/theme-vfps.css"]" />
     <script>
         function vfpsApplyTheme() {
             var stored = localStorage.getItem("vfps-dark-mode");
@@ -55,11 +55,11 @@
             </div>
         </div>
     </div>
-    <script src="/ui/_framework/blazor.web.js"></script>
-    <script src="/ui/js/clipboard.js"></script>
-    <script src="/ui/js/csvUpload.js"></script>
-    <script src="/ui/js/themeToggle.js"></script>
-    <script src="/ui/js/timezone.js"></script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    <script src="@Assets["js/clipboard.js"]"></script>
+    <script src="@Assets["js/csvUpload.js"]"></script>
+    <script src="@Assets["js/themeToggle.js"]"></script>
+    <script src="@Assets["js/timezone.js"]"></script>
     <script>
         // "rejected" means the server is back but no longer knows this session, typically after a
         // restart. Nothing further can come of waiting, and a reload is all it takes.
