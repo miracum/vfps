@@ -12,6 +12,7 @@ public class PrincipalRepository(IDbContextFactory<PseudonymContext> contextFact
     public async Task UpsertAsync(
         string subject,
         string displayName,
+        bool replaceExisting,
         CancellationToken cancellationToken
     )
     {
@@ -35,7 +36,10 @@ public class PrincipalRepository(IDbContextFactory<PseudonymContext> contextFact
                     }
                 );
             }
-            else if (!string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal))
+            else if (
+                !string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal)
+                && (replaceExisting || existing.DisplayName == subject)
+            )
             {
                 existing.DisplayName = displayName;
                 existing.LastUpdatedAt = DateTimeOffset.UtcNow;

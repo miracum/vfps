@@ -505,6 +505,33 @@ if (authConfig.IsEnabled)
 
                 return Task.CompletedTask;
             };
+
+            // Stores the user's display name for the pseudonyms list and batch pages: a sign-in
+            // carries the IdP's full set of name claims, where an API call's token often doesn't
+            // (see IPrincipalDirectory.RecordSignInAsync). Here rather than in OnTokenValidated,
+            // which runs before the userinfo endpoint's claims - often where "name" comes from -
+            // are added. A failure to store it only costs a name, so it doesn't fail the sign-in.
+            options.Events.OnTicketReceived = async context =>
+            {
+                if (context.Principal is not { } principal)
+                {
+                    return;
+                }
+
+                var services = context.HttpContext.RequestServices;
+                try
+                {
+                    await services
+                        .GetRequiredService<IPrincipalDirectory>()
+                        .RecordSignInAsync(principal, context.HttpContext.RequestAborted);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    services
+                        .GetRequiredService<ILogger<PrincipalDirectory>>()
+                        .LogWarning(ex, "Failed to store the display name of a signed-in user");
+                }
+            };
         })
         .AddJwtBearer(options =>
         {
