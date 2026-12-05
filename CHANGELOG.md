@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.1](https://github.com/miracum/vfps/compare/v1.33.0...v1.33.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ui:** user display name ([#467](https://github.com/miracum/vfps/issues/467)) ([6cddf9d](https://github.com/miracum/vfps/commit/6cddf9d78ba1367b7142f741f5b5727f84a420d2))
+
 ## [1.33.0](https://github.com/miracum/vfps/compare/v1.32.1...v1.33.0) (2026-12-04)
 
 
