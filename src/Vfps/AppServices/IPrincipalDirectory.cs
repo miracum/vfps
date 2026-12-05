@@ -10,9 +10,19 @@ namespace Vfps.AppServices;
 public interface IPrincipalDirectory
 {
     /// <summary>
-    /// Remembers <paramref name="user"/>'s current display name under their subject. Called
-    /// wherever someone starts or deletes a batch, so the batch page can name them; storing
-    /// pseudonyms directly records it through <see cref="GetCreatorIdAsync"/>. Cheap to call repeatedly: a name already recorded by this
+    /// The name a browser sign-in carries, stored for <paramref name="user"/>'s subject whatever
+    /// was on file before. Called when someone signs in, since that is the one principal sure to
+    /// carry the IdP's full set of name claims.
+    /// </summary>
+    Task RecordSignInAsync(ClaimsPrincipal user, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores <paramref name="user"/>'s display name only if none is on file yet, or only their
+    /// subject is: an API call's bearer or access token often carries fewer name claims than a
+    /// sign-in, so it must not replace what <see cref="RecordSignInAsync"/> stored. Records
+    /// nothing for a principal with no name claim at all. Called wherever someone starts or
+    /// deletes a batch, so the batch page can name them; storing pseudonyms directly records it
+    /// through <see cref="GetCreatorIdAsync"/>. Cheap to call repeatedly: a name already recorded by this
     /// process isn't written again.
     /// </summary>
     Task RecordAsync(ClaimsPrincipal user, CancellationToken cancellationToken);

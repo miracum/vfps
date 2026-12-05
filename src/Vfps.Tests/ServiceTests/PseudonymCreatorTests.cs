@@ -241,19 +241,80 @@ public class PseudonymCreatorTests : ServiceTestBase
         page.Items.Single().CreatedBy.Should().Be("service-account:etl");
     }
 
-    [Fact]
-    public async Task RecordAsync_WhenTheNameChanges_ShouldStoreTheNewName()
-    {
-        var directory = CreatePrincipalDirectory();
-        await directory.RecordAsync(User("alice-sub", "alice"), CancellationToken.None);
-
-        await directory.RecordAsync(User("alice-sub", "alice.renamed"), CancellationToken.None);
-
+    private string? StoredName(string subject) =>
         InMemoryPseudonymContext
             .Principals.AsNoTracking()
-            .Single(p => p.Subject == "alice-sub")
-            .DisplayName.Should()
-            .Be("alice.renamed");
+            .SingleOrDefault(p => p.Subject == subject)
+            ?.DisplayName;
+
+    private static ClaimsPrincipal UserWithClaims(params (string Type, string Value)[] claims) =>
+        new(new ClaimsIdentity(claims.Select(c => new Claim(c.Type, c.Value)), "test"));
+
+    [Fact]
+    public async Task RecordSignInAsync_WhenTheNameChanges_ShouldStoreTheNewName()
+    {
+        var directory = CreatePrincipalDirectory();
+        await directory.RecordSignInAsync(User("alice-sub", "alice"), CancellationToken.None);
+
+        await directory.RecordSignInAsync(
+            User("alice-sub", "alice.renamed"),
+            CancellationToken.None
+        );
+
+        StoredName("alice-sub").Should().Be("alice.renamed");
+    }
+
+    [Fact]
+    public async Task RecordAsync_ShouldNotReplaceTheNameASignInStored()
+    {
+        await CreatePrincipalDirectory()
+            .RecordSignInAsync(
+                UserWithClaims(("sub", "alice-sub"), ("name", "Alice Example")),
+                CancellationToken.None
+            );
+
+        // A fresh directory, as another replica or a restart would be: nothing cached.
+        await CreatePrincipalDirectory()
+            .RecordAsync(User("alice-sub", "alice"), CancellationToken.None);
+
+        StoredName("alice-sub").Should().Be("Alice Example");
+    }
+
+    [Fact]
+    public async Task RecordAsync_WhenOnlyTheSubjectIsOnFile_ShouldStoreTheName()
+    {
+        // As a version that stored the subject when a token carried no name claim left it.
+        InMemoryPseudonymContext.Principals.Add(
+            new Data.Models.Principal { Subject = "alice-sub", DisplayName = "alice-sub" }
+        );
+        await InMemoryPseudonymContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        InMemoryPseudonymContext.ChangeTracker.Clear();
+
+        await CreatePrincipalDirectory()
+            .RecordAsync(User("alice-sub", "alice"), CancellationToken.None);
+
+        StoredName("alice-sub").Should().Be("alice");
+    }
+
+    [Fact]
+    public async Task RecordAsync_WithoutAnyNameClaim_ShouldStoreNothing()
+    {
+        await CreatePrincipalDirectory()
+            .RecordAsync(UserWithClaims(("sub", "alice-sub")), CancellationToken.None);
+
+        StoredName("alice-sub").Should().BeNull();
+    }
+
+    [Fact]
+    public void GetDisplayName_ShouldPreferTheNameClaimOverTheUsername()
+    {
+        var user = UserWithClaims(
+            ("sub", "alice-sub"),
+            ("preferred_username", "alice"),
+            ("name", "Alice Example")
+        );
+
+        PrincipalDirectory.GetDisplayName(user).Should().Be("Alice Example");
     }
 
     [Fact]

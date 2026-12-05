@@ -19,36 +19,51 @@ public class PrincipalDirectory(IPrincipalRepository repository) : IPrincipalDir
         new();
 
     /// <summary>
-    /// The name shown for <paramref name="user"/>: <c>preferred_username</c> (also what the
-    /// OIDC and bearer handlers use as the name claim), then <c>name</c>, then a verified email
-    /// address, and the subject itself as a last resort.
+    /// The name shown for <paramref name="user"/>: <c>name</c>, as the header's user menu shows
+    /// it, then <c>preferred_username</c>, then a verified email address - or null if the
+    /// principal carries none of them, as a bearer token often doesn't.
     /// </summary>
-    public static string GetDisplayName(ClaimsPrincipal user) =>
-        NonBlank(user.FindFirstValue("preferred_username"))
-        ?? NonBlank(user.FindFirstValue("name"))
-        ?? user.GetEmail()
-        ?? user.GetSubject();
+    public static string? GetDisplayName(ClaimsPrincipal user) =>
+        NonBlank(user.FindFirstValue("name"))
+        ?? NonBlank(user.FindFirstValue("preferred_username"))
+        ?? user.GetEmail();
 
     /// <inheritdoc/>
-    public async Task RecordAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
+    public Task RecordAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        RecordAsync(user, replaceExisting: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task RecordSignInAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+        RecordAsync(user, replaceExisting: true, cancellationToken);
+
+    private async Task RecordAsync(
+        ClaimsPrincipal user,
+        bool replaceExisting,
+        CancellationToken cancellationToken
+    )
     {
         // Nothing to record without a "sub": GetSubject then reports "anonymous", which is what
-        // gets stored as the creator and is readable as it is.
-        if (NonBlank(user.FindFirstValue("sub")) is not { } subject)
-        {
-            return;
-        }
-
-        var displayName = GetDisplayName(user);
+        // gets stored as the creator and is readable as it is. Nor without a name: the subject
+        // is shown when there is none on file, so storing it would only hide a real one.
         if (
-            recorded.TryGetValue(subject, out var known)
-            && string.Equals(known, displayName, StringComparison.Ordinal)
+            NonBlank(user.FindFirstValue("sub")) is not { } subject
+            || GetDisplayName(user) is not { } displayName
         )
         {
             return;
         }
 
-        await repository.UpsertAsync(subject, displayName, cancellationToken);
+        // Outside a sign-in, a subject handled once by this process is done with: those calls
+        // only fill a gap, they never change a name.
+        if (
+            recorded.TryGetValue(subject, out var known)
+            && (!replaceExisting || string.Equals(known, displayName, StringComparison.Ordinal))
+        )
+        {
+            return;
+        }
+
+        await repository.UpsertAsync(subject, displayName, replaceExisting, cancellationToken);
 
         if (recorded.Count >= MaxRecorded)
         {

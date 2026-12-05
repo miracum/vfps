@@ -9,10 +9,17 @@ namespace Vfps.Data;
 public interface IPrincipalRepository
 {
     /// <summary>
-    /// Stores <paramref name="displayName"/> for <paramref name="subject"/>, inserting the row or
-    /// updating it if the name changed. Safe against a concurrent call for the same subject.
+    /// Stores <paramref name="displayName"/> for <paramref name="subject"/>: inserts the row if
+    /// there is none, and otherwise replaces the stored name only if
+    /// <paramref name="replaceExisting"/> is set or the stored name is just the subject itself.
+    /// Safe against a concurrent call for the same subject.
     /// </summary>
-    Task UpsertAsync(string subject, string displayName, CancellationToken cancellationToken);
+    Task UpsertAsync(
+        string subject,
+        string displayName,
+        bool replaceExisting,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>The stored display names of whichever of <paramref name="subjects"/> have one.</summary>
     Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(
