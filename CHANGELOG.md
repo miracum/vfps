@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.2](https://github.com/miracum/vfps/compare/v1.33.1...v1.33.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ui:** replace pseudonymize into button with icon ([#469](https://github.com/miracum/vfps/issues/469)) ([4f936e9](https://github.com/miracum/vfps/commit/4f936e94d634280b1181a9390bd7390796e7a990))
+
 ## [1.33.1](https://github.com/miracum/vfps/compare/v1.33.0...v1.33.1) (2026-12-05)
 
 
