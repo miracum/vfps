@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.3](https://github.com/miracum/vfps/compare/v1.33.2...v1.33.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* fixed navigation error and refactored UI ([#471](https://github.com/miracum/vfps/issues/471)) ([009b63f](https://github.com/miracum/vfps/commit/009b63f6472dcc8ef8d7f9f0e3d18d8e0cfcca7a))
+
 ## [1.33.2](https://github.com/miracum/vfps/compare/v1.33.1...v1.33.2) (2026-12-05)
 
 
