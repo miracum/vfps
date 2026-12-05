@@ -1,0 +1,646 @@
+@* The pseudonyms page itself. Pseudonyms.razor routes to it and keys it by namespace, so each
+   namespace gets a fresh instance - see the comment there. *@
+@inherits LifetimeComponentBase
+@inject IPseudonymAppService PseudonymAppService
+@inject INamespaceAppService NamespaceAppService
+@inject INamespacePermissionChecker PermissionChecker
+@inject IStringLocalizer<SharedResources> Localizer
+@inject ILogger<PseudonymsView> Logger
+@inject BrowserTimeZone BrowserTimeZone
+
+<PageTitle>@Localizer["App.Pseudonyms.PageTitle", NamespaceName]</PageTitle>
+
+<div class="bb:mx-auto bb:space-y-6">
+    @* The pseudonyms are what this page is for, so the list comes first and the two one-off tools
+       open as dialogs from the header - the same create-in-a-dialog pattern as every other page,
+       and Create is the page's one primary action. *@
+    <div class="bb:flex bb:flex-wrap bb:items-end bb:justify-between bb:gap-2">
+        <div class="bb:space-y-1">
+            <BackLink Href="/ui/namespaces">@Localizer["App.Pseudonyms.BackToNamespaces"]</BackLink>
+            <div class="bb:flex bb:items-center bb:gap-2">
+                <h1 class="bb:text-2xl bb:font-semibold bb:tracking-tight">@Localizer["App.Pseudonyms.Heading", NamespaceName]</h1>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(_namespace?.Description))
+            {
+                <p class="page-lede">@_namespace.Description</p>
+            }
+        </div>
+        @* Only what this caller can actually do here, and nothing if the namespace can't be read
+           at all: the buttons used to open dialogs that could only end in an access error. *@
+        @if (_errorMessage is null)
+        {
+            <div class="bb:flex bb:flex-wrap bb:gap-2">
+                @* Marked as revealing - see .reveal-mark in wwwroot/app.css. *@
+                @if (_hasReverseLookupAccess)
+                {
+                    <BbButton
+                        id="showReverseLookupButton"
+                        Variant="ButtonVariant.Outline"
+                        IconPosition="IconPosition.Start"
+                        OnClick="() => _showLookupDialog = true"
+                    >
+                        <Icon>
+                            <LucideIcon aria-hidden="true" Name="eye" Size="16" Class="reveal-mark" />
+                        </Icon>
+                        <ChildContent>
+                            @Localizer["App.Pseudonyms.ReverseLookupTitle"]
+                        </ChildContent>
+                    </BbButton>
+                }
+                @if (_hasWriteAccess)
+                {
+                    <BbButton
+                        id="showCreatePseudonymButton"
+                        IconPosition="IconPosition.Start"
+                        OnClick="() => _showCreateDialog = true"
+                    >
+                        <Icon>
+                            <LucideIcon aria-hidden="true" Name="plus" Size="16" />
+                        </Icon>
+                        <ChildContent>
+                            @Localizer["App.Pseudonyms.CreateTitle"]
+                        </ChildContent>
+                    </BbButton>
+                }
+            </div>
+        }
+    </div>
+
+    @* The settings every pseudonym below was made with - see NamespaceSettings. *@
+    @if (_namespace is { } ns)
+    {
+        <NamespaceSettings Namespace="ns" />
+    }
+
+    <CreatePseudonymDialog
+        Open="_showCreateDialog"
+        OpenChanged="value => _showCreateDialog = value"
+        NamespaceName="@NamespaceName"
+        AllowsMultiplePseudonyms="_allowsMultiplePseudonyms"
+        Prefix="@_prefix"
+        Suffix="@_suffix"
+        OnCreated="RefreshGridAsync"
+    />
+
+    <ReverseLookupDialog
+        Open="_showLookupDialog"
+        OpenChanged="value => _showLookupDialog = value"
+        NamespaceName="@NamespaceName"
+    />
+
+    <ChainPseudonymDialog
+        @bind-SourceValue="_chainSourceValue"
+        NamespaceName="@NamespaceName"
+        Children="_children"
+        Prefix="@_prefix"
+        Suffix="@_suffix"
+    />
+
+    @if (_errorMessage is not null)
+    {
+        <BbAlert Variant="AlertVariant.Danger">
+            <BbAlertTitle As="p">@Localizer["App.Pseudonyms.LoadErrorTitle"]</BbAlertTitle>
+            <BbAlertDescription>@_errorMessage</BbAlertDescription>
+        </BbAlert>
+    }
+    else
+    {
+        <BbCard>
+            <BbCardContent Class="bb:space-y-4 bb:pt-6">
+                @* Our own search form instead of the grid's ShowSearch box: that one searches a
+                   debounce after every keystroke, and on a large namespace each of those is a
+                   query. Here a search runs on Enter or the button. The input reports every
+                   keystroke rather than on change, so the submit handler always sees all of what
+                   was typed. *@
+                <form class="search-row" role="search" @onsubmit="SubmitSearch">
+                    <BbInput
+                        Type="InputType.Search"
+                        @bind-Value="_searchInput"
+                        UpdateTiming="UpdateTiming.Immediate"
+                        Id="pseudonymSearch"
+                        Placeholder="@(_hasReverseLookupAccess ? Localizer["App.Pseudonyms.SearchWithOriginalValuePlaceholder"] : Localizer["App.Pseudonyms.SearchPlaceholder"])"
+                        AriaLabel="@(_hasReverseLookupAccess ? Localizer["App.Pseudonyms.SearchWithOriginalValuePlaceholder"] : Localizer["App.Pseudonyms.SearchPlaceholder"])"
+                        Class="bb:max-w-sm"
+                    />
+                    <BbButton Type="ButtonType.Submit" Variant="ButtonVariant.Outline">
+                        <LucideIcon aria-hidden="true" Name="search" Size="16" />
+                        @Localizer["App.Common.Search"]
+                    </BbButton>
+                    @if (_isSearching)
+                    {
+                        @* Not a disabled Search button: the search can be interrupted, which is
+                           the point of showing that one is running. *@
+                        <BbButton Type="ButtonType.Button" Variant="ButtonVariant.Outline" OnClick="CancelSearch">
+                            <BbSpinner Size="SpinnerSize.Small" AriaLabel="@Localizer["App.Pseudonyms.SearchInProgress"]" />
+                            @Localizer["App.Common.Cancel"]
+                        </BbButton>
+                    }
+                </form>
+                @if (_searchFailed)
+                {
+                    <BbAlert Variant="AlertVariant.Danger">
+                        <BbAlertTitle As="p">@Localizer["App.Pseudonyms.SearchErrorTitle"]</BbAlertTitle>
+                        <BbAlertDescription>@Localizer["App.Pseudonyms.SearchErrorDescription"]</BbAlertDescription>
+                    </BbAlert>
+                }
+                <BbDataGrid
+                    Class="pseudonym-grid"
+                    @key="_run"
+                    @ref="_grid"
+                    TData="PseudonymSearchItemDto"
+                    ItemsProvider="_itemsProvider"
+                    InitialPageSize="PageSize"
+                    IsLoading="_isLoading"
+                >
+                    <LoadingTemplate>
+                        @* Mimics the grid's own row layout instead of the default "Loading..."
+                           text, so the initial fetch doesn't read as an empty table. Shown for
+                           the first load and while a search runs (see _isLoading), not on every
+                           page fetch - those already have rows on screen. *@
+                        <div class="bb:space-y-3 bb:py-2">
+                            @for (var i = 0; i < 6; i++)
+                            {
+                                <div class="bb:flex bb:items-center bb:gap-4">
+                                    <BbSkeleton Height="16px" Width="25%" />
+                                    <BbSkeleton Height="16px" Width="25%" />
+                                    <BbSkeleton Height="16px" Width="20%" />
+                                    <BbSkeleton Height="16px" Width="20%" />
+                                </div>
+                            }
+                        </div>
+                    </LoadingTemplate>
+                    @* Instead of the grid's own "No results found": an empty namespace and a search
+                       that matched nothing are different situations with different next steps. *@
+                    <EmptyTemplate>
+                        @if (_run.Text is { } searchedFor)
+                        {
+                            <BbEmpty
+                                Size="EmptySize.Small"
+                                Title="@string.Format(Localizer["App.Pseudonyms.NoMatchesTitle"].Value, searchedFor)"
+                                Description="@Localizer["App.Pseudonyms.NoMatchesDescription"]"
+                            >
+                                <Icon>
+                                    <LucideIcon aria-hidden="true" Name="search-x" />
+                                </Icon>
+                            </BbEmpty>
+                        }
+                        else
+                        {
+                            <BbEmpty
+                                Size="EmptySize.Small"
+                                Title="@Localizer["App.Pseudonyms.EmptyTitle"]"
+                                Description="@Localizer["App.Pseudonyms.EmptyDescription"]"
+                            >
+                                <Icon>
+                                    <LucideIcon aria-hidden="true" Name="fingerprint-pattern" />
+                                </Icon>
+                            </BbEmpty>
+                        }
+                    </EmptyTemplate>
+                    <Columns>
+                        @* A property column with a cell template rather than a template column:
+                           the pseudonym stays sortable and filterable like any other property,
+                           it just renders as a PseudonymValue, the way pseudonyms look everywhere. *@
+                        <BbDataGridPropertyColumn
+                            Property="@(p => p.PseudonymValue)"
+                            Title="@Localizer["App.Pseudonyms.PseudonymLabel"]"
+                        >
+                            <CellTemplate Context="p">
+                                <PseudonymValue Value="@p.PseudonymValue" Prefix="@_prefix" Suffix="@_suffix" />
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+                        <BbDataGridTemplateColumn Title="@Localizer["App.Pseudonyms.OriginalValueLabel"]">
+                            <ChildContent Context="p">
+                                @if (p.OriginalValue is { } revealed)
+                                {
+                                    <OriginalValue Value="@revealed" />
+                                }
+                                else
+                                {
+                                    <span class="bb:text-muted-foreground">&mdash;</span>
+                                }
+                            </ChildContent>
+                        </BbDataGridTemplateColumn>
+                        <BbDataGridPropertyColumn
+                            Property="@(p => p.CreatedAt)"
+                            Title="@Localizer["App.Pseudonyms.CreatedAt"]"
+                        >
+                            <CellTemplate Context="p">
+                                @BrowserTime.Format(p.CreatedAt, BrowserTimeZone.Current)
+                            </CellTemplate>
+                        </BbDataGridPropertyColumn>
+                        <BbDataGridTemplateColumn Title="@Localizer["App.Pseudonyms.CreatedBy"]">
+                            <ChildContent Context="p">
+                                @if (p.CreatedBy is { } createdBy)
+                                {
+                                    <span>@createdBy</span>
+                                    @if (p.CreatedByBatchId is { } batchId)
+                                    {
+                                        <a
+                                            class="meta-link bb:block"
+                                            href="@($"/ui/batches/{batchId}")"
+                                            title="@batchId"
+                                        >
+                                            @Localizer["App.Pseudonyms.CreatedByBatch", batchId.ToString("N")[..8]]
+                                        </a>
+                                    }
+                                }
+                                else
+                                {
+                                    @* Stored before creators were recorded. Just an icon, so a
+                                       namespace full of older pseudonyms doesn't read as a
+                                       column of warnings; the tooltip and label say why. *@
+                                    <span
+                                        role="img"
+                                        class="bb:inline-flex bb:text-muted-foreground"
+                                        title="@Localizer["App.Pseudonyms.CreatedByUnknownHint"]"
+                                        aria-label="@Localizer["App.Pseudonyms.CreatedByUnknownHint"]"
+                                    >
+                                        <LucideIcon aria-hidden="true" Name="circle-question-mark" Size="14" />
+                                    </span>
+                                }
+                            </ChildContent>
+                        </BbDataGridTemplateColumn>
+                        @if (_children.Count > 0)
+                        {
+                            <BbDataGridTemplateColumn Title="@Localizer["App.Common.Actions"]">
+                                <ChildContent Context="p">
+                                    @* An icon with a tooltip, like the batch list's actions: the
+                                       label never fit the column. The wrapper-span trigger with
+                                       Focusable=false keeps the button the only tab stop. *@
+                                    <BbTooltip>
+                                        <BbTooltipTrigger Focusable="false">
+                                            <BbButton
+                                                Variant="ButtonVariant.Ghost"
+                                                Size="ButtonSize.IconSmall"
+                                                data-testid="chainPseudonymButton"
+                                                AriaLabel="@Localizer["App.Pseudonyms.ChainTitle"]"
+                                                OnClick="() => _chainSourceValue = p.PseudonymValue"
+                                            >
+                                                <LucideIcon aria-hidden="true" Name="copy-plus" Size="16" />
+                                            </BbButton>
+                                        </BbTooltipTrigger>
+                                        <BbTooltipContent>@Localizer["App.Pseudonyms.ChainTitle"]</BbTooltipContent>
+                                    </BbTooltip>
+                                </ChildContent>
+                            </BbDataGridTemplateColumn>
+                        }
+                    </Columns>
+                </BbDataGrid>
+            </BbCardContent>
+        </BbCard>
+    }
+</div>
+
+@code {
+    private const int PageSize = 25;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter]
+    public string NamespaceName { get; set; } = string.Empty;
+
+    private BlazorBlueprint.Components.BbDataGrid<PseudonymSearchItemDto>? _grid;
+    private string? _errorMessage;
+
+    // Starts true so the grid shows LoadingTemplate instead of an empty table while
+    // FetchAsync's first fetch is in flight, and is set again while a search runs - the
+    // old rows would otherwise sit there as if they were its answer. Page and sort fetches leave
+    // it false: those already have rows on screen, so a full-grid loading takeover would just
+    // flicker instead of helping.
+    private bool _isLoading = true;
+
+    // What is typed in the search box. The search the grid runs only changes on Enter or the
+    // Search button, which is when this is copied into a new SearchRun.
+    private string? _searchInput;
+
+    // The search the grid on screen belongs to. Every search gets a grid of its own (the grid
+    // can't be told to go back to page 1, nor does it pick up a changed SearchText), by using the
+    // run as the grid's @key - and that grid's ItemsProvider is bound to the run, so a grid that
+    // is on its way out can never read or change the state of the search that replaced it.
+    private SearchRun _run = new(null, isUserSearch: false);
+    private BlazorBlueprint.Primitives.DataGrid.DataGridItemsProvider<PseudonymSearchItemDto> _itemsProvider = null!;
+
+    // The search whose rows are on screen - what a cancelled search goes back to - and the first
+    // page of them, so that going back doesn't have to run that search again: on a large
+    // namespace that is seconds of skeleton right after asking for the opposite.
+    private string? _shownSearch;
+    private BlazorBlueprint.Primitives.DataGrid.DataGridResult<PseudonymSearchItemDto>? _shownFirstPage;
+
+    // True while a search runs, and the reason for the Cancel button. Only a search the reader
+    // asked for counts - a page change isn't one, and cancelling it would leave the grid showing
+    // another page than the one it is on.
+    private bool _isSearching;
+
+    // Set when a fetch fails for any reason other than the two _errorMessage covers - a database
+    // timeout, a dropped connection. Unlike _errorMessage it leaves the search form on screen:
+    // these are worth retrying, while a missing namespace or a missing permission is not.
+    private bool _searchFailed;
+
+    private sealed class SearchRun(string? text, bool isUserSearch)
+    {
+        public string? Text { get; } = text;
+
+        // False for the page's first load and for putting back a cancelled search's predecessor.
+        public bool IsUserSearch { get; } = isUserSearch;
+
+        // Whether the first page of the shown search is to be reused instead of fetched.
+        public bool RestoreShownFirstPage { get; init; }
+
+        public bool Started { get; set; }
+        public bool Cancelled { get; set; }
+        public CancellationTokenSource? Cts { get; set; }
+    }
+
+    // Only used to pick the search placeholder text below - FetchAsync re-derives this
+    // server-side on every request via PseudonymAppService.SearchAsync, so this flag being stale
+    // (e.g. permissions changed mid-session) can't let anyone search original values they aren't
+    // allowed to see.
+    // Both start out true and are corrected as soon as the checks below return. The usual caller
+    // can do both, and starting from false would make their buttons pop in a moment after the
+    // rest of the page. The app service enforces both regardless.
+    private bool _hasReverseLookupAccess = true;
+    private bool _hasWriteAccess = true;
+
+    // Whether the create and reverse-lookup dialogs are open. Each dialog owns its own field,
+    // result and error, and clears them when it closes.
+    private bool _showCreateDialog;
+    private bool _showLookupDialog;
+
+    // The pseudonym a row's chain action was clicked for; its dialog is open while this is set.
+    private string? _chainSourceValue;
+
+    // Whether this namespace allows more than one pseudonym per original value - gates the count
+    // input above the create form; a non-multi namespace never needs it, since CreateAsync always
+    // rejects a count above 1 for one anyway.
+    private bool _allowsMultiplePseudonyms;
+
+    // The child namespaces this one can chain into - drives the per-row "pseudonymize into"
+    // action, which is hidden entirely when this namespace has no children.
+    private IReadOnlyList<Vfps.Data.Models.Namespace> _children = [];
+
+    // The namespace itself, for the settings row under the heading. Null until loaded, and when
+    // it can't be read - the grid reports that.
+    private Vfps.Data.Models.Namespace? _namespace;
+
+    // The namespace's fixed pseudonym prefix and suffix, which PseudonymValue dims.
+    private string? _prefix;
+    private string? _suffix;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            if (await BrowserTimeZone.EnsureResolvedAsync())
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        StartRun(_run);
+        var user = await GetUserAsync();
+        _hasReverseLookupAccess = await PermissionChecker.HasReverseLookupAccessAsync(
+            user,
+            NamespaceName,
+            Lifetime
+        );
+        _hasWriteAccess = await PermissionChecker.HasWriteAccessAsync(
+            user,
+            NamespaceName,
+            Lifetime
+        );
+
+        try
+        {
+            _children = await NamespaceAppService.ListChildrenAsync(
+                NamespaceName,
+                user,
+                Lifetime
+            );
+        }
+        catch (VfpsException)
+        {
+            // Left empty rather than surfaced: the grid below reports the same condition through
+            // FetchAsync, and a missing chaining action is not worth a second error banner.
+            _children = [];
+        }
+
+        try
+        {
+            var @namespace = await NamespaceAppService.GetAsync(
+                NamespaceName,
+                user,
+                Lifetime
+            );
+            _namespace = @namespace;
+            _allowsMultiplePseudonyms = @namespace.AllowsMultiplePseudonyms;
+            _prefix = @namespace.PseudonymPrefix;
+            _suffix = @namespace.PseudonymSuffix;
+        }
+        catch (VfpsException)
+        {
+            // Same reasoning as _children above: left false rather than surfaced here.
+            _allowsMultiplePseudonyms = false;
+        }
+    }
+
+    // Leaving the page, or switching namespace (see Pseudonyms.razor), throws this instance away;
+    // a search it still has running is for a page nobody is looking at any more. The search runs
+    // on the grid's own token linked to the Cancel button, not on Lifetime, hence this.
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _run.Cts?.Cancel();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    // A created pseudonym belongs in the list straight away.
+    private async Task RefreshGridAsync()
+    {
+        if (_grid is not null)
+        {
+            await _grid.RefreshDataAsync();
+        }
+    }
+
+    private async Task<ClaimsPrincipal> GetUserAsync() =>
+        AuthenticationState is null ? new ClaimsPrincipal() : (await AuthenticationState).User;
+
+    private void SubmitSearch()
+    {
+        _searchFailed = false;
+        StartRun(
+            new SearchRun(
+                string.IsNullOrWhiteSpace(_searchInput) ? null : _searchInput.Trim(),
+                isUserSearch: true
+            )
+        );
+    }
+
+    private void StartRun(SearchRun run)
+    {
+        // Whatever the previous search is still doing is for something the reader no longer
+        // wants.
+        _run.Cts?.Cancel();
+        _run = run;
+        _itemsProvider = request => FetchAsync(run, request);
+        _isLoading = true;
+    }
+
+    private void CancelSearch()
+    {
+        if (_run is { IsUserSearch: true, Cts: { } cts } run)
+        {
+            run.Cancelled = true;
+            cts.Cancel();
+        }
+    }
+
+    private static BlazorBlueprint.Primitives.DataGrid.DataGridResult<PseudonymSearchItemDto> NoItems() =>
+        new() { Items = [], TotalItemCount = 0 };
+
+    private async ValueTask<
+        BlazorBlueprint.Primitives.DataGrid.DataGridResult<PseudonymSearchItemDto>
+    > FetchAsync(SearchRun run, BlazorBlueprint.Primitives.DataGrid.DataGridRequest request)
+    {
+        // A grid that has been replaced can still ask once more before it is thrown away.
+        if (!ReferenceEquals(run, _run))
+        {
+            return NoItems();
+        }
+
+        // Only the first fetch of a search is the search; paging through its results isn't.
+        var isSearch = run.IsUserSearch && !run.Started;
+        run.Started = true;
+
+        var cancellationToken = request.CancellationToken;
+        CancellationTokenSource? searchCts = null;
+        if (isSearch)
+        {
+            // Linked to the grid's own token, so either that or the Cancel button ends the query.
+            searchCts = CancellationTokenSource.CreateLinkedTokenSource(request.CancellationToken);
+            run.Cts = searchCts;
+            cancellationToken = searchCts.Token;
+            _isSearching = true;
+            StateHasChanged();
+        }
+
+        try
+        {
+            if (run.RestoreShownFirstPage && _shownFirstPage is { } cached && request.StartIndex == 0)
+            {
+                return cached;
+            }
+
+            var user = await GetUserAsync();
+            var page = await PseudonymAppService.SearchAsync(
+                NamespaceName,
+                run.Text,
+                request.StartIndex,
+                request.Count ?? PageSize,
+                user,
+                cancellationToken
+            );
+
+            var result =
+                new BlazorBlueprint.Primitives.DataGrid.DataGridResult<PseudonymSearchItemDto>
+                {
+                    Items = [.. page.Items],
+                    // TotalCount is a long; the grid's pagination footer only accepts int. A
+                    // namespace would need over two billion pseudonyms to overflow this.
+                    TotalItemCount = (int)page.TotalCount,
+                };
+            if (ReferenceEquals(run, _run))
+            {
+                _errorMessage = null;
+                _searchFailed = false;
+                _shownSearch = run.Text;
+                if (request.StartIndex == 0)
+                {
+                    _shownFirstPage = result;
+                }
+            }
+
+            return result;
+        }
+        catch (OperationCanceledException)
+            when (run.Cancelled && !request.CancellationToken.IsCancellationRequested)
+        {
+            // The Cancel button: this grid is about to be replaced, so what it returns is never
+            // shown. The replacement is a grid for the search whose rows were on screen before.
+            if (ReferenceEquals(run, _run))
+            {
+                _searchInput = _shownSearch;
+                _isSearching = false;
+                StartRun(new SearchRun(_shownSearch, isUserSearch: false) { RestoreShownFirstPage = true });
+            }
+
+            return NoItems();
+        }
+        catch (VfpsException ex)
+        {
+            _errorMessage = ex.Message;
+            return NoItems();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Anything else would escape into BbDataGrid, which only swallows cancellations, and
+            // from there take down the whole circuit. Any other cancellation is the grid's own
+            // and is left for it to swallow. The search text is left out of the log: with
+            // reverse-lookup access it can be an original value.
+            Logger.LogError(ex, "Fetching pseudonyms of namespace {NamespaceName} failed", NamespaceName);
+
+            if (ReferenceEquals(run, _run))
+            {
+                _searchFailed = true;
+                _isSearching = false;
+
+                // Back to the rows that were on screen, as Cancel does, so a failed search or
+                // page change doesn't leave an empty table. The search box keeps what was typed,
+                // though, so trying again is one Enter away. Without a first page to go back to
+                // (the page's first load failed) there is nothing to show but the error - and
+                // fetching it again here would only fail again, in a loop.
+                if (_shownFirstPage is not null)
+                {
+                    StartRun(new SearchRun(_shownSearch, isUserSearch: false) { RestoreShownFirstPage = true });
+                }
+            }
+
+            return NoItems();
+        }
+        finally
+        {
+            // BbDataGrid invokes this delegate itself and re-renders on its own afterwards, but
+            // that only refreshes the grid's own subtree - it doesn't make its *parent* (this
+            // component) re-evaluate the RenderTree that passed IsLoading="_isLoading" as a
+            // parameter. Without this call the grid keeps whatever IsLoading value it was handed
+            // on the last render this component did, i.e. true forever after the first fetch.
+            //
+            // Only for the search the grid belongs to: a replaced one has nothing left to say
+            // about the loading state, which is its successor's now.
+            if (ReferenceEquals(run, _run))
+            {
+                _isLoading = false;
+                if (isSearch)
+                {
+                    _isSearching = false;
+                }
+            }
+
+            searchCts?.Dispose();
+            if (ReferenceEquals(run.Cts, searchCts))
+            {
+                run.Cts = null;
+            }
+
+            StateHasChanged();
+        }
+    }
+}

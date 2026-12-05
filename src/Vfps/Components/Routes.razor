@@ -1,40 +1,64 @@
 @using Microsoft.Extensions.Options
 @using Vfps.Config
 @inject IOptions<AuthorizationConfig> AuthorizationConfigOptions
+@inject IStringLocalizer<SharedResources> Localizer
 
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        @if (AuthorizationConfigOptions.Value.IsEnabled)
-        {
-            // Gates every UI page behind login when Authorization is enabled - no anonymous
-            // viewing of any page, not just the individual write/reverse-lookup actions already
-            // gated deeper in the app-service layer. Deliberately does this via the AuthorizeView
-            // *component* (a pure rendering-time check) rather than an [Authorize] attribute on
-            // each page: attributes get picked up as endpoint metadata by MapRazorComponents and
-            // enforced unconditionally by ASP.NET Core's own authorization middleware - before
-            // this IsEnabled check even runs - which crashes with "No DefaultChallengeScheme"
-            // whenever IsEnabled=false, since no authentication scheme is registered in that
-            // case. AuthorizeView has no such endpoint-level side effect, so this @if is the only
-            // thing that actually decides whether login is required, matching the "off by
-            // default, fully open".
-            <LayoutView Layout="typeof(MainLayout)">
+        <LayoutView Layout="typeof(MainLayout)">
+            @if (AuthorizationConfigOptions.Value.IsEnabled)
+            {
+                // Gates every UI page behind login when Authorization is enabled - no anonymous
+                // viewing of any page, not just the individual write/reverse-lookup actions already
+                // gated deeper in the app-service layer. Deliberately does this via the AuthorizeView
+                // *component* (a pure rendering-time check) rather than an [Authorize] attribute on
+                // each page: attributes get picked up as endpoint metadata by MapRazorComponents and
+                // enforced unconditionally by ASP.NET Core's own authorization middleware - before
+                // this IsEnabled check even runs - which crashes with "No DefaultChallengeScheme"
+                // whenever IsEnabled=false, since no authentication scheme is registered in that
+                // case. AuthorizeView has no such endpoint-level side effect, so this @if is the only
+                // thing that actually decides whether login is required, matching the "off by
+                // default, fully open".
                 <AuthorizeView>
                     <Authorized>
-                        <DynamicComponent
-                            Type="routeData.PageType"
-                            Parameters="@(routeData.RouteValues.ToDictionary(kv => kv.Key, kv => kv.Value!))"
-                        />
+                        @Page(routeData)
                     </Authorized>
                     <NotAuthorized>
                         <RedirectToLogin />
                     </NotAuthorized>
                 </AuthorizeView>
-            </LayoutView>
-        }
-        else
-        {
-            <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
-        }
+            }
+            else
+            {
+                @Page(routeData)
+            }
+        </LayoutView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>
+
+@code {
+    // The page itself only once the circuit is up. App.razor prerenders Routes, and a page
+    // rendered in the prerender as well loaded everything twice per visit: once for the HTML the
+    // prerender sends, then again in the circuit - which starts out empty, so the page also
+    // flashed back to blank in between. The prerender renders everything around the page
+    // instead: the layout, the login redirect, the not-found page. Pages therefore never need to
+    // ask whether they are being prerendered.
+    private RenderFragment<RouteData> Page =>
+        routeData => @<text>
+            @if (RendererInfo.IsInteractive)
+            {
+                <DynamicComponent
+                    Type="routeData.PageType"
+                    Parameters="@(routeData.RouteValues.ToDictionary(kv => kv.Key, kv => kv.Value!))"
+                />
+            }
+            else
+            {
+                <PageTitle>vfps</PageTitle>
+                <div class="bb:flex bb:justify-center bb:py-16">
+                    <BbSpinner AriaLabel="@Localizer["App.Common.Loading"]" />
+                </div>
+            }
+        </text>;
+}

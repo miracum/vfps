@@ -1,0 +1,59 @@
+@*
+    The settings every pseudonym of a namespace was made with, fixed when the namespace was
+    created - so a list of its pseudonyms can be read against them without going back to the
+    namespace page: why they are this long, where their prefix comes from, which namespace's
+    pseudonyms are its original values.
+*@
+@using Vfps.Data.Models
+@inject IStringLocalizer<SharedResources> Localizer
+
+<dl class="spec-row" data-testid="namespace-settings">
+    <div>
+        <dt>@Localizer["App.Namespaces.GenerationMethodColumn"]</dt>
+        <dd>@PseudonymGenerationMethodDisplay.FriendlyName(Namespace.PseudonymGenerationMethod)</dd>
+    </div>
+    <div>
+        <dt>@Localizer["App.Namespaces.LengthColumn"]</dt>
+        <dd class="bb:tabular-nums">@Namespace.PseudonymLength</dd>
+    </div>
+    @if (!string.IsNullOrEmpty(Namespace.PseudonymPrefix))
+    {
+        <div>
+            <dt>@Localizer["App.Namespaces.Prefix"]</dt>
+            <dd><PseudonymValue Value="@Namespace.PseudonymPrefix" /></dd>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Namespace.PseudonymSuffix))
+    {
+        <div>
+            <dt>@Localizer["App.Namespaces.Suffix"]</dt>
+            <dd><PseudonymValue Value="@Namespace.PseudonymSuffix" /></dd>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Namespace.OriginalValueValidationRegex))
+    {
+        <div>
+            <dt>@Localizer["App.Namespaces.ValidationRegex"]</dt>
+            <dd><code class="break-anywhere">@Namespace.OriginalValueValidationRegex</code></dd>
+        </div>
+    }
+    @if (Namespace.AllowsMultiplePseudonyms)
+    {
+        <div>
+            <dt>@Localizer["App.Namespaces.AllowsMultiplePseudonymsColumn"]</dt>
+            <dd>@Localizer["App.Common.Yes"]</dd>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(Namespace.ParentName))
+    {
+        <div>
+            <dt>@Localizer["App.Namespaces.ParentColumn"]</dt>
+            <dd><a class="section-link" href="@($"/ui/namespaces/{Uri.EscapeDataString(Namespace.ParentName)}/pseudonyms")">@Namespace.ParentName</a></dd>
+        </div>
+    }
+</dl>
+
+@code {
+    [Parameter, EditorRequired]
+    public Namespace Namespace { get; set; } = null!;
+}

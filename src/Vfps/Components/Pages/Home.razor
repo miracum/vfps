@@ -4,6 +4,7 @@
 @using Microsoft.Extensions.Options
 @using Vfps.Config
 @using Vfps.Data.Models
+@inherits LifetimeComponentBase
 @inject IOptions<S3Config> S3ConfigOptions
 @inject IOptions<AuthorizationConfig> AuthorizationConfigOptions
 @inject IServiceProvider ServiceProvider
@@ -20,7 +21,7 @@
        Routes.razor's FocusOnNavigate to move focus to after a navigation. *@
     <h1 class="bb:sr-only">vfps</h1>
 
-    @if (Summary is { } summary)
+    @if (_summary is { } summary)
     {
         var now = DateTimeOffset.UtcNow;
 
@@ -225,21 +226,12 @@
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationState { get; set; }
 
-    /// <summary>
-    /// Everything this page shows, carried over from the prerender into the interactive render
-    /// (App.razor renders Routes with InteractiveServer, which prerenders by default). Without it
-    /// the page would run every query below twice per visit, and in between flash back to an empty
-    /// page - the interactive render starts out with nothing until its own queries come back.
-    ///
-    /// Display-only values rather than the entities they're read from: persisted state is embedded
-    /// in the prerendered page, and an AccessToken row carries its token hash.
-    /// </summary>
-    [PersistentState]
-    public HomeSummary? Summary { get; set; }
+    // Everything this page shows, read in one go. Null until it has loaded.
+    private HomeSummary? _summary;
 
     protected override async Task OnInitializedAsync()
     {
-        Summary ??= await LoadSummaryAsync();
+        _summary = await LoadSummaryAsync();
     }
 
     private async Task<HomeSummary> LoadSummaryAsync()
@@ -250,8 +242,8 @@
         var authorization = AuthorizationConfigOptions.Value;
         var isAdmin = PermissionChecker.IsAdmin(user);
 
-        var namespaces = await NamespaceAppService.GetAllAsync(user, CancellationToken.None);
-        var counts = await NamespaceAppService.GetPseudonymCountsAsync(user, CancellationToken.None);
+        var namespaces = await NamespaceAppService.GetAllAsync(user, Lifetime);
+        var counts = await NamespaceAppService.GetPseudonymCountsAsync(user, Lifetime);
         var countByName = counts.ToDictionary(
             c => c.NamespaceName,
             c => c.Count,
@@ -294,7 +286,7 @@
             // Resolved here rather than injected, as on the CSV jobs page: it's only registered
             // when S3 is enabled.
             var jobAppService = ServiceProvider.GetRequiredService<IPseudonymizationJobAppService>();
-            var jobs = await jobAppService.ListAsync(user, CancellationToken.None);
+            var jobs = await jobAppService.ListAsync(user, Lifetime);
 
             summary.ActiveJobCount = jobs.Count(j =>
                 j.Status is PseudonymizationJobStatus.Queued or PseudonymizationJobStatus.Running
@@ -340,7 +332,7 @@
         {
             var warningPeriod = authorization.AccessTokens.ExpiryWarningPeriod;
 
-            var mine = await AccessTokenAppService.GetMineAsync(user, CancellationToken.None);
+            var mine = await AccessTokenAppService.GetMineAsync(user, Lifetime);
             summary.ActiveTokenCount = mine.Count(t => t.IsActiveAt(now));
 
             var expiringMine = mine.Where(t => t.IsExpiringSoonAt(now, warningPeriod)).ToList();
@@ -357,7 +349,7 @@
             // to renew - the same tokens the Service Accounts page already flags.
             if (isAdmin)
             {
-                var all = await AccessTokenAppService.GetAllAsync(user, CancellationToken.None);
+                var all = await AccessTokenAppService.GetAllAsync(user, Lifetime);
                 tokenAttention.AddRange(
                     all.Where(t =>
                             t.TokenType == AccessTokenType.ServiceAccount

@@ -35,6 +35,8 @@
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 <body>
+    @* The one place the UI's render mode is set: every page and component runs inside Routes,
+       so none of them names one of its own. *@
     <Routes @rendermode="InteractiveServer" />
     @* Instead of the framework's default, a white box whose text inherits the page's - nearly
        unreadable in the dark theme - and English whatever the language. Blazor finds this element
