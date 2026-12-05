@@ -143,10 +143,49 @@ public class PseudonymSearchTests(PlaywrightFixture fixture) : VfpsPageTestBase(
         await Expect(Page.Locator("#createPseudonymError")).ToHaveCountAsync(0);
     }
 
+    [Fact]
+    public async Task ParentAndChainedBrowseLinks_LoadTheOtherNamespace()
+    {
+        // Both links lead to this same page for another namespace, so Blazor kept the component
+        // and only changed NamespaceName: the URL changed, and the page stayed as it was.
+        var parent = $"e2e-parent-{UniqueSuffix()}";
+        var child = $"e2e-child-{UniqueSuffix()}";
+        await CreateNamespaceWithPseudonymsAsync(parent, "alice");
+        await CreateChildNamespaceWithPseudonymsAsync(child, parent, "bob");
+
+        await GotoAsync($"/ui/namespaces/{Uri.EscapeDataString(child)}/pseudonyms");
+        await Expect(OriginalValue("bob")).ToBeVisibleAsync();
+
+        await Page.Locator("[data-testid=namespace-settings]")
+            .GetByRole(AriaRole.Link, new LocatorGetByRoleOptions { Name = parent, Exact = true })
+            .ClickAsync();
+
+        await Expect(Page.Locator("h1")).ToContainTextAsync(parent);
+        await Expect(OriginalValue("alice")).ToBeVisibleAsync();
+        await Expect(OriginalValue("bob")).ToHaveCountAsync(0);
+
+        await Page.Locator("[data-testid=chainPseudonymButton]").ClickAsync();
+        await Page.ClickAsync("#chainPseudonymButton");
+        await Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "Browse" }).ClickAsync();
+
+        await Expect(Page.Locator("h1")).ToContainTextAsync(child);
+        await Expect(OriginalValue("bob")).ToBeVisibleAsync();
+        await Expect(OriginalValue("alice")).ToHaveCountAsync(0);
+        // The dialog belonged to the parent's page and is gone with it.
+        await Expect(Page.Locator("#chainPseudonymButton")).ToHaveCountAsync(0);
+    }
+
     private ILocator OriginalValue(string value) =>
         Page.Locator("code").GetByText(value, new LocatorGetByTextOptions { Exact = true });
 
-    private async Task CreateNamespaceWithPseudonymsAsync(string name, params string[] values)
+    private Task CreateNamespaceWithPseudonymsAsync(string name, params string[] values) =>
+        CreateChildNamespaceWithPseudonymsAsync(name, parentName: null, values);
+
+    private async Task CreateChildNamespaceWithPseudonymsAsync(
+        string name,
+        string? parentName,
+        params string[] values
+    )
     {
         var created = await Context.APIRequest.PostAsync(
             $"{PlaywrightFixture.BaseUrl}/v1/namespaces",
@@ -157,6 +196,7 @@ public class PseudonymSearchTests(PlaywrightFixture fixture) : VfpsPageTestBase(
                     name,
                     pseudonymGenerationMethod = "PSEUDONYM_GENERATION_METHOD_SECURE_RANDOM_BASE64URL_ENCODED",
                     pseudonymLength = 16,
+                    parentName,
                 },
             }
         );
