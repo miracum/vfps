@@ -2,6 +2,8 @@
 
 The service exports metrics via OpenTelemetry, exposed in Prometheus text format on `:8082/metrics`.
 Traces can optionally be pushed to an OTLP collector, see `Tracing:IsEnabled` and `Tracing:Otlp:Endpoint` in `appsettings.json`.
+They cover incoming HTTP and gRPC requests, database commands, and outbound HTTP requests - OIDC discovery, S3 and
+the VOPRF server - so time spent waiting on a dependency is visible as its own span.
 Health-, readiness-, and liveness-probes are exposed at `:8080/healthz`, `:8080/readyz`, and `:8080/livez` respectively.
 
 ## Grafana dashboard
@@ -73,8 +75,8 @@ A batch runs as a Hangfire background job rather than inside a request, so the A
 instrumentation says nothing about it. Two things cover it instead:
 
 - **One span per batch**, `CsvPseudonymizationJob`, tagged with the batch's id, direction and row
-  count. Every database command span the batch produces nests under it, so a batch's whole timeline is
-  one trace. Enable `Tracing:IsEnabled` and point `Tracing:Otlp:Endpoint` at a collector - see the
+  count. Every database command and S3 request span the batch produces nests under it, so a batch's
+  whole timeline is one trace. Enable `Tracing:IsEnabled` and point `Tracing:Otlp:Endpoint` at a collector - see the
   `jaeger` compose profile for a local one.
 - **`vfps_csv_job_phase_duration_seconds_total`**, a counter of seconds broken down by `phase`
   (`fetch_input`, `parse_input`, `resolve_database`, `write_output`, `report_progress`) and
