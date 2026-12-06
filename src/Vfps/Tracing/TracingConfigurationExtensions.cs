@@ -44,6 +44,9 @@ public static class TracingConfigurationExtensions
                     .SetSampler(new ParentBasedSampler(rootSampler))
                     .AddNpgsql()
                     .AddSource(Program.ActivitySource.Name)
+                    // Outbound HTTP: OIDC discovery and JWKS, S3 (AWSSDK sends through
+                    // HttpClient), and the HTTP/2 requests underneath VOPRF gRPC calls.
+                    .AddHttpClientInstrumentation()
                     .AddAspNetCoreInstrumentation(o =>
                     {
                         o.Filter = (r) =>
