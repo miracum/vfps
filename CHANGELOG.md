@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.0](https://github.com/miracum/vfps/compare/v1.33.4...v1.34.0) (2026-12-06)
+
+
+### Features
+
+* fast path for postgres 19 upsert ([#475](https://github.com/miracum/vfps/issues/475)) ([8601b21](https://github.com/miracum/vfps/commit/8601b21889fb19b02df3536da26bf37adb154d92))
+
 ## [1.33.4](https://github.com/miracum/vfps/compare/v1.33.3...v1.33.4) (2026-12-06)
 
 
