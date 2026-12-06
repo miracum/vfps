@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.4](https://github.com/miracum/vfps/compare/v1.33.3...v1.33.4) (2026-12-06)
+
+
+### Bug Fixes
+
+* added missing http client instrumentation ([#473](https://github.com/miracum/vfps/issues/473)) ([adc1029](https://github.com/miracum/vfps/commit/adc10291a9e1cef5c2ad58a211b44eb00d9f298c))
+
 ## [1.33.3](https://github.com/miracum/vfps/compare/v1.33.2...v1.33.3) (2026-12-05)
 
 
