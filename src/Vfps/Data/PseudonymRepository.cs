@@ -685,6 +685,15 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     // Same bound as UpsertAsync's retry loop above, for the same rare race.
     private const int MaxSetUpsertAttempts = 3;
 
+    // INSERT ... ON CONFLICT DO SELECT is new in PostgreSQL 19.
+    private const int OnConflictDoSelectMinimumMajorVersion = 19;
+
+    // The server's major version, read once by the first call that needs it; 0 until then. An
+    // upgrade under a running app at worst leaves it on the older statement, which every version
+    // runs. A downgrade - only possible by restoring into a new, older cluster - is caught where
+    // ON CONFLICT DO SELECT fails to parse, which resets this.
+    private int serverMajorVersion;
+
     /// <inheritdoc/>
     public async Task<IReadOnlyList<Pseudonym>> CreateSetIfNotExistAsync(
         Namespace @namespace,
@@ -725,6 +734,24 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                 first.OriginalValue,
                 cancellationToken
             );
+        }
+
+        if (
+            !@namespace.AllowsMultiplePseudonyms
+            && candidates is [{ SequenceNumber: 0, AppendRequestId: null } candidate]
+            && await SupportsOnConflictDoSelectAsync(context, cancellationToken)
+        )
+        {
+            var storedSingle = await TryCreateSingleIfNotExistAsync(
+                context,
+                candidate,
+                createdById,
+                cancellationToken
+            );
+            if (storedSingle is not null)
+            {
+                return [storedSingle];
+            }
         }
 
         var sql = BuildSetUpsertSql(candidates, createdById, out var parameters);
@@ -777,6 +804,100 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         }
 
         return stored;
+    }
+
+    /// <summary>
+    /// The single-pseudonym case of <see cref="CreateSetIfNotExistAsync"/> as one
+    /// <c>INSERT ... ON CONFLICT DO SELECT</c>: it returns the row just inserted or the one
+    /// already stored under the candidate's key - including one a concurrent writer committed
+    /// after this statement started, which the CTE behind <see cref="BuildSetUpsertSql"/> can't
+    /// see and has to retry for. Only for a namespace that allows a single pseudonym per original
+    /// value: there the stored set is at most the one sequence-0 row, so the conflicting row is
+    /// the whole set, and the CTE's NOT EXISTS (no other sequence number may already hold the
+    /// candidate's value) has nothing to check.
+    /// </summary>
+    /// <returns>
+    /// The stored row, or <see langword="null"/> if the server turned out not to support
+    /// <c>DO SELECT</c> after all, for the caller to fall back to the CTE.
+    /// </returns>
+    private async Task<Pseudonym?> TryCreateSingleIfNotExistAsync(
+        PseudonymContext context,
+        Pseudonym candidate,
+        long? createdById,
+        CancellationToken cancellationToken
+    )
+    {
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            var stored = await context
+                .Pseudonyms.FromSqlRaw(
+                    """
+                    INSERT INTO
+                        pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number, created_by_id, created_at, last_updated_at)
+                    VALUES ({0}, {1}, {2}, {3}, {4}::bigint, NOW(), NOW())
+                    ON CONFLICT (namespace_name, original_value, sequence_number) DO SELECT
+                    RETURNING *
+                    """,
+                    candidate.NamespaceName,
+                    candidate.OriginalValue,
+                    candidate.PseudonymValue,
+                    candidate.SequenceNumber,
+                    (object?)createdById ?? DBNull.Value
+                )
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+
+            return stored.Single();
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SyntaxError)
+        {
+            // Only reachable if the cluster was swapped for an older major version under a
+            // running app: re-read the version on the next call instead of failing every Create.
+            Volatile.Write(ref serverMajorVersion, 0);
+            return null;
+        }
+        finally
+        {
+            BatchUpsertDuration.Record(stopwatch.Elapsed.TotalSeconds);
+        }
+    }
+
+    private async Task<bool> SupportsOnConflictDoSelectAsync(
+        PseudonymContext context,
+        CancellationToken cancellationToken
+    )
+    {
+        var major = Volatile.Read(ref serverMajorVersion);
+        if (major == 0)
+        {
+            // Npgsql learns the version from the server's startup message, so reading it costs
+            // no round trip of its own - only an open connection, which the query that follows
+            // takes from the pool again. Under the same retry strategy as every other call here.
+            major = await context
+                .Database.CreateExecutionStrategy()
+                .ExecuteAsync(
+                    context,
+                    static async (ctx, ct) =>
+                    {
+                        await ctx.Database.OpenConnectionAsync(ct);
+                        try
+                        {
+                            return ((NpgsqlConnection)ctx.Database.GetDbConnection())
+                                .PostgreSqlVersion
+                                .Major;
+                        }
+                        finally
+                        {
+                            await ctx.Database.CloseConnectionAsync();
+                        }
+                    },
+                    cancellationToken
+                );
+            Volatile.Write(ref serverMajorVersion, major);
+        }
+
+        return major >= OnConflictDoSelectMinimumMajorVersion;
     }
 
     /// <summary>
