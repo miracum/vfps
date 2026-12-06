@@ -1176,6 +1176,8 @@
 <h1 id="observability">Observability<a class="headerlink" href="#observability" title="Permanent link">&para;</a></h1>
 <p>The service exports metrics via OpenTelemetry, exposed in Prometheus text format on <code>:8082/metrics</code>.
 Traces can optionally be pushed to an OTLP collector, see <code>Tracing:IsEnabled</code> and <code>Tracing:Otlp:Endpoint</code> in <code>appsettings.json</code>.
+They cover incoming HTTP and gRPC requests, database commands, and outbound HTTP requests - OIDC discovery, S3 and
+the VOPRF server - so time spent waiting on a dependency is visible as its own span.
 Health-, readiness-, and liveness-probes are exposed at <code>:8080/healthz</code>, <code>:8080/readyz</code>, and <code>:8080/livez</code> respectively.</p>
 <h2 id="grafana-dashboard">Grafana dashboard<a class="headerlink" href="#grafana-dashboard" title="Permanent link">&para;</a></h2>
 <p><a href="https://github.com/miracum/vfps/blob/master/deploy/grafana/vfps-dashboard.json"><code>deploy/grafana/vfps-dashboard.json</code></a>
@@ -1308,8 +1310,8 @@ already alert on them for every workload.</p>
 instrumentation says nothing about it. Two things cover it instead:</p>
 <ul>
 <li><strong>One span per batch</strong>, <code>CsvPseudonymizationJob</code>, tagged with the batch's id, direction and row
-  count. Every database command span the batch produces nests under it, so a batch's whole timeline is
-  one trace. Enable <code>Tracing:IsEnabled</code> and point <code>Tracing:Otlp:Endpoint</code> at a collector - see the
+  count. Every database command and S3 request span the batch produces nests under it, so a batch's
+  whole timeline is one trace. Enable <code>Tracing:IsEnabled</code> and point <code>Tracing:Otlp:Endpoint</code> at a collector - see the
   <code>jaeger</code> compose profile for a local one.</li>
 <li><strong><code>vfps_csv_job_phase_duration_seconds_total</code></strong>, a counter of seconds broken down by <code>phase</code>
   (<code>fetch_input</code>, <code>parse_input</code>, <code>resolve_database</code>, <code>write_output</code>, <code>report_progress</code>) and
