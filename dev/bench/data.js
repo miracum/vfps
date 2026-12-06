@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796555632561,
+  "lastUpdate": 1796555709983,
   "repoUrl": "https://github.com/miracum/vfps",
   "entries": {
     "PseudonymGeneratorBenchmarks": [
@@ -18894,6 +18894,66 @@ window.BENCHMARK_DATA = {
             "value": 593.7742177418301,
             "unit": "ns",
             "range": "± 8.462341607268426"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "64022198+miracum-bot@users.noreply.github.com",
+            "name": "miracum-bot",
+            "username": "miracum-bot"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a515eb5a876798b444eaca1a7a9ee5171a8caadc",
+          "message": "chore(master): release 1.33.4 (#474)",
+          "timestamp": "2026-12-06T11:04:40Z",
+          "tree_id": "70337ec936017288761f43763575d9427d1d273d",
+          "url": "https://github.com/miracum/vfps/commit/a515eb5a876798b444eaca1a7a9ee5171a8caadc"
+        },
+        "date": 1796555709168,
+        "tool": "benchmarkdotnet",
+        "benches": [
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.CryptoRandomBase64UrlEncodedGenerator",
+            "value": 898.1793558256967,
+            "unit": "ns",
+            "range": "± 5.277212039822461"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.Uuid4Generator",
+            "value": 80.02082775433858,
+            "unit": "ns",
+            "range": "± 0.6342744365697419"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.Uuid7Generator",
+            "value": 118.02486577204296,
+            "unit": "ns",
+            "range": "± 0.16785143494006408"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomHexEncodedGenerator",
+            "value": 809.7876995631626,
+            "unit": "ns",
+            "range": "± 1.8206442235501075"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomBase62EncodedGenerator",
+            "value": 933.9727586110433,
+            "unit": "ns",
+            "range": "± 4.160883450381638"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomBase32EncodedGenerator",
+            "value": 907.4414037068685,
+            "unit": "ns",
+            "range": "± 5.047317467946375"
           }
         ]
       }
