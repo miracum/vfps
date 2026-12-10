@@ -15,10 +15,11 @@ public interface IPseudonymRepository
     /// </summary>
     /// <returns>
     /// One entry per distinct (NamespaceName, OriginalValue, SequenceNumber) in
-    /// <paramref name="pseudonyms"/> - the newly stored row, or the one already there. Always
-    /// fully covers the input - falls back to a single-row upsert for any key the batched round
-    /// trip didn't return a row for (expected to be rare: only a concurrent writer racing the same
-    /// key at the same instant).
+    /// <paramref name="pseudonyms"/> - the newly stored row, or the one already there - except
+    /// for a key with nothing stored whose pseudonym value is already taken in its namespace, by
+    /// another key or by an earlier row of the same call: that row is skipped and its key left
+    /// out, for the caller to regenerate or report. A concurrent writer racing the same key is
+    /// covered: the rows missing after the first round trip are run once more.
     /// </returns>
     /// <param name="pseudonyms">The rows to store.</param>
     /// <param name="createdById">
@@ -93,16 +94,15 @@ public interface IPseudonymRepository
     /// stored first. Candidates that lose to an already-stored row are discarded in favor of the
     /// stored one, which is what makes this correct under a concurrent race: callers inserting
     /// overlapping sequence numbers at the same time all end up seeing whatever actually got
-    /// persisted. A candidate whose pseudonym value is already stored for the value, under any
-    /// sequence number, isn't inserted, which keeps the value's pseudonyms distinct. Takes the
+    /// persisted. A candidate whose pseudonym value is already stored in the namespace - for this
+    /// value under any sequence number, or for any other value - isn't inserted. Takes the
     /// whole namespace rather than its name so a cache can tell it apart from a namespace
     /// re-created under the same name.
     /// </summary>
     /// <returns>
     /// Every stored pseudonym for the value. Covers every candidate's sequence number unless a
-    /// candidate's pseudonym value was already stored for the value, or a concurrent writer
-    /// racing the same key defeated every retry - either of which callers treat as a failed
-    /// upsert.
+    /// candidate's pseudonym value or append request id was already taken in the namespace -
+    /// which callers resolve by regenerating the value, or report as a failed upsert.
     /// </returns>
     /// <param name="namespace">The namespace the candidates belong to.</param>
     /// <param name="candidates">One per sequence number to store.</param>
@@ -220,9 +220,11 @@ public interface IPseudonymRepository
     ///
     /// Exists for <see cref="AppServices.IPseudonymAppService.ImportTrustedBatchAsync"/>, which
     /// classifies each row against what is already stored and then writes the ones it accepted -
-    /// correct only if no other import into the same namespace can write in between. Nothing else
-    /// in the schema would catch it: (namespace_name, pseudonym_value) is deliberately not unique.
-    /// Nothing but imports takes this lock, so it never delays a pseudonym Create.
+    /// correct only if no other import into the same namespace can write in between. The unique
+    /// index on (namespace_name, pseudonym_value) would only turn a clash away at write time,
+    /// whereas the lock lets the import report it as a conflict up front, and also keeps two
+    /// imports from picking the same next sequence number for one original value. Nothing but
+    /// imports takes this lock, so it never delays a pseudonym Create.
     /// </summary>
     /// <remarks>
     /// Holds a pooled connection of its own for as long as it is held, alongside whatever

@@ -1,7 +1,7 @@
+using System.Diagnostics.Metrics;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using EntityFramework.Exceptions.Common;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.AspNetCore.DataProtection;
@@ -138,10 +138,12 @@ public class PseudonymAppService(
     }
 
     // Bounded retries against concurrent appends for the same original value, each of which can
-    // claim the sequence number this one picked. A lost attempt costs one more round trip and no
-    // extra read: the set it returns already holds the winner's row, so the next attempt picks
-    // the number after it.
-    private const int MaxAppendAttempts = 5;
+    // claim the sequence number this one picked, and against a generated pseudonym that is
+    // already taken in the namespace. A lost attempt costs one more round trip and no extra read:
+    // the set it returns already holds the winner's row, so the next attempt picks the number
+    // after it, with a freshly generated value. As many as MaxCollisionAttempts, so an append
+    // holds up in a filling namespace exactly as long as a Create does.
+    private const int MaxAppendAttempts = MaxCollisionAttempts;
 
     /// <inheritdoc/>
     public async Task<Data.Models.Pseudonym> AppendAsync(
@@ -230,27 +232,12 @@ public class PseudonymAppService(
                 AppendRequestId = requestId,
             };
 
-            try
-            {
-                stored = await pseudonymRepository.CreateSetIfNotExistAsync(
-                    @namespace,
-                    [candidate],
-                    createdById,
-                    cancellationToken
-                );
-            }
-            catch (UniqueConstraintException) when (requestId is not null)
-            {
-                // Another attempt with the same request id - a retry racing the call it retries -
-                // stored its pseudonym between the check above and this insert, and the unique
-                // index turned this one away. Answer with what that attempt stored.
-                return await FindAppendedByRequestIdAsync(
-                        @namespace,
-                        originalValue,
-                        requestId.Value,
-                        cancellationToken
-                    ) ?? throw new PseudonymUpsertFailedException(@namespace.Name);
-            }
+            stored = await pseudonymRepository.CreateSetIfNotExistAsync(
+                @namespace,
+                [candidate],
+                createdById,
+                cancellationToken
+            );
 
             // Matched on the value as well as the sequence number: a concurrent append that won
             // the same sequence number stored a row there too, just not this one.
@@ -261,6 +248,31 @@ public class PseudonymAppService(
             if (appended is not null)
             {
                 return appended;
+            }
+
+            // Another attempt with the same request id - a retry racing the call it retries - may
+            // have stored its pseudonym between the check above and this insert, which the unique
+            // index on the request id turns this one away for. Answer with what that attempt
+            // stored. Otherwise the candidate lost its sequence number to a concurrent append, or
+            // its value was already taken: the next attempt tries again with a fresh one of each.
+            if (
+                requestId is { } retriedId
+                && await FindAppendedByRequestIdAsync(
+                    @namespace,
+                    originalValue,
+                    retriedId,
+                    cancellationToken
+                )
+                    is { } racing
+            )
+            {
+                return racing;
+            }
+
+            // A sequence number nobody else won, yet nothing stored there: the value was taken.
+            if (!stored.Any(p => p.SequenceNumber == candidate.SequenceNumber))
+            {
+                RecordCollisions(@namespace, 1);
             }
         }
 
@@ -382,8 +394,7 @@ public class PseudonymAppService(
             // That also keeps grow-to-N idempotent - a count at or below what's already stored
             // inserts nothing, and existing pseudonyms are never regenerated or truncated.
             // Candidates are kept unique among themselves here; CreateSetIfNotExistAsync skips any
-            // whose value is already stored for this original value, which the completeness check
-            // below then reports as a failed upsert.
+            // whose value is already taken in the namespace, which the loop below regenerates.
             var knownPseudonymValues = new HashSet<string>(StringComparer.Ordinal);
             // The cast is safe: count is at most MaxCount.
             candidates = new List<Data.Models.Pseudonym>((int)count);
@@ -405,24 +416,82 @@ public class PseudonymAppService(
         }
 
         var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
-        var stored = await pseudonymRepository.CreateSetIfNotExistAsync(
-            @namespace,
-            candidates,
-            createdById,
-            cancellationToken
+        var isValueDependent = PseudonymizationMethodsLookup.IsValueDependent(
+            @namespace.PseudonymGenerationMethod
         );
 
-        // Every sequence number below count must be stored, not merely count rows: a skipped
-        // candidate leaves a gap, and the set can also hold sequence numbers at or above count
-        // (from an earlier, larger Create, or an import). Sequence numbers are unique per
-        // original value, so counting the ones below count is enough.
-        if (stored.LongCount(p => p.SequenceNumber < count) < count)
+        for (var attempt = 1; ; attempt++)
         {
-            throw new PseudonymUpsertFailedException(@namespace.Name);
-        }
+            var stored = await pseudonymRepository.CreateSetIfNotExistAsync(
+                @namespace,
+                candidates,
+                createdById,
+                cancellationToken
+            );
 
-        return stored;
+            // Every sequence number below count must be stored, not merely count rows: a skipped
+            // candidate leaves a gap, and the set can also hold sequence numbers at or above count
+            // (from an earlier, larger Create, or an import).
+            var storedSequenceNumbers = stored.Select(p => p.SequenceNumber).ToHashSet();
+            var missing = candidates
+                .Where(c => !storedSequenceNumbers.Contains(c.SequenceNumber))
+                .ToList();
+            if (missing.Count == 0)
+            {
+                return stored;
+            }
+
+            // A missing candidate's pseudonym value was already taken in the namespace - by
+            // another original value, or by this one under another sequence number - and the
+            // repository has already ridden out a concurrent writer racing the same key. A
+            // value-dependent method would only produce the same pseudonym again.
+            if (isValueDependent || attempt >= MaxCollisionAttempts)
+            {
+                throw new PseudonymCollisionException(@namespace.Name, isValueDependent);
+            }
+
+            RecordCollisions(@namespace, missing.Count);
+
+            // Only the missing sequence numbers are sent again, each with a fresh value that
+            // differs from every one stored for this original value and every one tried so far.
+            var knownPseudonymValues = stored
+                .Select(p => p.PseudonymValue)
+                .Concat(candidates.Select(c => c.PseudonymValue))
+                .ToHashSet(StringComparer.Ordinal);
+            candidates =
+            [
+                .. missing.Select(c => new Data.Models.Pseudonym
+                {
+                    NamespaceName = c.NamespaceName,
+                    OriginalValue = c.OriginalValue,
+                    PseudonymValue = GenerateUniquePseudonymValue(@namespace, knownPseudonymValues),
+                    SequenceNumber = c.SequenceNumber,
+                }),
+            ];
+        }
     }
+
+    /// <summary>
+    /// How many times a generated pseudonym that turned out to be taken in its namespace is
+    /// replaced by a fresh one before the call gives up with a
+    /// <see cref="PseudonymCollisionException"/>. Each attempt fails with a probability of about
+    /// the namespace's fill ratio - its pseudonym count over the number of distinct pseudonyms its
+    /// method and length allow - so giving up takes that ratio to the tenth power: one in a
+    /// billion at 12.5% full, one in a thousand at half full.
+    /// </summary>
+    internal const int MaxCollisionAttempts = 10;
+
+    private static readonly Counter<long> PseudonymCollisions = Program.Meter.CreateCounter<long>(
+        "vfps.pseudonym.collisions",
+        unit: "{pseudonym}",
+        description: "Number of generated pseudonyms that were already taken in their namespace and had to be generated again."
+    );
+
+    private static void RecordCollisions(Data.Models.Namespace @namespace, int count) =>
+        PseudonymCollisions.Add(
+            count,
+            new KeyValuePair<string, object?>("namespace", @namespace.Name)
+        );
 
     /// <summary>
     /// Resolves every held-back value-dependent entry in as few round trips as possible.
@@ -661,19 +730,59 @@ public class PseudonymAppService(
         }
 
         var createdById = await principalDirectory.GetCreatorIdAsync(creator, cancellationToken);
-        var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
-            [.. distinctByKey.Values],
-            createdById,
-            cancellationToken
-        );
+        var namespaceByName = requests
+            .Select(r => r.Namespace)
+            .DistinctBy(n => n.Name, StringComparer.Ordinal)
+            .ToDictionary(n => n.Name, StringComparer.Ordinal);
 
         var result = new Dictionary<(string, string), Data.Models.Pseudonym>();
-        foreach (var pseudonym in upserted)
+        var pending = distinctByKey;
+        for (var attempt = 1; ; attempt++)
         {
-            result[(pseudonym.NamespaceName, pseudonym.OriginalValue)] = pseudonym;
-        }
+            var upserted = await pseudonymRepository.CreateIfNotExistBatchAsync(
+                [.. pending.Values],
+                createdById,
+                cancellationToken
+            );
 
-        return result;
+            foreach (var pseudonym in upserted)
+            {
+                var key = (pseudonym.NamespaceName, pseudonym.OriginalValue);
+                result[key] = pseudonym;
+                pending.Remove(key);
+            }
+
+            if (pending.Count == 0)
+            {
+                return result;
+            }
+
+            // What's left had its pseudonym value taken - by a value stored earlier, or by
+            // another row of this very batch, which two random draws can produce as well. The
+            // repository has already ridden out a concurrent writer racing the same key. Every
+            // such key gets a fresh value and the lot goes round again, still as one round trip;
+            // the database, not a set kept here, is what decides whether a value is free.
+            foreach (var (key, collided) in pending)
+            {
+                var @namespace = namespaceByName[key.Namespace];
+                var isValueDependent = PseudonymizationMethodsLookup.IsValueDependent(
+                    @namespace.PseudonymGenerationMethod
+                );
+                if (isValueDependent || attempt >= MaxCollisionAttempts)
+                {
+                    throw new PseudonymCollisionException(@namespace.Name, isValueDependent);
+                }
+
+                RecordCollisions(@namespace, 1);
+                collided.PseudonymValue =
+                    @namespace.PseudonymPrefix
+                    + methodsLookup.Generate(
+                        @namespace.PseudonymGenerationMethod,
+                        @namespace.PseudonymLength
+                    )
+                    + @namespace.PseudonymSuffix;
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -953,19 +1062,17 @@ public class PseudonymAppService(
 
                 // The upsert never overwrites, so a concurrent writer that got to this exact key
                 // first leaves it returning *their* value instead of ours - report the collision
-                // rather than claiming an import that didn't happen.
-                outcomes[candidateEntryIndexes[c]] =
-                    storedByKey.TryGetValue(
-                        (candidate.OriginalValue, candidate.SequenceNumber),
-                        out var storedValue
-                    )
-                    && string.Equals(
-                        storedValue,
-                        candidate.PseudonymValue,
-                        StringComparison.Ordinal
-                    )
+                // rather than claiming an import that didn't happen. A key with nothing returned
+                // at all lost its pseudonym value instead: a Create, which doesn't take the import
+                // lock, stored it for another original value after it was found free above.
+                outcomes[candidateEntryIndexes[c]] = storedByKey.TryGetValue(
+                    (candidate.OriginalValue, candidate.SequenceNumber),
+                    out var storedValue
+                )
+                    ? string.Equals(storedValue, candidate.PseudonymValue, StringComparison.Ordinal)
                         ? PseudonymImportOutcome.Imported
-                        : PseudonymImportOutcome.OriginalValueConflict;
+                        : PseudonymImportOutcome.OriginalValueConflict
+                    : PseudonymImportOutcome.PseudonymValueConflict;
             }
         }
 
@@ -1172,10 +1279,9 @@ public class PseudonymAppService(
                 )
             )
             {
-                // A namespace cannot hold the same pseudonym value twice (the import path rejects
-                // that as a PseudonymValueConflict, and generation checks for it), so the first
-                // row for a key is the only one - indexer assignment rather than Add, purely so a
-                // stored duplicate predating those checks can't throw mid-job.
+                // A namespace cannot hold the same pseudonym value twice - the unique index on
+                // (namespace_name, pseudonym_value) sees to that - so the first row for a key is
+                // the only one.
                 resolved[(group.Key, pseudonym.PseudonymValue)] = pseudonym;
             }
         }

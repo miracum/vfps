@@ -12,6 +12,12 @@ namespace Vfps.Data;
 // internal service provider anew for every context, and rules out DbContext pooling.
 public class PseudonymContext(DbContextOptions<PseudonymContext> options) : DbContext(options)
 {
+    /// <summary>
+    /// The unique index over (namespace_name, pseudonym_value) - named so a unique violation on
+    /// it can be told apart from one on any other index.
+    /// </summary>
+    public const string PseudonymValueIndexName = "ix_pseudonyms_namespace_name_pseudonym_value";
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Self-referencing parent/child hierarchy. DeleteBehavior.Restrict rather than the
@@ -131,13 +137,16 @@ public class PseudonymContext(DbContextOptions<PseudonymContext> options) : DbCo
             .IsUnique()
             .IsCreatedConcurrently();
 
-        // Reverse lookup (pseudonym_value -> original_value) has no supporting index today -
-        // without this, PseudonymAppService's future reverse-lookup path (and the existing Get
-        // RPC) would scan the whole namespace partition of the primary key index.
+        // Backs the reverse lookup (pseudonym_value -> original_value), and makes it unambiguous:
+        // a pseudonym belongs to exactly one original value in its namespace, whatever its
+        // sequence number. Random generators are free to collide - at 50M pseudonyms of 9 Base32
+        // characters, a few dozen times - so every upsert's ON CONFLICT covers this index too,
+        // and the app service regenerates whatever it turned away.
         modelBuilder
             .Entity<Pseudonym>()
             .HasIndex(p => new { p.NamespaceName, p.PseudonymValue })
-            .HasDatabaseName("ix_pseudonyms_namespace_name_pseudonym_value")
+            .HasDatabaseName(PseudonymValueIndexName)
+            .IsUnique()
             .IsCreatedConcurrently();
 
         // One row per direct caller and one per batch - two partial indexes rather than one over

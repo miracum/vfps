@@ -33,14 +33,16 @@ public class PseudonymRepositoryTests
             .Contain(
                 "pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number"
             );
-        sql.Should()
-            .Contain("ON CONFLICT (namespace_name, original_value, sequence_number) DO NOTHING");
+        // Untargeted, so a row whose pseudonym value is already taken is skipped instead of
+        // aborting the whole batch on the unique (namespace_name, pseudonym_value) index.
+        sql.Should().Contain("ON CONFLICT DO NOTHING");
+        sql.Should().NotContain("ON CONFLICT (");
         // The final SELECT must also join on sequence_number, not just namespace_name/
         // original_value - otherwise a multi-psn namespace with several rows sharing
         // (namespace_name, original_value) would return every one of them for a single input row.
         sql.Should().Contain("AND p.sequence_number = i.sequence_number");
-        // Only the set upsert skips pseudonym values that are already taken; the batch path's
-        // callers check that themselves where it matters (see ImportTrustedBatchAsync).
+        // Only the set upsert checks for pseudonym values already stored for the same original
+        // value up front; anything else taken is left to the unique index.
         sql.Should().NotContain("NOT EXISTS");
         parameters
             .Should()
@@ -130,8 +132,8 @@ public class PseudonymRepositoryTests
         var sql = PseudonymRepository.BuildSetUpsertSql(candidates, null, out var parameters);
 
         sql.Should().Contain("VALUES ({0}, {1}, {2}, {3}), ({4}, {5}, {6}, {7})");
-        sql.Should()
-            .Contain("ON CONFLICT (namespace_name, original_value, sequence_number) DO NOTHING");
+        sql.Should().Contain("ON CONFLICT DO NOTHING");
+        sql.Should().NotContain("ON CONFLICT (");
         // A candidate whose pseudonym value is already stored for the value, under any sequence
         // number, must not be inserted - that's what keeps the value's pseudonyms distinct.
         sql.Should().Contain("WHERE NOT EXISTS");

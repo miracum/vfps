@@ -58,6 +58,9 @@ public interface IPseudonymAppService
     /// <paramref name="originalValue"/> does not match the namespace's
     /// <see cref="Namespace.OriginalValueValidationRegex"/> and has no pseudonym stored yet.
     /// </exception>
+    /// <exception cref="PseudonymCollisionException">
+    /// No pseudonym not already taken in the namespace could be generated for the value.
+    /// </exception>
     Task<IReadOnlyList<Pseudonym>> CreateAsync(
         string namespaceName,
         string originalValue,
@@ -106,7 +109,7 @@ public interface IPseudonymAppService
     /// </exception>
     /// <exception cref="PseudonymUpsertFailedException">
     /// Concurrent appends for the same original value kept claiming the next sequence number
-    /// first, past every retry.
+    /// first, or every pseudonym generated was already taken in the namespace, past every retry.
     /// </exception>
     Task<Pseudonym> AppendAsync(
         string namespaceName,
@@ -253,6 +256,9 @@ public interface IPseudonymAppService
     /// <exception cref="OriginalValueValidationException">
     /// Any request's original value does not match its namespace's
     /// <see cref="Namespace.OriginalValueValidationRegex"/> and has no pseudonym stored yet.
+    /// </exception>
+    /// <exception cref="PseudonymCollisionException">
+    /// No pseudonym not already taken in its namespace could be generated for some value.
     /// </exception>
     Task<
         IReadOnlyDictionary<(string Namespace, string OriginalValue), Pseudonym>
@@ -516,6 +522,37 @@ public class PseudonymUpsertFailedException(string namespaceName)
     : VfpsException(
         VfpsErrorKind.Internal,
         $"Failed to upsert the pseudonym for namespace '{namespaceName}' after several retries."
+    )
+{
+    public string NamespaceName { get; } = namespaceName;
+
+    public override IReadOnlyDictionary<string, string> Details =>
+        new Dictionary<string, string> { ["Namespace"] = NamespaceName };
+}
+
+/// <summary>
+/// Thrown when no pseudonym could be stored for a value because every pseudonym generated for it
+/// was already taken in the namespace by a different original value. A pseudonym identifies
+/// exactly one original value in its namespace, so a taken one is never reused.
+/// </summary>
+/// <remarks>
+/// For a random generation method this means several fresh pseudonyms in a row were all taken -
+/// which happens only once the namespace holds a sizable fraction of every pseudonym its method
+/// and length can produce; the fix is a
+/// new namespace with longer pseudonyms. For a value-dependent method, the one pseudonym the
+/// value maps to is held by another value, and generating again would only reproduce it.
+/// Deliberately says nothing about the value or the pseudonym: either would reveal something
+/// about what else the namespace holds to a caller with only write access.
+/// </remarks>
+public class PseudonymCollisionException(string namespaceName, bool isValueDependent)
+    : VfpsException(
+        VfpsErrorKind.FailedPrecondition,
+        isValueDependent
+            ? $"The pseudonym derived for the original value is already used for a different "
+                + $"original value in namespace '{namespaceName}'."
+            : $"Could not generate a pseudonym that isn't already used in namespace "
+                + $"'{namespaceName}'. The namespace is close to the number of distinct "
+                + "pseudonyms its generation method and length allow; use longer pseudonyms."
     )
 {
     public string NamespaceName { get; } = namespaceName;

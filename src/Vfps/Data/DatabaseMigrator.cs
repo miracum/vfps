@@ -97,6 +97,20 @@ internal static class DatabaseMigrator
         {
             using var scope = host.Services.CreateScope();
 
+            // Before any migration rather than right before the one it guards: a run that stops
+            // here leaves the database exactly as it found it, rather than half-way through the
+            // pending set. Not an exception: the check has logged what was found and what to do,
+            // and a stack trace on top would only bury that.
+            if (
+                !await PseudonymValueDuplicateCheck.RunAsync(
+                    scope.ServiceProvider.GetRequiredService<PseudonymContext>(),
+                    logger
+                )
+            )
+            {
+                return 1;
+            }
+
             await MigrateAsync<PseudonymContext>(scope.ServiceProvider, logger);
 
             if (hasPostgres)
