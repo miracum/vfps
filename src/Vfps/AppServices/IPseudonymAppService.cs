@@ -538,7 +538,7 @@ public class PseudonymUpsertFailedException(string namespaceName)
 /// <remarks>
 /// For a random generation method this means several fresh pseudonyms in a row were all taken -
 /// which happens only once the namespace holds a sizable fraction of every pseudonym its method
-/// and length can produce; the fix is a
+/// and length can produce (see <see cref="PseudonymGenerators.PseudonymCapacity"/>); the fix is a
 /// new namespace with longer pseudonyms. For a value-dependent method, the one pseudonym the
 /// value maps to is held by another value, and generating again would only reproduce it.
 /// Deliberately says nothing about the value or the pseudonym: either would reveal something

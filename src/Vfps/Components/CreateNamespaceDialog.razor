@@ -99,6 +99,31 @@
                                 @Localizer["App.Namespaces.FixedLengthNote", FixedPseudonymLength]
                             </p>
                         }
+                        else if (SelectedCapacity is { } capacity)
+                        {
+                            @* How many pseudonyms the length allows, while it can still be changed:
+                               a namespace's length is fixed once it is created. Called out only
+                               when it is short enough to matter for a real data set. *@
+                            @if (PseudonymCapacity.IsShort(SelectedMethod, _newNamespace.PseudonymLength))
+                            {
+                                <p class="capacity-warning bb:mt-1 bb:text-xs" data-testid="capacity-hint">
+                                    <LucideIcon aria-hidden="true" Name="triangle-alert" Size="12" />
+                                    <span>
+                                        @Localizer[
+                                            "App.Namespaces.CapacityShort",
+                                            PseudonymCapacity.Format(capacity),
+                                            PseudonymCapacity.Format(capacity * PseudonymCapacity.WarningFillRatio)
+                                        ]
+                                    </span>
+                                </p>
+                            }
+                            else
+                            {
+                                <p class="bb:mt-1 bb:text-xs bb:text-muted-foreground" data-testid="capacity-hint">
+                                    @Localizer["App.Namespaces.CapacityNote", PseudonymCapacity.Format(capacity)]
+                                </p>
+                            }
+                        }
                     </div>
                 </div>
                 <div class="bb:grid bb:grid-cols-4 bb:items-center bb:gap-4">
@@ -250,6 +275,12 @@
 
     // Null for a freely-configurable method - non-null (e.g. Uuid4's 36) means the length field
     // is locked to this value, since the generator itself has no length concept to configure.
+    private Vfps.Protos.PseudonymGenerationMethod SelectedMethod =>
+        Enum.Parse<Vfps.Protos.PseudonymGenerationMethod>(_selectedMethod);
+
+    private double? SelectedCapacity =>
+        PseudonymCapacity.DistinctValues(SelectedMethod, _newNamespace.PseudonymLength);
+
     private uint? FixedPseudonymLength =>
         MethodsLookup.GetFixedPseudonymLength(
             Enum.Parse<Vfps.Protos.PseudonymGenerationMethod>(_selectedMethod)

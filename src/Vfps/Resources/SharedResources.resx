@@ -625,6 +625,12 @@
   <data name="App.Home.AttentionBatchStalled" xml:space="preserve">
     <value>Batch "{0}" stalled {1}.</value>
   </data>
+  <data name="App.Home.AttentionNamespaceFillingUp" xml:space="preserve">
+    <value>Namespace "{0}" has used {1} of its possible pseudonyms.</value>
+  </data>
+  <data name="App.Home.AttentionNamespaceFillingUpDetail" xml:space="preserve">
+    <value>Use a namespace with longer pseudonyms for new data.</value>
+  </data>
   <data name="App.Home.AttentionPersonalTokenExpiring" xml:space="preserve">
     <value>Your access token "{0}" expires {1}.</value>
   </data>
@@ -807,6 +813,12 @@
   </data>
   <data name="App.Namespaces.DeleteErrorTitle" xml:space="preserve">
     <value>Could not delete namespace</value>
+  </data>
+  <data name="App.Namespaces.CapacityNote" xml:space="preserve">
+    <value>About {0} possible pseudonyms.</value>
+  </data>
+  <data name="App.Namespaces.CapacityShort" xml:space="preserve">
+    <value>Only about {0} possible pseudonyms: the namespace is reported as filling up at about {1} pseudonyms. Use a longer length for large data sets.</value>
   </data>
   <data name="App.Namespaces.FixedLengthNote" xml:space="preserve">
     <value>Fixed at {0} for this generation method.</value>
