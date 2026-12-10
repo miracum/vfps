@@ -303,6 +303,7 @@ samp {
   border-radius: 3px;
   background-color: color-mix(in oklch, var(--reveal) 8%, transparent);
   padding: 0.0625rem 0.3125rem;
+
   /* 4.9:1 on the card through the wash, 6.3:1 in the dark theme */
   color: var(--reveal);
   font-size: 0.875rem;
@@ -1088,6 +1089,7 @@ select:not([multiple]) {
 /* The home page (Home.razor): attention, then the figures, then the two lists. */
 .home {
   display: grid;
+
   /* not auto: a long name would widen the page past the screen */
   grid-template-columns: minmax(0, 1fr);
   gap: 1.75rem;
