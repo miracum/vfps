@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796576279954,
+  "lastUpdate": 1796921600193,
   "repoUrl": "https://github.com/miracum/vfps",
   "entries": {
     "PseudonymGeneratorBenchmarks": [
@@ -19134,6 +19134,66 @@ window.BENCHMARK_DATA = {
             "value": 812.386698450361,
             "unit": "ns",
             "range": "± 2.832582491011289"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "chgl@users.noreply.github.com",
+            "name": "chgl",
+            "username": "chgl"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "402dacdf30295893a32ef64f79ac0f8def77cc92",
+          "message": "fix: handle pseudonym collisions gracefully (#477)\n\n* fix: handle pseudonym collisions gracefully\n\n* hand-write migration to make sure it runs in a transaction\n\n* fix(ui): add capacity notes\n\n* amend\n\n* prettier& dep bump\n\n* lint\n\n* test: added collision tests to chaos test",
+          "timestamp": "2026-12-10T17:49:36+01:00",
+          "tree_id": "0485568725d3218dbf39a66bed5e3e17a8429297",
+          "url": "https://github.com/miracum/vfps/commit/402dacdf30295893a32ef64f79ac0f8def77cc92"
+        },
+        "date": 1796921599769,
+        "tool": "benchmarkdotnet",
+        "benches": [
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.CryptoRandomBase64UrlEncodedGenerator",
+            "value": 895.5849386850992,
+            "unit": "ns",
+            "range": "± 3.7211491045253977"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.Uuid4Generator",
+            "value": 82.3741693019867,
+            "unit": "ns",
+            "range": "± 0.4352382539629812"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.Uuid7Generator",
+            "value": 120.17318595250448,
+            "unit": "ns",
+            "range": "± 0.3144436649739434"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomHexEncodedGenerator",
+            "value": 824.2041964897743,
+            "unit": "ns",
+            "range": "± 3.166811581079103"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomBase62EncodedGenerator",
+            "value": 976.545169536884,
+            "unit": "ns",
+            "range": "± 4.272893329873084"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomBase32EncodedGenerator",
+            "value": 906.9075145721436,
+            "unit": "ns",
+            "range": "± 0.8894987740091224"
           }
         ]
       }
