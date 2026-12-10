@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.1](https://github.com/miracum/vfps/compare/v1.34.0...v1.34.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* handle pseudonym collisions gracefully ([#477](https://github.com/miracum/vfps/issues/477)) ([402dacd](https://github.com/miracum/vfps/commit/402dacdf30295893a32ef64f79ac0f8def77cc92))
+
 ## [1.34.0](https://github.com/miracum/vfps/compare/v1.33.4...v1.34.0) (2026-12-06)
 
 
