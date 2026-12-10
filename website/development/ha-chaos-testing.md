@@ -20,15 +20,34 @@ pseudonym the caller already holds that no longer resolves, and a later `Create`
 original value quietly returning a _different_ pseudonym - one research subject silently split into
 two. Every pod is `Running`, every probe is green, the error rate is zero, and the data is wrong.
 
-The test therefore gates on three properties:
+The test therefore gates on four properties:
 
-|        | Property                                                                                                                                    | How it is measured                                                                                       | Budget                                                                                                                                  |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **P1** | **Availability.** Calls succeed within a bounded client retry budget **and a per-call deadline**.                                           | Two durations: the longest run of seconds with no successful call, and total failure-equivalent seconds. | `RESILIENCE_MAX_OUTAGE_SECONDS` (30) and `RESILIENCE_MAX_UNAVAILABLE_SECONDS` - see [§7](#p1-is-gated-on-durations-not-a-failure-rate). |
-| **P2** | **Pseudonym stability.** Every `(original → pseudonym)` pair observed before chaos re-`Create`s to the byte-identical pseudonym afterwards. | Sampled ledger, replayed in a verification pass.                                                         | **Zero.**                                                                                                                               |
-| **P3** | **Reverse lookup survives.** `Get(namespace, pseudonym_value)` for that same sample still returns its original value.                       | Same verification pass.                                                                                  | **Zero.**                                                                                                                               |
+|        | Property                                                                                                                                      | How it is measured                                                                                       | Budget                                                                                                                                  |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **P1** | **Availability.** Calls succeed within a bounded client retry budget **and a per-call deadline**.                                             | Two durations: the longest run of seconds with no successful call, and total failure-equivalent seconds. | `RESILIENCE_MAX_OUTAGE_SECONDS` (30) and `RESILIENCE_MAX_UNAVAILABLE_SECONDS` - see [§7](#p1-is-gated-on-durations-not-a-failure-rate). |
+| **P2** | **Pseudonym stability.** Every `(original → pseudonym)` pair observed before chaos re-`Create`s to the byte-identical pseudonym afterwards.   | Sampled ledger, replayed in a verification pass.                                                         | **Zero.**                                                                                                                               |
+| **P3** | **Reverse lookup survives.** `Get(namespace, pseudonym_value)` for that same sample still returns its original value.                         | Same verification pass.                                                                                  | **Zero.**                                                                                                                               |
+| **P4** | **Pseudonyms stay unique.** In a namespace short enough to collide constantly, no pseudonym is ever issued or stored for two original values. | Every pair, not a sample: checked live, by P2/P3 replay, and by listing the whole namespace.             | **Zero.**                                                                                                                               |
 
-P2 and P3 are the reason this exists.
+P2 and P3 are the reason this exists. P4 is the mirror image: two subjects silently merged into one.
+
+### P4: a namespace that collides on purpose
+
+With realistic pseudonym lengths a collision is a once-a-month event, so the main namespace never
+exercises the path that handles it. P4 therefore sends a share of the load
+(`RESILIENCE_COLLISION_SHARE`, 25%) to a second namespace, created fresh for each run, with 3-character
+Base32 pseudonyms: 32,768 possible values. Calls go there until it is 25% full - the threshold at
+which the UI starts warning - so about one `Create` in eight has to draw again, and a run collides
+roughly 1,200 times, some of them during a failover. Every pair the service returned is kept and then
+checked three ways: no pseudonym came back for two original values during load; each one still
+re-`Create`s and resolves the same way after the settle period; and a full `List` of the namespace has
+no value stored twice. A `FailedPrecondition` (out of attempts to find a free value) counts as a
+violation too: at 25% full that should happen about once in a million calls.
+
+The trimmed pull-request run's load window is too short to fill the namespace all the way, which
+still leaves several hundred collisions. A longer run can use a longer length -
+`RESILIENCE_COLLISION_PSEUDONYM_LENGTH=4` is 1,048,576 values and takes several hours at the default
+rate to reach 25%.
 
 ### Measurement traps
 
@@ -166,7 +185,7 @@ it should be.
 
 Phases, all driven by `RESILIENCE_*` environment variables:
 
-1. **Init** - create the namespace, tolerating `AlreadyExists`.
+1. **Init** - create the namespace, tolerating `AlreadyExists`, and a fresh collision namespace for P4.
 2. **Load** - a fixed offered rate for the full window. Each iteration `Create`s a fresh GUID;
    successful pairs go into a bounded reservoir (`PseudonymLedger`, Algorithm R, 2,000 entries).
 3. **Settle** - a quiet period so a just-promoted primary has caught up. P2/P3 are zero-tolerance, so
@@ -174,7 +193,7 @@ Phases, all driven by `RESILIENCE_*` environment variables:
 4. **Verify** - replay the reservoir: re-`Create` each original value and compare the pseudonym (P2);
    `Get` each pseudonym and compare the original value (P3). `NotFound` on the `Get` is the clearest
    possible signal of a lost write.
-5. **Assert** - P2/P3 exactly, P1 against the budget, plus guards that the run served real traffic
+5. **Assert** - P2/P3/P4 exactly, P1 against the budget, plus guards that the run served real traffic
    and the ledger is non-empty, so an empty run cannot pass vacuously.
 
 ### No load-testing framework
