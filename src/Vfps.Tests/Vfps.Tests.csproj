@@ -5,19 +5,27 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!--
+      Pinned past a version with a known vulnerability (GHSA-rqwp-67g9-2w53) that BlazorBlueprint
+      pulls in through Microsoft.AspNetCore.Components.Web 10.x. Vfps itself gets the package
+      from the shared framework; a project referencing it gets the package instead.
+    -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="11.0.1" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="EntityFrameworkCore.Exceptions.Sqlite" Version="11.0.0" />
     <PackageReference Include="FakeItEasy" Version="9.0.1" />
     <PackageReference Include="FakeItEasy.Analyzer.CSharp" Version="6.1.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="11.0.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="11.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
     <PackageReference Include="FsCheck.Xunit.v3" Version="3.6.0" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
   </ItemGroup>
 

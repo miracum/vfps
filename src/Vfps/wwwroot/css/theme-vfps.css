@@ -80,11 +80,14 @@
   --sidebar-accent-foreground: #1d3557;
   --sidebar-border: #cdd6d3;
   --sidebar-ring: #1d3557;
-  --font-sans: system-ui, -apple-system, "Segoe UI", roboto, "Noto Sans", arial, sans-serif;
+  --font-sans:
+    system-ui, -apple-system, "Segoe UI", roboto, "Noto Sans", arial, sans-serif;
 
   /* ui-monospace is SF Mono on a Mac; Windows has no such alias, so Cascadia Mono (Windows 11) and
      Consolas (every Windows since Vista) are named. Without them Windows fell back to Courier New. */
-  --font-mono: ui-monospace, "Cascadia Mono", consolas, "SF Mono", menlo, "Liberation Mono", monospace;
+  --font-mono:
+    ui-monospace, "Cascadia Mono", consolas, "SF Mono", menlo,
+    "Liberation Mono", monospace;
   --bb-default-mono-font-feature-settings: "zero" 1; /* a slashed zero where the face has one */
 
   /* Radius follows the hierarchy instead of being one value on everything: --radius is the page's

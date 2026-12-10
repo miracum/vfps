@@ -303,7 +303,8 @@ samp {
   border-radius: 3px;
   background-color: color-mix(in oklch, var(--reveal) 8%, transparent);
   padding: 0.0625rem 0.3125rem;
-  color: var(--reveal); /* 4.9:1 on the card through the wash, 6.3:1 in the dark theme */
+  /* 4.9:1 on the card through the wash, 6.3:1 in the dark theme */
+  color: var(--reveal);
   font-size: 0.875rem;
   font-weight: 500;
   overflow-wrap: anywhere;
@@ -739,7 +740,6 @@ select:not([multiple]) {
   padding: 0.5rem 0.75rem;
 }
 
-
 /*
  * The column mappings a de-pseudonymization is about to run, in the CSV job dialog's review
  * step (Batches.razor). A plain table rather than the jobs grid's BbDataGrid: three columns, a
@@ -1088,7 +1088,8 @@ select:not([multiple]) {
 /* The home page (Home.razor): attention, then the figures, then the two lists. */
 .home {
   display: grid;
-  grid-template-columns: minmax(0, 1fr); /* not auto: a long name would widen the page past the screen */
+  /* not auto: a long name would widen the page past the screen */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.75rem;
 }
 
@@ -1360,13 +1361,13 @@ select:not([multiple]) {
 }
 
 .reconnect-modal:is(
-    .components-reconnect-show,
-    .components-reconnect-retrying,
-    .components-reconnect-failed,
-    .components-reconnect-rejected,
-    .components-reconnect-paused,
-    .components-reconnect-resume-failed
-  ) {
+  .components-reconnect-show,
+  .components-reconnect-retrying,
+  .components-reconnect-failed,
+  .components-reconnect-rejected,
+  .components-reconnect-paused,
+  .components-reconnect-resume-failed
+) {
   display: grid;
 }
 

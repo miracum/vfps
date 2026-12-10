@@ -42,16 +42,16 @@ Every protection is on by default. One switch turns them all off:
 cannot reach production by being forgotten - carrying it there takes deliberately setting
 `ASPNETCORE_ENVIRONMENT` too.
 
-| Enforced when hardened | Setting | Default |
-| --- | --- | --- |
-| TLS required | `Hardening:RequireTls` | `true` |
-| Callers authenticated | `Hardening:RequireAuthentication` | `true` |
-| Rate limit per authenticated caller | `Hardening:RateLimit` | 600 / minute |
-| Batch cap | `MaxBatchSize` | 128 |
-| Request size cap | `Hardening:MaxReceiveMessageSizeBytes` | 64 KiB |
-| gRPC reflection | `Hardening:EnableReflection` | `false` |
-| Exception detail to callers | `Hardening:EnableDetailedErrors` | `false` |
-| Ephemeral keys | `Key:Source: Ephemeral` | refused |
+| Enforced when hardened              | Setting                                | Default      |
+| ----------------------------------- | -------------------------------------- | ------------ |
+| TLS required                        | `Hardening:RequireTls`                 | `true`       |
+| Callers authenticated               | `Hardening:RequireAuthentication`      | `true`       |
+| Rate limit per authenticated caller | `Hardening:RateLimit`                  | 600 / minute |
+| Batch cap                           | `MaxBatchSize`                         | 128          |
+| Request size cap                    | `Hardening:MaxReceiveMessageSizeBytes` | 64 KiB       |
+| gRPC reflection                     | `Hardening:EnableReflection`           | `false`      |
+| Exception detail to callers         | `Hardening:EnableDetailedErrors`       | `false`      |
+| Ephemeral keys                      | `Key:Source: Ephemeral`                | refused      |
 
 Health checks (`/healthz` and `grpc.health.v1.Health`) are always anonymous and exempt from
 the TLS check, so a probe on the pod network still works.
@@ -65,7 +65,7 @@ and every request would be refused with a 403 indistinguishable from bad credent
 ### Why this needs protecting at all
 
 Evaluation reveals nothing about any input, so the service leaks nothing by answering. What it
-does is answer *with the key*: anyone who can reach it can pseudonymize anything they can
+does is answer _with the key_: anyone who can reach it can pseudonymize anything they can
 guess. Where the input space is enumerable - national IDs, email addresses, dates of birth -
 that is the whole of the confidentiality the pseudonyms have. Reaching the service is therefore
 the security boundary, which is why authentication is on by default and the rate limit exists
@@ -125,7 +125,7 @@ That is the whole of it. `Source` defaults to `Seed`, and any 32 random bytes ar
 
 ### Why a seed rather than a key
 
-A private key is a ristretto255 *scalar* - an integer below the group order, which sits just
+A private key is a ristretto255 _scalar_ - an integer below the group order, which sits just
 above 2^252. No ordinary tool emits one: OpenSSL has no ristretto255 support at all, WireGuard's
 `wg genkey` applies X25519 clamping that lands far above the order, and about fifteen of every
 sixteen values `openssl rand 32` produces are simply out of range.
@@ -141,8 +141,8 @@ and a short seed is enumerable no matter how sound the derivation.
 
 **Read this first: a VOPRF key cannot be rotated the way a TLS certificate can.** A pseudonym is
 `H(identifier, k·HashToGroup(identifier))`. Change `k` and every pseudonym changes, and a stored
-pseudonym cannot be re-keyed — the only way to produce the new one is to evaluate the *original
-identifier* again. Rotation is therefore a data migration, not a key swap, and it is only
+pseudonym cannot be re-keyed — the only way to produce the new one is to evaluate the _original
+identifier_ again. Rotation is therefore a data migration, not a key swap, and it is only
 possible for data whose identifiers you can still reach.
 
 **One server holds exactly one key.** A generation is a deployment, not a row in a key table, and
@@ -171,12 +171,12 @@ label, so a second generation is a different `KeyId` — not a second secret:
 
 ### The procedure
 
-| Step | What happens | What is true during it |
-| --- | --- | --- |
-| 1. Deploy | Stand up `voprf-v2` alongside `voprf-v1` | Nothing routes to v2 yet. Fetch its public key with `GetPublicKey` and pin it in the clients that will need it. |
-| 2. Cut over | Point clients writing *new* pseudonyms at `voprf-v2` | New pseudonyms are v2. Anything still reading or writing v1 keeps its old endpoint and keeps working. Per-client, at whatever pace suits. |
-| 3. Migrate | Re-pseudonymize the store from the original identifiers against `voprf-v2` | Both endpoints serve. Rows carry `key_id` so you can tell which are done. |
-| 4. Retire | Delete the `voprf-v1` deployment | Anything still pointing at v1 fails to connect rather than silently getting a different pseudonym. |
+| Step        | What happens                                                               | What is true during it                                                                                                                    |
+| ----------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Deploy   | Stand up `voprf-v2` alongside `voprf-v1`                                   | Nothing routes to v2 yet. Fetch its public key with `GetPublicKey` and pin it in the clients that will need it.                           |
+| 2. Cut over | Point clients writing _new_ pseudonyms at `voprf-v2`                       | New pseudonyms are v2. Anything still reading or writing v1 keeps its old endpoint and keeps working. Per-client, at whatever pace suits. |
+| 3. Migrate  | Re-pseudonymize the store from the original identifiers against `voprf-v2` | Both endpoints serve. Rows carry `key_id` so you can tell which are done.                                                                 |
+| 4. Retire   | Delete the `voprf-v1` deployment                                           | Anything still pointing at v1 fails to connect rather than silently getting a different pseudonym.                                        |
 
 Step 1 exists so no client is asked to trust a key it has not seen: it pins v2's public key while
 v1 is still doing the work. Step 4 is deliberately a hard break — a retired generation that
@@ -197,7 +197,7 @@ matter here:
   reason about.
 
 The cost is one deployment per live generation. That is fine for the one-active-plus-one-during-
-rotation case this is built for. A deployment needing *many* concurrent keys — a key per tenant,
+rotation case this is built for. A deployment needing _many_ concurrent keys — a key per tenant,
 say — would be better served by putting the key table back in the server; at that point the
 per-key authorization above becomes something the application has to implement.
 
@@ -231,12 +231,12 @@ person in two systems keyed separately cannot be matched across them.
 
 ### The other sources
 
-| Source | Reads | Use when |
-| --- | --- | --- |
-| `Seed` | `Key:FilePath` or `Key:Base64`, selected by `Key:KeyId` | **the default** |
-| `File` | `Key:FilePath` | importing a key that already exists, e.g. from another RFC 9497 implementation |
-| `Base64` | `Key:Base64` | the same, from an environment variable |
-| `Ephemeral` | nothing | development only; refused while hardened |
+| Source      | Reads                                                   | Use when                                                                       |
+| ----------- | ------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `Seed`      | `Key:FilePath` or `Key:Base64`, selected by `Key:KeyId` | **the default**                                                                |
+| `File`      | `Key:FilePath`                                          | importing a key that already exists, e.g. from another RFC 9497 implementation |
+| `Base64`    | `Key:Base64`                                            | the same, from an environment variable                                         |
+| `Ephemeral` | nothing                                                 | development only; refused while hardened                                       |
 
 Prefer a file to `Base64` either way: a mounted secret does not appear in the process
 environment or in `kubectl describe`, and a base64 secret arrives as a `string`, which is

@@ -34,11 +34,11 @@ separately cannot be matched against each other.
 
 ## The protocol
 
-| Step | Side | Computation |
-| --- | --- | --- |
-| Blind | client | `P = HashToGroup(input)`, pick random `r`, send `B = r·P` |
+| Step          | Side   | Computation                                                      |
+| ------------- | ------ | ---------------------------------------------------------------- |
+| Blind         | client | `P = HashToGroup(input)`, pick random `r`, send `B = r·P`        |
 | BlindEvaluate | server | `Z = k·B`, prove `log_G(pkS) = log_B(Z)`, send `Z` and the proof |
-| Finalize | client | verify the proof, compute `N = r⁻¹·Z`, output `Hash(input, N)` |
+| Finalize      | client | verify the proof, compute `N = r⁻¹·Z`, output `Hash(input, N)`   |
 
 Blinding is what hides the input: `r·P` is uniformly distributed for random `r`, so the
 server sees a value independent of the input and cannot link two requests carrying the same
