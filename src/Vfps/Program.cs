@@ -1278,6 +1278,19 @@ if (shouldRunDatabaseMigrations)
     // See https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying?tabs=dotnet-core-cli>
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<PseudonymContext>();
+    if (
+        !await PseudonymValueDuplicateCheck.RunAsync(
+            db,
+            scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Vfps.Migrate")
+        )
+    )
+    {
+        // The check has logged which namespaces and how to find the rows.
+        throw new InvalidOperationException(
+            "Duplicate pseudonyms block a pending migration; see the log above."
+        );
+    }
+
     db.Database.Migrate();
 
     // Only registered when a PostgreSQL connection string is set - see the

@@ -4,6 +4,7 @@
 @using Microsoft.Extensions.Options
 @using Vfps.Config
 @using Vfps.Data.Models
+@using Vfps.PseudonymGenerators
 @inherits LifetimeComponentBase
 @inject IOptions<S3Config> S3ConfigOptions
 @inject IOptions<AuthorizationConfig> AuthorizationConfigOptions
@@ -44,6 +45,10 @@
                                 @if (item.ErrorMessage is not null)
                                 {
                                     <p class="attention-detail" title="@item.ErrorMessage">@item.ErrorMessage</p>
+                                }
+                                else if (item.Kind == AttentionKind.NamespaceFillingUp)
+                                {
+                                    <p class="attention-detail">@Localizer["App.Home.AttentionNamespaceFillingUpDetail"]</p>
                                 }
                             </div>
                         </li>
@@ -281,6 +286,29 @@
         var tokenAttention = new List<AttentionItem>();
         var jobAttention = new List<AttentionItem>();
 
+        // From the same periodic count as the figures, so at most one recompute stale - which a
+        // namespace filling up over weeks or months doesn't mind. Everyone who can read a
+        // namespace sees it: anyone writing to it is who runs into it.
+        var countsByName = counts.ToDictionary(c => c.NamespaceName, StringComparer.Ordinal);
+        List<AttentionItem> capacityAttention =
+        [
+            .. namespaces
+                .Where(n =>
+                    countsByName.TryGetValue(n.Name, out var c)
+                    && PseudonymCapacity.IsFillingUp(n, c.Count)
+                )
+                .Select(n => (Namespace: n, Count: countsByName[n.Name]))
+                .OrderByDescending(x => PseudonymCapacity.FillRatio(x.Namespace, x.Count.Count))
+                .Select(x => new AttentionItem(
+                    AttentionKind.NamespaceFillingUp,
+                    x.Namespace.Name,
+                    x.Count.ComputedAt
+                )
+                {
+                    FillRatio = PseudonymCapacity.FillRatio(x.Namespace, x.Count.Count),
+                }),
+        ];
+
         if (S3ConfigOptions.Value.IsEnabled)
         {
             // Resolved here rather than injected, as on the CSV jobs page: it's only registered
@@ -367,8 +395,13 @@
             }
         }
 
-        // Soonest-expiring token first, then the most recent failure.
-        summary.Attention = [.. tokenAttention.OrderBy(i => i.At), .. jobAttention];
+        // Soonest-expiring token first, then the most recent failure, then the fullest namespace.
+        summary.Attention =
+        [
+            .. tokenAttention.OrderBy(i => i.At),
+            .. jobAttention,
+            .. capacityAttention,
+        ];
 
         return summary;
     }
@@ -396,6 +429,7 @@
         {
             AttentionKind.JobFailed => "circle-x",
             AttentionKind.JobStalled => "triangle-alert",
+            AttentionKind.NamespaceFillingUp => "gauge",
             _ => "clock",
         };
 
@@ -414,6 +448,11 @@
                     when
                 ],
             AttentionKind.JobStalled => Localizer["App.Home.AttentionBatchStalled", item.Subject, when],
+            AttentionKind.NamespaceFillingUp => Localizer[
+                "App.Home.AttentionNamespaceFillingUp",
+                item.Subject,
+                (item.FillRatio ?? 0).ToString("P1")
+            ],
             _ => Localizer["App.Home.AttentionBatchFailed", item.Subject, when],
         };
     }
@@ -423,6 +462,7 @@
         {
             AttentionKind.PersonalTokenExpiring => "/ui/access-tokens",
             AttentionKind.ServiceAccountTokenExpiring => AccessTokens.ServiceAccountsHref,
+            AttentionKind.NamespaceFillingUp => "/ui/namespaces",
             _ => "/ui/batches",
         };
 
@@ -468,11 +508,15 @@
         ServiceAccountTokenExpiring,
         JobFailed,
         JobStalled,
+        NamespaceFillingUp,
     }
 
     public sealed record AttentionItem(AttentionKind Kind, string Subject, DateTimeOffset At)
     {
         public string? ServiceAccountName { get; init; }
         public string? ErrorMessage { get; init; }
+
+        /// <summary>For <see cref="AttentionKind.NamespaceFillingUp"/>: how full it is.</summary>
+        public double? FillRatio { get; init; }
     }
 }

@@ -4,9 +4,9 @@
     "net11.0": {
       "Google.Protobuf": {
         "type": "Direct",
-        "requested": "[3.36.2, )",
-        "resolved": "3.36.2",
-        "contentHash": "Ci1q1iJg74qAE5riTA2FbMS0wPbpruPQI/JQ9DrAsRo2VsSxgt1e/pmxGxgrci+pXJEgrSYg2vPl8rrStZkclQ=="
+        "requested": "[3.37.0, )",
+        "resolved": "3.37.0",
+        "contentHash": "qyfUWUvKx/W+0PKypLFdM664RTkI8fCQPh3+35UsNTCVMstyhBJMmARhH1SsDLiE0tkovexp10QX6wYIPHarSA=="
       },
       "Grpc.Core.Api": {
         "type": "Direct",
@@ -16,9 +16,9 @@
       },
       "Grpc.Tools": {
         "type": "Direct",
-        "requested": "[2.85.0, )",
-        "resolved": "2.85.0",
-        "contentHash": "JpACpJuD56v9MBlgJEakwBLbbDifYwE3fpktbsKMPOI3yvs/VFFQVGnmWatu6mgZSNo7gzFe+TDmda9SOKg+NQ=="
+        "requested": "[2.86.0, )",
+        "resolved": "2.86.0",
+        "contentHash": "JkqBry18MoDq1aycMNT6VVDl4QXZHvmqqVM2OCxrBIuEiglrPmnJekcL6NWTlpfllzXjxzzFBNvpyqH2PrWzyQ=="
       }
     },
     "net11.0/linux-x64": {}

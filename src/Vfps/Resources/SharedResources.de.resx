@@ -625,6 +625,12 @@
   <data name="App.Home.AttentionBatchStalled" xml:space="preserve">
     <value>Batch "{0}" ist {1} ins Stocken geraten.</value>
   </data>
+  <data name="App.Home.AttentionNamespaceFillingUp" xml:space="preserve">
+    <value>Namespace "{0}" hat {1} seiner möglichen Pseudonyme belegt.</value>
+  </data>
+  <data name="App.Home.AttentionNamespaceFillingUpDetail" xml:space="preserve">
+    <value>Für neue Daten einen Namespace mit längeren Pseudonymen verwenden.</value>
+  </data>
   <data name="App.Home.AttentionPersonalTokenExpiring" xml:space="preserve">
     <value>Ihr Zugriffstoken "{0}" läuft {1} ab.</value>
   </data>
@@ -807,6 +813,12 @@
   </data>
   <data name="App.Namespaces.DeleteErrorTitle" xml:space="preserve">
     <value>Namespace konnte nicht gelöscht werden</value>
+  </data>
+  <data name="App.Namespaces.CapacityNote" xml:space="preserve">
+    <value>Etwa {0} mögliche Pseudonyme.</value>
+  </data>
+  <data name="App.Namespaces.CapacityShort" xml:space="preserve">
+    <value>Nur etwa {0} mögliche Pseudonyme: ab etwa {1} Pseudonymen wird der Namespace als fast voll gemeldet. Für große Datenbestände eine größere Länge wählen.</value>
   </data>
   <data name="App.Namespaces.FixedLengthNote" xml:space="preserve">
     <value>Für diese Generierungsmethode fest auf {0} eingestellt.</value>

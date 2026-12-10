@@ -1,4 +1,4 @@
-using System.Globalization;
+using Microsoft.Extensions.Configuration;
 
 namespace Vfps.StressTests.Resilience;
 
@@ -10,16 +10,23 @@ namespace Vfps.StressTests.Resilience;
 /// </summary>
 public sealed record ResilienceOptions
 {
-    public required Uri GrpcAddress { get; init; }
-    public required string NamespaceName { get; init; }
+    [ConfigurationKeyName("VFPS_GRPC_ADDRESS")]
+    public Uri GrpcAddress { get; init; } = new("http://localhost:8081");
+
+    [ConfigurationKeyName("RESILIENCE_NAMESPACE")]
+    public string NamespaceName { get; init; } = "resilience";
 
     /// <summary>
     /// Requests issued per second, held constant for the whole run regardless of how the service is
     /// responding. See <see cref="OpenModelLoadRunner"/> for why this is an open model.
     /// </summary>
-    public required int RatePerSecond { get; init; }
+    [ConfigurationKeyName("RESILIENCE_RATE_PER_SECOND")]
+    public int RatePerSecond { get; init; } = 50;
 
-    public required TimeSpan LoadDuration { get; init; }
+    public TimeSpan LoadDuration => TimeSpan.FromSeconds(LoadSeconds);
+
+    [ConfigurationKeyName("RESILIENCE_LOAD_SECONDS")]
+    public int LoadSeconds { get; init; } = 960;
 
     /// <summary>
     /// Quiet period between the end of the load window and the verification pass, so that a
@@ -27,7 +34,10 @@ public sealed record ResilienceOptions
     /// are zero-tolerance, so they must never be able to fire on a cluster that is merely still
     /// settling.
     /// </summary>
-    public required TimeSpan SettleDuration { get; init; }
+    public TimeSpan SettleDuration => TimeSpan.FromSeconds(SettleSeconds);
+
+    [ConfigurationKeyName("RESILIENCE_SETTLE_SECONDS")]
+    public int SettleSeconds { get; init; } = 60;
 
     /// <summary>
     /// Deadline applied to every load-phase call, covering the client's whole retry sequence.
@@ -44,7 +54,10 @@ public sealed record ResilienceOptions
     /// ceiling starts shedding before the deadline has a chance to fire and the cliff comes back.
     /// </para>
     /// </summary>
-    public required TimeSpan CallDeadline { get; init; }
+    public TimeSpan CallDeadline => TimeSpan.FromSeconds(CallDeadlineSeconds);
+
+    [ConfigurationKeyName("RESILIENCE_CALL_DEADLINE_SECONDS")]
+    public int CallDeadlineSeconds { get; init; } = 5;
 
     /// <summary>
     /// Ceiling on concurrently outstanding calls, as a backstop against unbounded task growth
@@ -53,9 +66,11 @@ public sealed record ResilienceOptions
     /// means the harness itself is the bottleneck, which is a test-validity problem and reported
     /// as one.
     /// </summary>
-    public required int MaxInFlight { get; init; }
+    [ConfigurationKeyName("RESILIENCE_MAX_IN_FLIGHT")]
+    public int MaxInFlight { get; init; } = 500;
 
-    public required int LedgerCapacity { get; init; }
+    [ConfigurationKeyName("RESILIENCE_LEDGER_CAPACITY")]
+    public int LedgerCapacity { get; init; } = 2000;
 
     /// <summary>
     /// P1, primary gate: the longest run of consecutive seconds in which load was offered and
@@ -68,7 +83,14 @@ public sealed record ResilienceOptions
     /// seconds" holds its meaning across both, and is the number an operator actually cares about.
     /// </para>
     /// </summary>
-    public required int MaxOutageSeconds { get; init; }
+    // Provisional, from two observed CI runs (16s longest outage, 34s total across the trimmed
+    // two-disruption set) with roughly 2x headroom. Revisit as runs accumulate - but keep them as
+    // durations, not rates. MaxOutage is the same for every scenario set, which is the point of it
+    // being a duration. MaxUnavailable is not: it grows with the number of disruptions, so its
+    // default is sized for the full weekly set and the workflow tightens it for the trimmed
+    // pull-request run.
+    [ConfigurationKeyName("RESILIENCE_MAX_OUTAGE_SECONDS")]
+    public int MaxOutageSeconds { get; init; } = 30;
 
     /// <summary>
     /// P1, secondary gate: total failure-equivalent seconds (failed plus shed, over the offered
@@ -80,59 +102,48 @@ public sealed record ResilienceOptions
     /// allowance than a trimmed pull-request run.
     /// </para>
     /// </summary>
-    public required double MaxUnavailableSeconds { get; init; }
+    [ConfigurationKeyName("RESILIENCE_MAX_UNAVAILABLE_SECONDS")]
+    public double MaxUnavailableSeconds { get; init; } = 150;
 
-    public required int VerificationConcurrency { get; init; }
+    [ConfigurationKeyName("RESILIENCE_VERIFY_CONCURRENCY")]
+    public int VerificationConcurrency { get; init; } = 16;
 
+    /// <summary>
+    /// Prefix of the P4 collision namespace. Each run appends a timestamp and starts from an empty
+    /// namespace, so leftovers from an earlier run on the same cluster cannot push it past
+    /// <see cref="CollisionFillRatio"/>.
+    /// </summary>
+    [ConfigurationKeyName("RESILIENCE_COLLISION_NAMESPACE")]
+    public string CollisionNamespacePrefix { get; init; } = "resilience-collisions";
+
+    /// <summary>
+    /// Length of the Base32 pseudonyms in the collision namespace. 3 gives 32,768 values, small
+    /// enough that a run collides hundreds of times.
+    /// </summary>
+    [ConfigurationKeyName("RESILIENCE_COLLISION_PSEUDONYM_LENGTH")]
+    public uint CollisionPseudonymLength { get; init; } = 3;
+
+    /// <summary>Share of the offered load sent to the collision namespace while its budget lasts.</summary>
+    [ConfigurationKeyName("RESILIENCE_COLLISION_SHARE")]
+    public double CollisionShare { get; init; } = 0.25;
+
+    /// <summary>
+    /// How full the collision namespace may get. Defaults to the threshold at which the UI starts
+    /// warning, which is the fullest a namespace is expected to run in practice. Each Create there
+    /// collides with probability equal to the fill ratio, and the service gives up after ten tries,
+    /// so a call should practically never fail here (0.25^10, about one in a million).
+    /// </summary>
+    [ConfigurationKeyName("RESILIENCE_COLLISION_FILL_RATIO")]
+    public double CollisionFillRatio { get; init; } =
+        PseudonymGenerators.PseudonymCapacity.WarningFillRatio;
+
+    /// <summary>
+    /// Binds every property from the environment variable named in its
+    /// <see cref="ConfigurationKeyNameAttribute"/>, keeping the initializer when the variable is
+    /// unset. A value that does not parse fails the run instead of quietly falling back to the
+    /// default, which would run a different experiment than the one asked for.
+    /// </summary>
     public static ResilienceOptions FromEnvironment() =>
-        new()
-        {
-            GrpcAddress = new Uri(
-                Environment.GetEnvironmentVariable("VFPS_GRPC_ADDRESS") ?? "http://localhost:8081"
-            ),
-            NamespaceName = Env("RESILIENCE_NAMESPACE", "resilience"),
-            RatePerSecond = EnvInt("RESILIENCE_RATE_PER_SECOND", 50),
-            LoadDuration = TimeSpan.FromSeconds(EnvInt("RESILIENCE_LOAD_SECONDS", 960)),
-            SettleDuration = TimeSpan.FromSeconds(EnvInt("RESILIENCE_SETTLE_SECONDS", 60)),
-            CallDeadline = TimeSpan.FromSeconds(EnvInt("RESILIENCE_CALL_DEADLINE_SECONDS", 5)),
-            MaxInFlight = EnvInt("RESILIENCE_MAX_IN_FLIGHT", 500),
-            LedgerCapacity = EnvInt("RESILIENCE_LEDGER_CAPACITY", 2000),
-            // Provisional, from two observed CI runs (16s longest outage, 34s total across the
-            // trimmed two-disruption set) with roughly 2x headroom. Revisit as runs accumulate -
-            // but keep them as durations, not rates.
-            //
-            // MaxOutage is the same for every scenario set, which is the point of it being a
-            // duration. MaxUnavailable is not: it grows with the number of disruptions, so this
-            // default is sized for the full weekly set and the workflow tightens it for the
-            // trimmed pull-request run.
-            MaxOutageSeconds = EnvInt("RESILIENCE_MAX_OUTAGE_SECONDS", 30),
-            MaxUnavailableSeconds = EnvDouble("RESILIENCE_MAX_UNAVAILABLE_SECONDS", 150),
-            VerificationConcurrency = EnvInt("RESILIENCE_VERIFY_CONCURRENCY", 16),
-        };
-
-    private static string Env(string name, string fallback)
-    {
-        var value = Environment.GetEnvironmentVariable(name);
-        return string.IsNullOrWhiteSpace(value) ? fallback : value;
-    }
-
-    private static int EnvInt(string name, int fallback) =>
-        int.TryParse(
-            Environment.GetEnvironmentVariable(name),
-            NumberStyles.Integer,
-            CultureInfo.InvariantCulture,
-            out var parsed
-        )
-            ? parsed
-            : fallback;
-
-    private static double EnvDouble(string name, double fallback) =>
-        double.TryParse(
-            Environment.GetEnvironmentVariable(name),
-            NumberStyles.Float,
-            CultureInfo.InvariantCulture,
-            out var parsed
-        )
-            ? parsed
-            : fallback;
+        new ConfigurationBuilder().AddEnvironmentVariables().Build().Get<ResilienceOptions>()
+        ?? new ResilienceOptions();
 }

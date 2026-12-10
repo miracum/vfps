@@ -64,6 +64,10 @@ spec:
               value: "${RESILIENCE_MAX_IN_FLIGHT}"
             - name: RESILIENCE_CALL_DEADLINE_SECONDS
               value: "${RESILIENCE_CALL_DEADLINE_SECONDS}"
+            - name: RESILIENCE_COLLISION_PSEUDONYM_LENGTH
+              value: "${RESILIENCE_COLLISION_PSEUDONYM_LENGTH}"
+            - name: RESILIENCE_COLLISION_SHARE
+              value: "${RESILIENCE_COLLISION_SHARE}"
           resources:
             requests:
               cpu: 250m

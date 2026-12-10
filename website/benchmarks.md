@@ -39,13 +39,13 @@ vfps Release build (v1.21.0), ASPNETCORE_ENVIRONMENT=Production, Authorization__
 ghz v0.121.0
 ```
 
-| Setup                     | Namespace caching | Requests/sec  | P50          | P99          |
-| ------------------------- | ----------------- | ------------- | ------------ | ------------ |
-| WSL2 + Docker             | off               | 6,586         | 6.69 ms      | 13.37 ms     |
-| WSL2 + Docker             | on                | 7,955         | 5.82 ms      | 10.80 ms     |
-| Native, `fdatasync`       | on                | 11,787–11,986 | 3.81–3.85 ms | 8.80–9.03 ms |
-| Native, `open_datasync`   | off               | 15,396–15,431 | 2.35–2.36 ms | 5.17–5.18 ms |
-| Native, `open_datasync`   | on                | 17,389–18,284 | 1.88–2.02 ms | 4.58–4.72 ms |
+| Setup                   | Namespace caching | Requests/sec  | P50          | P99          |
+| ----------------------- | ----------------- | ------------- | ------------ | ------------ |
+| WSL2 + Docker           | off               | 6,586         | 6.69 ms      | 13.37 ms     |
+| WSL2 + Docker           | on                | 7,955         | 5.82 ms      | 10.80 ms     |
+| Native, `fdatasync`     | on                | 11,787–11,986 | 3.81–3.85 ms | 8.80–9.03 ms |
+| Native, `open_datasync` | off               | 15,396–15,431 | 2.35–2.36 ms | 5.17–5.18 ms |
+| Native, `open_datasync` | on                | 17,389–18,284 | 1.88–2.02 ms | 4.58–4.72 ms |
 
 The native results are the range over two to three consecutive runs of the `ghz` command above, each after at least one
 warm-up run. The first run after starting vfps is noticeably slower (10,961 req/s and a P99 of 7.62 ms without namespace
@@ -125,12 +125,12 @@ elevated shell). Unlike a default deployment, these runs therefore did not expor
 
 ## Resource efficiency
 
-| CPU limit                              | Namespace caching | Requests/sec | P50            | P99              |
-| -------------------------------------- | ----------------- | ------------ | -------------- | ---------------- |
-| WSL2 + Docker, `cpus: "1"`             | off               | 1,184        | 29.68 ms       | 112.61 ms        |
-| Native, pinned to 1 logical CPU        | off               | 2,808–2,825  | 15.92–16.04 ms | 30.25–31.09 ms   |
-| Native, pinned to 1 logical CPU        | on                | 4,564–4,755  | 9.63–9.82 ms   | 18.04–22.32 ms   |
-| Native, CPU rate hard cap              | off               | 1,780–2,159  | 8.10–8.99 ms   | 427.41–438.18 ms |
+| CPU limit                       | Namespace caching | Requests/sec | P50            | P99              |
+| ------------------------------- | ----------------- | ------------ | -------------- | ---------------- |
+| WSL2 + Docker, `cpus: "1"`      | off               | 1,184        | 29.68 ms       | 112.61 ms        |
+| Native, pinned to 1 logical CPU | off               | 2,808–2,825  | 15.92–16.04 ms | 30.25–31.09 ms   |
+| Native, pinned to 1 logical CPU | on                | 4,564–4,755  | 9.63–9.82 ms   | 18.04–22.32 ms   |
+| Native, CPU rate hard cap       | off               | 1,780–2,159  | 8.10–8.99 ms   | 427.41–438.18 ms |
 
 vfps runs inside a [Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects), the Windows
 equivalent of a cgroup, with a 128 MiB job memory limit and either an affinity to a single logical CPU (like

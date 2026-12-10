@@ -2,7 +2,6 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text;
-using EntityFramework.Exceptions.Common;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Vfps.Data.Models;
@@ -64,92 +63,57 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         advice: DurationAdvice
     );
 
-    // we can't yet use FlexLabs.Upsert and avoid manual SQL due to
-    // support for returning the upserted entity missing: https://github.com/artiomchi/FlexLabs.Upsert/issues/29
-    private readonly string PostgreSQLInsertCommand =
-        @"
-        WITH
-            cte AS (
-            INSERT INTO
-                pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number, append_request_id, created_by_id, created_at, last_updated_at)
-            VALUES
-                ({0}, {1}, {2}, {3}, {4}::uuid, {5}::bigint, NOW(), NOW()) ON CONFLICT (namespace_name, original_value, sequence_number)
-            DO NOTHING RETURNING *
-            )
-        SELECT *
-        FROM cte
-        UNION
-        SELECT *
-        FROM pseudonyms
-        WHERE namespace_name={0} AND original_value={1} AND sequence_number={3}
-    ";
-
-    private readonly string SqliteInsertCommand =
-        @"
+    // The no-op DO UPDATE on the key makes RETURNING hand back the row already stored there. The
+    // second, untargeted clause covers every other unique index: a pseudonym value already taken
+    // in the namespace, or an append request id already used, skips the row and returns nothing -
+    // as the untargeted ON CONFLICT DO NOTHING does on Postgres (see BuildUpsertCte).
+    private const string SqliteInsertCommand = """
         INSERT INTO pseudonyms (namespace_name, original_value, pseudonym_value, sequence_number, append_request_id, created_by_id, created_at, last_updated_at)
         VALUES ({0}, {1}, {2}, {3}, {4}, {5}, time('now'), time('now'))
         ON CONFLICT (namespace_name, original_value, sequence_number)
         DO UPDATE SET original_value=excluded.original_value
         WHERE original_value IS excluded.original_value
+        ON CONFLICT DO NOTHING
         RETURNING *;
-    ";
+        """;
 
     // In the text form EF itself stores a Guid in on SQLite - a raw Guid parameter would be
     // written as a blob no query through the model matches.
     private static object SqliteGuid(Guid? value) =>
         (object?)value?.ToString("D").ToUpperInvariant() ?? DBNull.Value;
 
-    private async Task<Pseudonym?> UpsertAsync(
+    /// <summary>
+    /// The single-row upsert behind the SQLite path, which only ever backs the single-process
+    /// test suite: no concurrent writer can race it there, so one attempt is final. Null when the
+    /// row was turned away by another unique index than its key's - its pseudonym value is taken.
+    /// </summary>
+    private static async Task<Pseudonym?> SqliteUpsertAsync(
         PseudonymContext context,
         Pseudonym pseudonym,
         long? createdById
     )
     {
-        var upsertCommand = context.Database.IsNpgsql()
-            ? PostgreSQLInsertCommand
-            : SqliteInsertCommand;
-
-        Pseudonym? upsertedPseudonym = null;
-        var retryCount = 3;
-        while (upsertedPseudonym is null && retryCount > 0)
+        var stopwatch = Stopwatch.StartNew();
+        try
         {
-            var stopwatch = Stopwatch.StartNew();
-            try
-            {
-                object[] parameters = context.Database.IsNpgsql()
-                    ?
-                    [
-                        pseudonym.NamespaceName,
-                        pseudonym.OriginalValue,
-                        pseudonym.PseudonymValue,
-                        pseudonym.SequenceNumber,
-                        (object?)pseudonym.AppendRequestId ?? DBNull.Value,
-                        (object?)createdById ?? DBNull.Value,
-                    ]
-                    :
-                    [
-                        pseudonym.NamespaceName,
-                        pseudonym.OriginalValue,
-                        pseudonym.PseudonymValue,
-                        pseudonym.SequenceNumber,
-                        SqliteGuid(pseudonym.AppendRequestId),
-                        (object?)createdById ?? DBNull.Value,
-                    ];
-                var pseudonyms = await context
-                    .Pseudonyms.FromSqlRaw(upsertCommand, parameters)
-                    .AsNoTracking()
-                    .ToListAsync();
-                upsertedPseudonym = pseudonyms.FirstOrDefault();
-            }
-            finally
-            {
-                UpsertDuration.Record(stopwatch.Elapsed.TotalSeconds);
-            }
-
-            retryCount--;
+            var pseudonyms = await context
+                .Pseudonyms.FromSqlRaw(
+                    SqliteInsertCommand,
+                    pseudonym.NamespaceName,
+                    pseudonym.OriginalValue,
+                    pseudonym.PseudonymValue,
+                    pseudonym.SequenceNumber,
+                    SqliteGuid(pseudonym.AppendRequestId),
+                    (object?)createdById ?? DBNull.Value
+                )
+                .AsNoTracking()
+                .ToListAsync();
+            return pseudonyms.FirstOrDefault();
         }
-
-        return upsertedPseudonym;
+        finally
+        {
+            UpsertDuration.Record(stopwatch.Elapsed.TotalSeconds);
+        }
     }
 
     /// <inheritdoc/>
@@ -166,56 +130,76 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
 
-        List<Pseudonym> upserted;
-        var stopwatch = Stopwatch.StartNew();
-        try
+        if (!context.Database.IsNpgsql())
         {
-            if (context.Database.IsNpgsql())
+            // SQLite is test-only (never production scale - see ListByNamespaceAsync above),
+            // so a plain loop over the single-row upsert is simpler than maintaining a second
+            // batched SQL dialect purely for test scaffolding.
+            var stopwatch = Stopwatch.StartNew();
+            try
             {
-                var sql = BuildBatchUpsertSql(pseudonyms, createdById, out var parameters);
-                upserted = await context
-                    .Pseudonyms.FromSqlRaw(sql, parameters)
-                    .AsNoTracking()
-                    .ToListAsync(cancellationToken);
+                return await SequentialFallbackAsync(context, pseudonyms, createdById);
             }
-            else
+            finally
             {
-                // SQLite is test-only (never production scale - see ListByNamespaceAsync above),
-                // so a plain loop over the already-proven single-row upsert is simpler than
-                // maintaining a second batched SQL dialect purely for test scaffolding.
-                upserted = await SequentialFallbackAsync(context, pseudonyms, createdById);
+                BatchUpsertDuration.Record(stopwatch.Elapsed.TotalSeconds);
             }
-        }
-        finally
-        {
-            BatchUpsertDuration.Record(stopwatch.Elapsed.TotalSeconds);
         }
 
-        // The batched round trip is expected to cover every requested key. It can fall short only
-        // if a concurrent writer (a different Hangfire job, or another connection entirely)
-        // inserts the exact same key between this statement's INSERT and its own fallback SELECT
-        // - the same rare race UpsertAsync's retry loop above exists to handle. Reuse that
-        // proven, single-row retry logic here instead of duplicating it for the batch case.
+        var upserted = await RunBatchUpsertAsync(
+            context,
+            pseudonyms,
+            createdById,
+            cancellationToken
+        );
+
+        // A key can go missing from the result for one of two reasons. A concurrent writer (a
+        // different Hangfire job, or another connection entirely) may have committed the same key
+        // after this statement took its snapshot: the ON CONFLICT skipped the row, but the
+        // statement's own SELECT can't see the winner. Running the missing rows once more takes a
+        // fresh snapshot that does - and a key, once committed, stays visible, so once is enough.
+        // Or the row's pseudonym value is already taken in the namespace, by another key or by an
+        // earlier row of this same batch: re-running skips it again, and it is left for the
+        // caller to regenerate.
         if (upserted.Count < pseudonyms.Count)
         {
             var covered = upserted
                 .Select(p => (p.NamespaceName, p.OriginalValue, p.SequenceNumber))
                 .ToHashSet();
-            foreach (
-                var missing in pseudonyms.Where(p =>
+            List<Pseudonym> missing =
+            [
+                .. pseudonyms.Where(p =>
                     !covered.Contains((p.NamespaceName, p.OriginalValue, p.SequenceNumber))
-                )
-            )
-            {
-                var single = await UpsertAsync(context, missing, createdById);
-                if (single is not null)
-                {
-                    upserted.Add(single);
-                }
-            }
+                ),
+            ];
+            upserted.AddRange(
+                await RunBatchUpsertAsync(context, missing, createdById, cancellationToken)
+            );
         }
 
         return upserted;
+    }
+
+    private static async Task<List<Pseudonym>> RunBatchUpsertAsync(
+        PseudonymContext context,
+        IReadOnlyList<Pseudonym> pseudonyms,
+        long? createdById,
+        CancellationToken cancellationToken
+    )
+    {
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            var sql = BuildBatchUpsertSql(pseudonyms, createdById, out var parameters);
+            return await context
+                .Pseudonyms.FromSqlRaw(sql, parameters)
+                .AsNoTracking()
+                .ToListAsync(cancellationToken);
+        }
+        finally
+        {
+            BatchUpsertDuration.Record(stopwatch.Elapsed.TotalSeconds);
+        }
     }
 
     private async Task<List<Pseudonym>> SequentialFallbackAsync(
@@ -227,7 +211,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         var results = new List<Pseudonym>(pseudonyms.Count);
         foreach (var pseudonym in pseudonyms)
         {
-            var single = await UpsertAsync(context, pseudonym, createdById);
+            var single = await SqliteUpsertAsync(context, pseudonym, createdById);
             if (single is not null)
             {
                 results.Add(single);
@@ -239,8 +223,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
 
     /// <summary>
     /// Builds one combined "insert whatever's missing, then return every requested row" query
-    /// for the whole batch - the same shape as <see cref="PostgreSQLInsertCommand"/>, generalized
-    /// from one row to N. A single multi-row INSERT ... ON CONFLICT DO NOTHING tolerates the same
+    /// for the whole batch. A single multi-row INSERT ... ON CONFLICT DO NOTHING tolerates the same
     /// key appearing more than once in <paramref name="pseudonyms"/> (Postgres resolves the
     /// conflict against rows already inserted earlier in the same statement), and the closing
     /// UNION (not UNION ALL) dedupes the resulting rows - so this is correct even without the
@@ -282,6 +265,14 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     /// whichever of them aren't already there - narrowed further by <paramref name="inputFilter"/>,
     /// a WHERE clause over the <c>input</c> rows, if given. Callers append the final SELECT.
     /// </summary>
+    /// <remarks>
+    /// The ON CONFLICT names no target, so it covers every unique index rather than just the
+    /// primary key: a row whose key is stored already, whose pseudonym value is already taken in
+    /// the namespace (by another original value, or by an earlier row of the same statement), or
+    /// whose append request id was already used is skipped rather than aborting the whole
+    /// statement. Only the first of those has a row for the final SELECT to return; the others
+    /// are simply missing from the result, for the caller to tell apart.
+    /// </remarks>
     private static string BuildUpsertCte(
         IReadOnlyList<Pseudonym> pseudonyms,
         long? createdById,
@@ -357,7 +348,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                     SELECT namespace_name, original_value, pseudonym_value, sequence_number{requestIdColumn}, {createdByIdParameter}::bigint, NOW(), NOW()
                     FROM input
                     {inputFilter}
-                    ON CONFLICT (namespace_name, original_value, sequence_number) DO NOTHING
+                    ON CONFLICT DO NOTHING
                     RETURNING *
                 )
             """;
@@ -682,8 +673,9 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
             .ToListAsync(cancellationToken);
     }
 
-    // Same bound as UpsertAsync's retry loop above, for the same rare race.
-    private const int MaxSetUpsertAttempts = 3;
+    // The same rare race CreateIfNotExistBatchAsync re-runs its missing rows once for: a second
+    // statement sees whatever a concurrent writer committed under the same key.
+    private const int MaxSetUpsertAttempts = 2;
 
     // INSERT ... ON CONFLICT DO SELECT is new in PostgreSQL 19.
     private const int OnConflictDoSelectMinimumMajorVersion = 19;
@@ -750,7 +742,7 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
             );
             if (storedSingle is not null)
             {
-                return [storedSingle];
+                return storedSingle;
             }
         }
 
@@ -767,27 +759,20 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                     .AsNoTracking()
                     .ToListAsync(cancellationToken);
             }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
-            {
-                // The ON CONFLICT only covers the primary key, so the one other unique index a
-                // candidate can hit - the append request id's - aborts the statement instead, and
-                // nothing was stored. Raised as the same exception SaveChanges produces (and the
-                // SQLite path throws), so callers handle one type whatever the provider. The
-                // exception processor only translates SaveChanges, not a raw query like this one.
-                throw new UniqueConstraintException(ex.MessageText, ex);
-            }
             finally
             {
                 BatchUpsertDuration.Record(stopwatch.Elapsed.TotalSeconds);
             }
 
-            // A candidate goes missing for one of two reasons. A concurrent writer may have
+            // A candidate goes missing for one of three reasons. A concurrent writer may have
             // committed the same key after this statement took its snapshot: the ON CONFLICT then
             // skips the candidate, but the snapshot can't see the winning row either. Re-running
             // the statement takes a fresh snapshot that does. Or its pseudonym value is already
             // stored for this original value, so the NOT EXISTS skipped it - that row is in
-            // `stored`, and re-running would only skip it again, so the caller gets the set as it
-            // is and fails the Create on the missing sequence number.
+            // `stored`, and re-running would only skip it again. Or its pseudonym value or append
+            // request id is already taken by another original value, which the ON CONFLICT
+            // skipped and a re-run would too. Either way the caller gets the set as it is and
+            // decides from the missing sequence number - regenerating, or failing the call.
             var storedSequenceNumbers = stored.Select(p => p.SequenceNumber).ToHashSet();
             var storedValues = stored
                 .Select(p => p.PseudonymValue)
@@ -817,10 +802,11 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     /// candidate's value) has nothing to check.
     /// </summary>
     /// <returns>
-    /// The stored row, or <see langword="null"/> if the server turned out not to support
-    /// <c>DO SELECT</c> after all, for the caller to fall back to the CTE.
+    /// The stored row; an empty list if the candidate's pseudonym value is already taken in the
+    /// namespace, so nothing was stored; or <see langword="null"/> if the server turned out not to
+    /// support <c>DO SELECT</c> after all, for the caller to fall back to the CTE.
     /// </returns>
-    private async Task<Pseudonym?> TryCreateSingleIfNotExistAsync(
+    private async Task<IReadOnlyList<Pseudonym>?> TryCreateSingleIfNotExistAsync(
         PseudonymContext context,
         Pseudonym candidate,
         long? createdById,
@@ -848,7 +834,26 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
                 .AsNoTracking()
                 .ToListAsync(cancellationToken);
 
-            return stored.Single();
+            return [stored.Single()];
+        }
+        // Matched on the PostgresException wherever it is: the exception processor the app
+        // registers (UseExceptionProcessor) wraps a unique violation in a UniqueConstraintException
+        // even for a raw query like this one.
+        catch (Exception ex)
+            when ((ex as PostgresException ?? ex.InnerException as PostgresException)
+                    is {
+                        SqlState: PostgresErrorCodes.UniqueViolation,
+                        ConstraintName: PseudonymContext.PseudonymValueIndexName,
+                    }
+            )
+        {
+            // DO SELECT can only name the one arbiter it selects from, so a candidate whose
+            // pseudonym value another original value already holds aborts the statement here
+            // instead of being skipped. Nothing was stored, which an empty set tells the app
+            // service: it regenerates the value and tries again. Falling back to the CTE would
+            // gain nothing - had a concurrent writer stored a row under the candidate's key in the
+            // meantime, the next attempt's DO SELECT returns that row anyway.
+            return [];
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SyntaxError)
         {
@@ -908,12 +913,11 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
     /// CTE's rows aren't visible to the rest of the statement's snapshot.
     /// </summary>
     /// <remarks>
-    /// A candidate whose pseudonym value is already stored for the original value, under any
-    /// sequence number, isn't inserted, so the value's pseudonyms stay distinct; its sequence
-    /// number is simply missing from the result. The candidates themselves are expected to be
-    /// distinct already. Two concurrent writers for the same value can't see each other's rows,
-    /// so a collision between them isn't caught - only a unique index could, and the odds are
-    /// the same as a collision with any other value in the namespace, which nothing prevents.
+    /// A candidate whose pseudonym value is already stored in the namespace - for this original
+    /// value under any sequence number, or for any other original value - isn't inserted; its
+    /// sequence number is simply missing from the result. The NOT EXISTS catches the first case
+    /// up front, and the unique index on (namespace_name, pseudonym_value) behind the untargeted
+    /// ON CONFLICT catches both, including against a concurrent writer neither snapshot can see.
     /// </remarks>
     // Internal for the same reason as BuildBatchUpsertSql: Postgres-only, so unit tests can only
     // verify it as a pure function.

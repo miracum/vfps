@@ -50,6 +50,11 @@ RESILIENCE_MAX_IN_FLIGHT="${RESILIENCE_MAX_IN_FLIGHT:-500}"
 # failover would score 9.5% on the trimmed run and 3.4% on the weekly one. See ResilienceOptions.
 RESILIENCE_MAX_OUTAGE_SECONDS="${RESILIENCE_MAX_OUTAGE_SECONDS:-30}"
 RESILIENCE_MAX_UNAVAILABLE_SECONDS="${RESILIENCE_MAX_UNAVAILABLE_SECONDS:-150}"
+# P4: the share of the load sent to a namespace whose pseudonyms are short enough to collide, and
+# how short. The test stops sending to it at 25% full whatever the run length, so a longer run that
+# wants more collisions needs a longer length, not a bigger share.
+RESILIENCE_COLLISION_PSEUDONYM_LENGTH="${RESILIENCE_COLLISION_PSEUDONYM_LENGTH:-3}"
+RESILIENCE_COLLISION_SHARE="${RESILIENCE_COLLISION_SHARE:-0.25}"
 
 VFPS_GRPC_ADDRESS="${VFPS_GRPC_ADDRESS:-dns:///vfps-headless.${NAMESPACE}.svc.cluster.local:8081}"
 
@@ -236,6 +241,7 @@ start_loadgen() {
   export RESILIENCE_SETTLE_SECONDS RESILIENCE_MAX_IN_FLIGHT
   export RESILIENCE_MAX_OUTAGE_SECONDS RESILIENCE_MAX_UNAVAILABLE_SECONDS
   export RESILIENCE_CALL_DEADLINE_SECONDS
+  export RESILIENCE_COLLISION_PSEUDONYM_LENGTH RESILIENCE_COLLISION_SHARE
 
   envsubst <"${SCRIPT_DIR}/loadgen-job.yaml" | kubectl apply -f -
   kubectl wait --for=condition=Ready pod \

@@ -64,7 +64,12 @@ window.vfpsCsvUpload = {
     return parseCsvLine(firstLine, delimiter || ",");
   },
 
-  uploadFile: function (inputElementId, presignedUrl, completeUrl, dotNetHelper) {
+  uploadFile: function (
+    inputElementId,
+    presignedUrl,
+    completeUrl,
+    dotNetHelper,
+  ) {
     const input = document.getElementById(inputElementId);
     if (!input || !input.files || input.files.length === 0) {
       return Promise.reject(new Error("No file selected."));
@@ -95,7 +100,11 @@ window.vfpsCsvUpload = {
           return;
         }
         lastReportedAt = now;
-        dotNetHelper.invokeMethodAsync("OnUploadProgress", event.loaded, event.total);
+        dotNetHelper.invokeMethodAsync(
+          "OnUploadProgress",
+          event.loaded,
+          event.total,
+        );
       };
 
       xhr.onload = () => {
@@ -119,14 +128,15 @@ window.vfpsCsvUpload = {
             return response.text().then((text) => {
               throw new Error(
                 `The upload reached storage, but the server could not be notified ` +
-                  `(HTTP ${response.status})${text ? `: ${text}` : ""}.`
+                  `(HTTP ${response.status})${text ? `: ${text}` : ""}.`,
               );
             });
           })
           .catch(reject);
       };
 
-      xhr.onerror = () => reject(new Error("Upload failed due to a network error."));
+      xhr.onerror = () =>
+        reject(new Error("Upload failed due to a network error."));
       xhr.onabort = () => reject(new Error("Upload was aborted."));
 
       xhr.send(file);

@@ -92,12 +92,12 @@ cannot tell a batch of related values from a batch of unrelated ones. The server
 
 ## Settings that change the output
 
-| Setting | Default | Effect |
-| --- | --- | --- |
-| `IncludeKeyIdInPseudonym` | `true` | Prefix each pseudonym with `<keyId>.` |
-| `Format` | `Base64Url` | Unpadded base64url, or lowercase hex |
-| `Length` | 64 | Bytes kept, 16–64. Truncation is sound the way SHA-512/256 is; what shrinks is collision resistance, near 2^64 at 16 bytes |
-| `Normalization` | `FormC` | Unicode normalization applied before UTF-8 encoding |
+| Setting                   | Default     | Effect                                                                                                                     |
+| ------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `IncludeKeyIdInPseudonym` | `true`      | Prefix each pseudonym with `<keyId>.`                                                                                      |
+| `Format`                  | `Base64Url` | Unpadded base64url, or lowercase hex                                                                                       |
+| `Length`                  | 64          | Bytes kept, 16–64. Truncation is sound the way SHA-512/256 is; what shrinks is collision resistance, near 2^64 at 16 bytes |
+| `Normalization`           | `FormC`     | Unicode normalization applied before UTF-8 encoding                                                                        |
 
 **Every one of these changes the pseudonym**, so they are a contract between the systems sharing a
 store rather than a local preference. Changing one is as disruptive as changing the key — and
@@ -112,22 +112,22 @@ you need it.
 
 ## Failure modes
 
-| Exception | Meaning |
-| --- | --- |
-| `VoprfVerificationException` | The server did not use the pinned key. **Abort** — the answer is not a valid pseudonym. |
-| `VoprfException` | The server answered under an unexpected `KeyId`, or returned the wrong number of elements. |
-| `VoprfClientConfigurationException` | The options cannot produce a usable client (no address, no pinned key, bad length). Thrown at registration. |
-| `ArgumentException` | An empty value, or one over 65535 bytes of UTF-8. |
-| `RpcException` | Transport or server-side rejection — including `NOT_FOUND` if the address now points at a retired generation. |
+| Exception                           | Meaning                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `VoprfVerificationException`        | The server did not use the pinned key. **Abort** — the answer is not a valid pseudonym.                       |
+| `VoprfException`                    | The server answered under an unexpected `KeyId`, or returned the wrong number of elements.                    |
+| `VoprfClientConfigurationException` | The options cannot produce a usable client (no address, no pinned key, bad length). Thrown at registration.   |
+| `ArgumentException`                 | An empty value, or one over 65535 bytes of UTF-8.                                                             |
+| `RpcException`                      | Transport or server-side rejection — including `NOT_FOUND` if the address now points at a retired generation. |
 
 An empty value is refused rather than pseudonymized: it is almost always a missing field, and
 giving it a stable pseudonym makes every record missing that field look like one very busy person.
 
 ## Layout
 
-| | |
-| --- | --- |
-| [`Vfps.Voprf`](../Vfps.Voprf/README.md) | the protocol — blind, verify, unblind |
-| [`Vfps.Voprf.Contracts`](../Vfps.Voprf.Contracts/) | the `.proto`, compiled once for both sides |
-| [`Vfps.Voprf.Server`](../Vfps.Voprf.Server/README.md) | the key holder |
-| this project | normalization, encoding, pinning, and the gRPC round trip |
+|                                                       |                                                           |
+| ----------------------------------------------------- | --------------------------------------------------------- |
+| [`Vfps.Voprf`](../Vfps.Voprf/README.md)               | the protocol — blind, verify, unblind                     |
+| [`Vfps.Voprf.Contracts`](../Vfps.Voprf.Contracts/)    | the `.proto`, compiled once for both sides                |
+| [`Vfps.Voprf.Server`](../Vfps.Voprf.Server/README.md) | the key holder                                            |
+| this project                                          | normalization, encoding, pinning, and the gRPC round trip |

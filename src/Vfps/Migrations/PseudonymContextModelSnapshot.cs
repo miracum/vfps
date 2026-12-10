@@ -16,7 +16,7 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204231859_AddPseudonymCreatorsAndBatchSoftDelete";
+    public override string LastMigrationId => "20261210125324_MakePseudonymValueIndexUnique";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -374,6 +374,7 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                     .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
                 b.HasIndex("NamespaceName", "PseudonymValue")
+                    .IsUnique()
                     .HasDatabaseName("ix_pseudonyms_namespace_name_pseudonym_value")
                     .HasAnnotation("Npgsql:CreatedConcurrently", true);
 
