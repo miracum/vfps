@@ -196,8 +196,18 @@ internal static class DatabaseMigrator
             string.Join(", ", pending)
         );
 
+        context.Database.SetCommandTimeout(MigrationCommandTimeout);
         await context.Database.MigrateAsync();
     }
+
+    /// <summary>
+    /// How long a single migration statement may run. Npgsql's default of 30s is far too little
+    /// for building an index concurrently over a table of tens of millions of pseudonyms, which
+    /// can take many minutes - and a build cut short leaves an INVALID index behind. Generous
+    /// rather than unlimited, so a run that is truly stuck still ends; a statement waiting on a
+    /// lock is cut short by the migration's own lock_timeout long before this.
+    /// </summary>
+    private static readonly TimeSpan MigrationCommandTimeout = TimeSpan.FromHours(2);
 
     /// <summary>
     /// Resolves the backing store and its connection string the same way the app does, and points
