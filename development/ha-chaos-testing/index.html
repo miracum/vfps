@@ -971,6 +971,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#p4-a-namespace-that-collides-on-purpose" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        P4: a namespace that collides on purpose
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#measurement-traps" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1276,6 +1287,17 @@
   
     <nav class="md-nav" aria-label="1. What this is actually testing">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#p4-a-namespace-that-collides-on-purpose" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        P4: a namespace that collides on purpose
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#measurement-traps" class="md-nav__link">
@@ -1613,7 +1635,7 @@ a new value - and that idempotency is the contract callers build their retries o
 pseudonym the caller already holds that no longer resolves, and a later <code>Create</code> for the same
 original value quietly returning a <em>different</em> pseudonym - one research subject silently split into
 two. Every pod is <code>Running</code>, every probe is green, the error rate is zero, and the data is wrong.</p>
-<p>The test therefore gates on three properties:</p>
+<p>The test therefore gates on four properties:</p>
 <table>
 <thead>
 <tr>
@@ -1642,9 +1664,30 @@ two. Every pod is <code>Running</code>, every probe is green, the error rate is 
 <td>Same verification pass.</td>
 <td><strong>Zero.</strong></td>
 </tr>
+<tr>
+<td><strong>P4</strong></td>
+<td><strong>Pseudonyms stay unique.</strong> In a namespace short enough to collide constantly, no pseudonym is ever issued or stored for two original values.</td>
+<td>Every pair, not a sample: checked live, by P2/P3 replay, and by listing the whole namespace.</td>
+<td><strong>Zero.</strong></td>
+</tr>
 </tbody>
 </table>
-<p>P2 and P3 are the reason this exists.</p>
+<p>P2 and P3 are the reason this exists. P4 is the mirror image: two subjects silently merged into one.</p>
+<h3 id="p4-a-namespace-that-collides-on-purpose">P4: a namespace that collides on purpose<a class="headerlink" href="#p4-a-namespace-that-collides-on-purpose" title="Permanent link">&para;</a></h3>
+<p>With realistic pseudonym lengths a collision is a once-a-month event, so the main namespace never
+exercises the path that handles it. P4 therefore sends a share of the load
+(<code>RESILIENCE_COLLISION_SHARE</code>, 25%) to a second namespace, created fresh for each run, with 3-character
+Base32 pseudonyms: 32,768 possible values. Calls go there until it is 25% full - the threshold at
+which the UI starts warning - so about one <code>Create</code> in eight has to draw again, and a run collides
+roughly 1,200 times, some of them during a failover. Every pair the service returned is kept and then
+checked three ways: no pseudonym came back for two original values during load; each one still
+re-<code>Create</code>s and resolves the same way after the settle period; and a full <code>List</code> of the namespace has
+no value stored twice. A <code>FailedPrecondition</code> (out of attempts to find a free value) counts as a
+violation too: at 25% full that should happen about once in a million calls.</p>
+<p>The trimmed pull-request run's load window is too short to fill the namespace all the way, which
+still leaves several hundred collisions. A longer run can use a longer length -
+<code>RESILIENCE_COLLISION_PSEUDONYM_LENGTH=4</code> is 1,048,576 values and takes several hours at the default
+rate to reach 25%.</p>
 <h3 id="measurement-traps">Measurement traps<a class="headerlink" href="#measurement-traps" title="Permanent link">&para;</a></h3>
 <p>Three ways a load test can report a healthy service that wasn't, and how this one avoids them.</p>
 <p><strong>The retry policy is deliberately narrow.</strong> <code>ResilienceTests</code> retries <code>Unavailable</code> only.
@@ -1792,7 +1835,7 @@ connection would pin the whole run to a single replica and make scenario 1 far e
 it should be.</p>
 <p>Phases, all driven by <code>RESILIENCE_*</code> environment variables:</p>
 <ol>
-<li><strong>Init</strong> - create the namespace, tolerating <code>AlreadyExists</code>.</li>
+<li><strong>Init</strong> - create the namespace, tolerating <code>AlreadyExists</code>, and a fresh collision namespace for P4.</li>
 <li><strong>Load</strong> - a fixed offered rate for the full window. Each iteration <code>Create</code>s a fresh GUID;
    successful pairs go into a bounded reservoir (<code>PseudonymLedger</code>, Algorithm R, 2,000 entries).</li>
 <li><strong>Settle</strong> - a quiet period so a just-promoted primary has caught up. P2/P3 are zero-tolerance, so
@@ -1800,7 +1843,7 @@ it should be.</p>
 <li><strong>Verify</strong> - replay the reservoir: re-<code>Create</code> each original value and compare the pseudonym (P2);
    <code>Get</code> each pseudonym and compare the original value (P3). <code>NotFound</code> on the <code>Get</code> is the clearest
    possible signal of a lost write.</li>
-<li><strong>Assert</strong> - P2/P3 exactly, P1 against the budget, plus guards that the run served real traffic
+<li><strong>Assert</strong> - P2/P3/P4 exactly, P1 against the budget, plus guards that the run served real traffic
    and the ledger is non-empty, so an empty run cannot pass vacuously.</li>
 </ol>
 <h3 id="no-load-testing-framework">No load-testing framework<a class="headerlink" href="#no-load-testing-framework" title="Permanent link">&para;</a></h3>
