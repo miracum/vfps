@@ -460,7 +460,7 @@ waitForDatabaseInitContainer:
   image:
     registry: docker.io
     repository: library/postgres
-    tag: 18.4@sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+    tag: 19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     pullPolicy: IfNotPresent
 
 # -- container security context applied to init containers and the Helm test pods
