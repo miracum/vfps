@@ -22,8 +22,7 @@ public static class PseudonymCapacity
     /// generated pseudonyms has to be drawn again and one in four random guesses is a valid
     /// pseudonym - still well before generating gets anywhere near failing (that takes ten taken
     /// draws in a row: about one in a million here, one in a thousand at 50%), so there is time
-    /// to move to a namespace with longer
-    /// pseudonyms.
+    /// to move to a namespace with longer pseudonyms.
     /// </summary>
     public const double WarningFillRatio = 0.25;
 
