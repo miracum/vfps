@@ -1244,7 +1244,10 @@ public class PseudonymAppService(
         CancellationToken cancellationToken
     )
     {
-        await namespaceRepository.FindAsync(namespaceName, cancellationToken)
+        // removing the `var _` causes: "error CS0201: Only assignment, call, increment, decrement,
+        //  await, and new object expressions can be used as a statement"
+        var _ =
+            await namespaceRepository.FindAsync(namespaceName, cancellationToken)
             ?? throw new NamespaceNotFoundException(namespaceName);
         if (!await permissionChecker.HasReadAccessAsync(user, namespaceName, cancellationToken))
         {
