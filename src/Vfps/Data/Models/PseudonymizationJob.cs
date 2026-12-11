@@ -260,10 +260,21 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// other than <c>Imported</c> and <c>AlreadyPresent</c>, plus <c>UnknownNamespace</c>. Absent
     /// keys mean zero, so an empty dictionary is a job that skipped nothing.
     ///
-    /// One column rather than a counter column per reason: the keys are the same words the
-    /// report's status column uses, so a new reason costs no migration, no API change and no
-    /// plumbing - only a label for the UI. <see cref="MissingValueCount"/> stays separate because
-    /// every direction has it. A count only, like the counters above: never which values.
+    /// Where a new counter goes:
+    /// <list type="bullet">
+    /// <item>
+    /// A fixed counter with its own meaning, such as <see cref="BadDataRowCount"/>,
+    /// <see cref="MissingValueCount"/> and <see cref="UnresolvedValueCount"/>: its own column and
+    /// its own typed field on the API. It is named in the API, and the UI can treat it on its own.
+    /// </item>
+    /// <item>
+    /// A count of rows per report status: a key in this dictionary, never a column of its own. The
+    /// keys are the same words the report's status column uses, so a new status costs no
+    /// migration, no API change and no plumbing - only a label for the UI (see
+    /// <c>BatchDisplay.SkipReason</c>).
+    /// </item>
+    /// </list>
+    /// A count only, like the counters above: never which values.
     /// </summary>
     public Dictionary<string, long> SkippedRowCounts { get; set; } = [];
 
