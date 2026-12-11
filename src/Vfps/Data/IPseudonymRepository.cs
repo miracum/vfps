@@ -134,29 +134,33 @@ public interface IPseudonymRepository
     Task<long> CountByNamespaceAsync(string namespaceName, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Offset-paged, case-insensitive substring search within a namespace, ordered the same as
+    /// Offset-paged search within a namespace, ordered the same as
     /// <see cref="ListByNamespaceAsync"/> (newest first), so an unfiltered page is served by the
-    /// same keyset index instead of a sort over the whole namespace. Always pays for a total count alongside the page
-    /// itself - unlike <see cref="CountByNamespaceAsync"/>, that cost isn't optional here, since
-    /// the caller (the Blazor pseudonym list page) needs it to render "page X of Y". A substring
-    /// scan can't use a plain b-tree index, so this is a full scan of the namespace at any scale
-    /// - acceptable for an admin-facing per-namespace browse, not meant for a hot path.
+    /// same keyset index instead of a sort over the whole namespace.
     /// <paramref name="searchText"/> is matched against <c>pseudonym_value</c> (and, when
-    /// <paramref name="includeOriginalValueInSearch"/> is true, <c>original_value</c>) as a
-    /// substring, case-insensitively; null or blank returns every row in the namespace,
-    /// unfiltered. Callers must only pass <paramref name="includeOriginalValueInSearch"/> true
+    /// <paramref name="includeOriginalValueInSearch"/> is true, <c>original_value</c>): as a whole
+    /// value first, which the indexes on both serve, and only if nothing matches whole as a
+    /// substring, case-insensitively. A substring scan can't use a plain b-tree index, so it is a
+    /// full scan of the namespace at any scale, and is given up after
+    /// <see cref="PseudonymRepository.SubstringSearchTimeout"/> with a
+    /// <see cref="TimeoutException"/>. Null or blank returns every row in the namespace,
+    /// unfiltered. With <paramref name="includeTotalCount"/>, the total number of matches comes
+    /// back with the page - a full-scan-class count for the unfiltered list and a substring
+    /// search, so callers paging through one result should ask for it once, not per page; null
+    /// otherwise. Callers must only pass <paramref name="includeOriginalValueInSearch"/> true
     /// when the caller already has reverse-lookup access to the namespace - matching against
     /// original values is itself a reverse-lookup-shaped capability (it lets a caller confirm an
     /// original value is present without ever seeing it returned), so this repository trusts the
     /// caller to have already gated it. See
     /// <see cref="AppServices.IPseudonymAppService.SearchAsync"/>.
     /// </summary>
-    Task<(IReadOnlyList<Pseudonym> Items, long TotalCount)> SearchByNamespaceAsync(
+    Task<(IReadOnlyList<Pseudonym> Items, long? TotalCount)> SearchByNamespaceAsync(
         string namespaceName,
         string? searchText,
         bool includeOriginalValueInSearch,
         int skip,
         int take,
+        bool includeTotalCount,
         CancellationToken cancellationToken
     );
 

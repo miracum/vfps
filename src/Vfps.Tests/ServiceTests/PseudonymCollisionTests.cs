@@ -65,7 +65,8 @@ public class PseudonymCollisionTests : ServiceTestBase
             CreatePermissionChecker(),
             methodsLookup ?? new PseudonymizationMethodsLookup(),
             DataProtectionProvider,
-            CreatePrincipalDirectory()
+            CreatePrincipalDirectory(),
+            new PseudonymCountRepository(ContextFactory)
         );
 
     private List<Data.Models.Pseudonym> StoredIn(string namespaceName)

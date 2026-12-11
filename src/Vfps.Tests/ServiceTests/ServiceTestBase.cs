@@ -161,7 +161,8 @@ public class ServiceTestBase : IDisposable
             CreatePermissionChecker(config, grants),
             new PseudonymizationMethodsLookup(),
             DataProtectionProvider,
-            CreatePrincipalDirectory()
+            CreatePrincipalDirectory(),
+            new PseudonymCountRepository(ContextFactory)
         );
 
     /// <summary>

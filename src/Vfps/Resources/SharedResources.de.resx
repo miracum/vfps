@@ -976,6 +976,12 @@
   <data name="App.Pseudonyms.SearchPlaceholder" xml:space="preserve">
     <value>Nach Pseudonymwert suchen</value>
   </data>
+  <data name="App.Pseudonyms.SearchTimeoutDescription" xml:space="preserve">
+    <value>Die Suche nach einem Teil eines Werts liest alle Pseudonyme des Namespace und hat länger als {0} Minuten gedauert. Geben Sie einen vollständigen Wert ein, um ihn direkt zu finden.</value>
+  </data>
+  <data name="App.Pseudonyms.SearchTimeoutTitle" xml:space="preserve">
+    <value>Die Suche hat zu lange gedauert</value>
+  </data>
   <data name="App.Pseudonyms.SearchWithOriginalValuePlaceholder" xml:space="preserve">
     <value>Pseudonym oder Originalwert</value>
   </data>
