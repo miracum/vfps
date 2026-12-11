@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796992306151,
+  "lastUpdate": 1796995982853,
   "repoUrl": "https://github.com/miracum/vfps",
   "entries": {
     "PseudonymGeneratorBenchmarks": [
@@ -19374,6 +19374,66 @@ window.BENCHMARK_DATA = {
             "value": 812.2731857935588,
             "unit": "ns",
             "range": "± 3.1428199534521517"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "chgl@users.noreply.github.com",
+            "name": "chgl",
+            "username": "chgl"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c74020818fc6f71e1d8bdf9b191ddbd7c77080d9",
+          "message": "fix: faster exact-match search and page loading (#481)\n\n* fix: faster exact-match search and page loading\n\n* bump\n\n* Potential fix for pull request finding 'CodeQL / Useless assignment to local variable'\n\nCo-authored-by: Copilot Autofix powered by AI <62310815+github-advanced-security[bot]@users.noreply.github.com>\n\n* updated homepage\n\n* fix\n\n---------\n\nCo-authored-by: Copilot Autofix powered by AI <62310815+github-advanced-security[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-11T14:29:52+01:00",
+          "tree_id": "80de0a70e909a11ab150792121ae9b3bf51ede22",
+          "url": "https://github.com/miracum/vfps/commit/c74020818fc6f71e1d8bdf9b191ddbd7c77080d9"
+        },
+        "date": 1796995982415,
+        "tool": "benchmarkdotnet",
+        "benches": [
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.CryptoRandomBase64UrlEncodedGenerator",
+            "value": 574.966566212972,
+            "unit": "ns",
+            "range": "± 10.660321976499892"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.Uuid4Generator",
+            "value": 74.56133555514472,
+            "unit": "ns",
+            "range": "± 0.3812647426473083"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.Uuid7Generator",
+            "value": 103.62152383327484,
+            "unit": "ns",
+            "range": "± 0.7836878927730827"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomHexEncodedGenerator",
+            "value": 535.0480002403259,
+            "unit": "ns",
+            "range": "± 12.13924908243463"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomBase62EncodedGenerator",
+            "value": 634.896296043396,
+            "unit": "ns",
+            "range": "± 16.891560643070232"
+          },
+          {
+            "name": "Vfps.Benchmarks.PseudonymGeneratorBenchmarks.FullRandomBase32EncodedGenerator",
+            "value": 610.3971334866116,
+            "unit": "ns",
+            "range": "± 10.285212212575354"
           }
         ]
       }
