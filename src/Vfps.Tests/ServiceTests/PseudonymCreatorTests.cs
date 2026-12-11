@@ -210,6 +210,7 @@ public class PseudonymCreatorTests : ServiceTestBase
             null,
             0,
             10,
+            true,
             new ClaimsPrincipal(),
             CancellationToken.None
         );
@@ -234,6 +235,7 @@ public class PseudonymCreatorTests : ServiceTestBase
             null,
             0,
             10,
+            true,
             new ClaimsPrincipal(),
             CancellationToken.None
         );

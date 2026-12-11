@@ -357,22 +357,43 @@ public interface IPseudonymAppService
 
     /// <summary>
     /// Offset-paginated, optionally search-filtered listing for the Blazor pseudonym list page -
-    /// unlike <see cref="ListAsync"/>'s keyset pagination, this always returns a total count so
-    /// the grid can render "page X of Y" and jump directly to a page. <paramref name="searchText"/>
-    /// is matched as a case-insensitive substring against the pseudonym value, and - only when
-    /// <paramref name="user"/> already has reverse-lookup access to the namespace - the original
-    /// value too; null or blank returns every row. Each returned item's
-    /// <see cref="PseudonymSearchItemDto.OriginalValue"/> is likewise populated only when
-    /// <paramref name="user"/> has reverse-lookup access, null otherwise - the same gate
-    /// <see cref="ReverseLookupAsync"/> uses, just applied per page instead of one pseudonym at a
-    /// time, so the list page can show original values inline without a per-row reveal button.
-    /// Requires read access to the namespace.
+    /// unlike <see cref="ListAsync"/>'s keyset pagination, this can return a total count so the
+    /// grid can render "page X of Y" and jump directly to a page. <paramref name="searchText"/>
+    /// is matched against the pseudonym value, and - only when <paramref name="user"/> already
+    /// has reverse-lookup access to the namespace - the original value too: as a whole value
+    /// first, and only if nothing matches whole as a case-insensitive substring, which throws a
+    /// <see cref="TimeoutException"/> if it takes too long (see
+    /// <see cref="Data.PseudonymRepository.SubstringSearchTimeout"/>). Null or blank returns
+    /// every row. Each returned item's <see cref="PseudonymSearchItemDto.OriginalValue"/> is
+    /// likewise populated only when <paramref name="user"/> has reverse-lookup access, null
+    /// otherwise - the same gate <see cref="ReverseLookupAsync"/> uses, just applied per page
+    /// instead of one pseudonym at a time, so the list page can show original values inline
+    /// without a per-row reveal button. <see cref="PseudonymSearchPageDto.TotalCount"/> is only
+    /// returned when <paramref name="includeTotalCount"/> is set: for a search it reads every
+    /// pseudonym in the namespace, so ask for it once per search, not on every page. For the
+    /// unfiltered list it is <see cref="CountAsync"/>'s figure. Requires read access to the
+    /// namespace.
     /// </summary>
     Task<PseudonymSearchPageDto> SearchAsync(
         string namespaceName,
         string? searchText,
         int skip,
         int take,
+        bool includeTotalCount,
+        ClaimsPrincipal user,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// How many pseudonyms a namespace holds, as the UI shows it: counted exactly while that's
+    /// cheap, and for a namespace whose last stored count (see
+    /// <see cref="Metrics.PseudonymCountMetrics"/>) is at least
+    /// <see cref="PseudonymAppService.StoredCountThreshold"/>, that count instead - at most one
+    /// recompute interval old, so it can miss the pseudonyms created since. Requires read access
+    /// to the namespace.
+    /// </summary>
+    Task<long> CountAsync(
+        string namespaceName,
         ClaimsPrincipal user,
         CancellationToken cancellationToken
     );
@@ -498,7 +519,11 @@ public record PseudonymSearchItemDto(
     Guid? CreatedByBatchId = null
 );
 
-public record PseudonymSearchPageDto(IReadOnlyList<PseudonymSearchItemDto> Items, long TotalCount);
+/// <summary>
+/// A page of <see cref="IPseudonymAppService.SearchAsync"/>. <c>TotalCount</c> is null unless the
+/// call asked for it.
+/// </summary>
+public record PseudonymSearchPageDto(IReadOnlyList<PseudonymSearchItemDto> Items, long? TotalCount);
 
 public class NamespaceNotFoundException(string namespaceName)
     : VfpsException(

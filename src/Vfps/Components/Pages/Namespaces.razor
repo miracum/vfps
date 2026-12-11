@@ -656,18 +656,9 @@
         long? count = null;
         try
         {
-            // pageSize: 1 - the cheapest way to get a total count through the app-service layer;
-            // ListAsync always fetches a page alongside it, so this keeps that page as small as
-            // possible. TotalCount only comes back when includeTotalSize is true.
-            var page = await PseudonymAppService.ListAsync(
-                selectedName,
-                1,
-                null,
-                true,
-                user,
-                Lifetime
-            );
-            count = page.TotalSize;
+            // CountAsync rather than ListAsync's exact total: for a large namespace that reads
+            // every pseudonym in it, while CountAsync then shows the stored count.
+            count = await PseudonymAppService.CountAsync(selectedName, user, Lifetime);
         }
         catch (VfpsException)
         {

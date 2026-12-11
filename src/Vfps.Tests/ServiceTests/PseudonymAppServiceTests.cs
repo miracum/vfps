@@ -1041,6 +1041,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
                 null,
                 0,
                 25,
+                true,
                 UserWithRoles(),
                 CancellationToken.None
             );
@@ -1065,6 +1066,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             null,
             0,
             25,
+            true,
             UserWithRoles("read-only"),
             CancellationToken.None
         );
@@ -1091,6 +1093,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             null,
             0,
             25,
+            true,
             UserWithRoles("read-only", "can-reverse-lookup"),
             CancellationToken.None
         );
@@ -1123,6 +1126,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             "original value",
             0,
             25,
+            true,
             UserWithRoles("read-only"),
             CancellationToken.None
         );
@@ -1133,6 +1137,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             "original value",
             0,
             25,
+            true,
             UserWithRoles("read-only", "can-reverse-lookup"),
             CancellationToken.None
         );
@@ -1157,6 +1162,7 @@ public class PseudonymAppServiceTests : ServiceTestBase
             "existingPseudo",
             0,
             25,
+            true,
             UserWithRoles("read-only"),
             CancellationToken.None
         );
@@ -1194,12 +1200,236 @@ public class PseudonymAppServiceTests : ServiceTestBase
             null,
             0,
             2,
+            true,
             UserWithRoles(),
             CancellationToken.None
         );
 
         firstPage.Items.Should().HaveCount(2);
         firstPage.TotalCount.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WithoutIncludeTotalCount_ShouldNotCount()
+    {
+        var sut = CreatePseudonymAppService(
+            new NamespaceRepository(ContextFactory),
+            new PseudonymRepository(ContextFactory)
+        );
+
+        var unfiltered = await sut.SearchAsync(
+            "existingNamespace",
+            null,
+            0,
+            25,
+            false,
+            UserWithRoles(),
+            CancellationToken.None
+        );
+        var searched = await sut.SearchAsync(
+            "existingNamespace",
+            "existingPseudo",
+            0,
+            25,
+            false,
+            UserWithRoles(),
+            CancellationToken.None
+        );
+
+        unfiltered.Items.Should().ContainSingle();
+        unfiltered.TotalCount.Should().BeNull();
+        searched.Items.Should().ContainSingle();
+        searched.TotalCount.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SearchAsync_WithAWholePseudonymValue_ShouldReturnOnlyThatPseudonym()
+    {
+        // A whole value is looked up rather than searched for: the pseudonym that merely contains
+        // it is left out, though a substring search would find it too.
+        InMemoryPseudonymContext.Pseudonyms.Add(
+            new Data.Models.Pseudonym
+            {
+                NamespaceName = "existingNamespace",
+                OriginalValue = "another original value",
+                PseudonymValue = "existingPseudonym-and-more",
+            }
+        );
+        await InMemoryPseudonymContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreatePseudonymAppService(
+            new NamespaceRepository(ContextFactory),
+            new PseudonymRepository(ContextFactory)
+        );
+
+        var page = await sut.SearchAsync(
+            "existingNamespace",
+            " existingPseudonym ",
+            0,
+            25,
+            true,
+            UserWithRoles(),
+            CancellationToken.None
+        );
+
+        page.Items.Should().ContainSingle().Which.PseudonymValue.Should().Be("existingPseudonym");
+        page.TotalCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SearchAsync_WithAWholeOriginalValue_ShouldOnlyLookItUpWithReverseLookupAccess()
+    {
+        InMemoryPseudonymContext.Pseudonyms.Add(
+            new Data.Models.Pseudonym
+            {
+                NamespaceName = "existingNamespace",
+                OriginalValue = "an original value, and more",
+                PseudonymValue = "anotherPseudonym",
+            }
+        );
+        await InMemoryPseudonymContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var sut = CreatePseudonymAppService(
+            new NamespaceRepository(ContextFactory),
+            new PseudonymRepository(ContextFactory),
+            new AuthorizationConfig { IsEnabled = true },
+            Grants.ForRole("existingNamespace", "read-only", read: true),
+            Grants.ForRole("existingNamespace", "can-reverse-lookup", reverseLookup: true)
+        );
+
+        // Without reverse-lookup access, an original value mustn't match as a whole value any
+        // more than as part of one - that would confirm it is in the namespace.
+        var withoutReverseLookup = await sut.SearchAsync(
+            "existingNamespace",
+            "an original value",
+            0,
+            25,
+            true,
+            UserWithRoles("read-only"),
+            CancellationToken.None
+        );
+        var withReverseLookup = await sut.SearchAsync(
+            "existingNamespace",
+            "an original value",
+            0,
+            25,
+            true,
+            UserWithRoles("read-only", "can-reverse-lookup"),
+            CancellationToken.None
+        );
+
+        withoutReverseLookup.Items.Should().BeEmpty();
+        withoutReverseLookup.TotalCount.Should().Be(0);
+        withReverseLookup
+            .Items.Should()
+            .ContainSingle()
+            .Which.PseudonymValue.Should()
+            .Be("existingPseudonym");
+        withReverseLookup.TotalCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SearchAsync_UnfilteredInANamespaceWithALargeStoredCount_ShouldReportTheStoredCount()
+    {
+        StoreCount("existingNamespace", PseudonymAppService.StoredCountThreshold);
+        var sut = CreatePseudonymAppService(
+            new NamespaceRepository(ContextFactory),
+            new PseudonymRepository(ContextFactory)
+        );
+
+        var unfiltered = await sut.SearchAsync(
+            "existingNamespace",
+            null,
+            0,
+            25,
+            true,
+            UserWithRoles(),
+            CancellationToken.None
+        );
+        // A search's total is still counted: the stored count is of the whole namespace.
+        var searched = await sut.SearchAsync(
+            "existingNamespace",
+            "existingPseudo",
+            0,
+            25,
+            true,
+            UserWithRoles(),
+            CancellationToken.None
+        );
+
+        unfiltered.Items.Should().ContainSingle();
+        unfiltered.TotalCount.Should().Be(PseudonymAppService.StoredCountThreshold);
+        searched.TotalCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CountAsync_ShouldCountExactlyBelowTheThresholdAndReportTheStoredCountFromIt()
+    {
+        var sut = CreatePseudonymAppService(
+            new NamespaceRepository(ContextFactory),
+            new PseudonymRepository(ContextFactory)
+        );
+
+        // No stored count yet: a namespace newer than the last recompute.
+        var withoutStoredCount = await sut.CountAsync(
+            "existingNamespace",
+            UserWithRoles(),
+            CancellationToken.None
+        );
+        // A stored count from before the namespace's only pseudonym was created.
+        StoreCount("existingNamespace", 0);
+        var withSmallStoredCount = await sut.CountAsync(
+            "existingNamespace",
+            UserWithRoles(),
+            CancellationToken.None
+        );
+        StoreCount("existingNamespace", PseudonymAppService.StoredCountThreshold + 1);
+        var withLargeStoredCount = await sut.CountAsync(
+            "existingNamespace",
+            UserWithRoles(),
+            CancellationToken.None
+        );
+
+        withoutStoredCount.Should().Be(1);
+        withSmallStoredCount.Should().Be(1);
+        withLargeStoredCount.Should().Be(PseudonymAppService.StoredCountThreshold + 1);
+    }
+
+    [Fact]
+    public async Task CountAsync_WithoutReadAccess_ShouldThrowForbidden()
+    {
+        var sut = CreatePseudonymAppService(
+            new NamespaceRepository(ContextFactory),
+            new PseudonymRepository(ContextFactory),
+            new AuthorizationConfig { IsEnabled = true }
+        );
+
+        var act = () =>
+            sut.CountAsync("existingNamespace", UserWithRoles(), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    // What the pseudonym count metric's recompute stores (see PseudonymCountMetrics).
+    private void StoreCount(string namespaceName, long count)
+    {
+        InMemoryPseudonymContext.ChangeTracker.Clear();
+        var row = new Data.Models.PseudonymCount
+        {
+            NamespaceName = namespaceName,
+            Count = count,
+            ComputedAt = DateTimeOffset.UtcNow,
+        };
+        // The test context doesn't track queried rows, so an existing one is updated explicitly.
+        if (InMemoryPseudonymContext.PseudonymCounts.Any(c => c.NamespaceName == namespaceName))
+        {
+            InMemoryPseudonymContext.PseudonymCounts.Update(row);
+        }
+        else
+        {
+            InMemoryPseudonymContext.PseudonymCounts.Add(row);
+        }
+
+        InMemoryPseudonymContext.SaveChanges();
+        InMemoryPseudonymContext.ChangeTracker.Clear();
     }
 
     [Fact]

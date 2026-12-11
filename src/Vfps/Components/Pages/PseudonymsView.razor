@@ -143,6 +143,13 @@
                         <BbAlertDescription>@Localizer["App.Pseudonyms.SearchErrorDescription"]</BbAlertDescription>
                     </BbAlert>
                 }
+                @if (_searchTimedOut)
+                {
+                    <BbAlert Variant="AlertVariant.Warning">
+                        <BbAlertTitle As="p">@Localizer["App.Pseudonyms.SearchTimeoutTitle"]</BbAlertTitle>
+                        <BbAlertDescription>@Localizer["App.Pseudonyms.SearchTimeoutDescription", Vfps.Data.PseudonymRepository.SubstringSearchTimeout.TotalMinutes]</BbAlertDescription>
+                    </BbAlert>
+                }
                 <BbDataGrid
                     Class="pseudonym-grid"
                     @key="_run"
@@ -327,6 +334,7 @@
     // namespace that is seconds of skeleton right after asking for the opposite.
     private string? _shownSearch;
     private BlazorBlueprint.Primitives.DataGrid.DataGridResult<PseudonymSearchItemDto>? _shownFirstPage;
+    private long? _shownTotalCount;
 
     // True while a search runs, and the reason for the Cancel button. Only a search the reader
     // asked for counts - a page change isn't one, and cancelling it would leave the grid showing
@@ -337,6 +345,11 @@
     // timeout, a dropped connection. Unlike _errorMessage it leaves the search form on screen:
     // these are worth retrying, while a missing namespace or a missing permission is not.
     private bool _searchFailed;
+
+    // Set when a search for part of a value ran out of time (see
+    // PseudonymRepository.SubstringSearchTimeout). Its own message rather than _searchFailed's:
+    // trying again won't help, while searching for a whole value finds it directly.
+    private bool _searchTimedOut;
 
     private sealed class SearchRun(string? text, bool isUserSearch)
     {
@@ -351,6 +364,10 @@
         public bool Started { get; set; }
         public bool Cancelled { get; set; }
         public CancellationTokenSource? Cts { get; set; }
+
+        // How many rows the search has, fetched with its first page only: counting can read the
+        // whole namespace, and paging through the result doesn't change it.
+        public long? TotalCount { get; set; }
     }
 
     // Only used to pick the search placeholder text below - FetchAsync re-derives this
@@ -461,11 +478,12 @@
         base.Dispose(disposing);
     }
 
-    // A created pseudonym belongs in the list straight away.
+    // A created pseudonym belongs in the list straight away, and in its total.
     private async Task RefreshGridAsync()
     {
         if (_grid is not null)
         {
+            _run.TotalCount = null;
             await _grid.RefreshDataAsync();
         }
     }
@@ -476,6 +494,7 @@
     private void SubmitSearch()
     {
         _searchFailed = false;
+        _searchTimedOut = false;
         StartRun(
             new SearchRun(
                 string.IsNullOrWhiteSpace(_searchInput) ? null : _searchInput.Trim(),
@@ -493,6 +512,17 @@
         _itemsProvider = request => FetchAsync(run, request);
         _isLoading = true;
     }
+
+    // A grid for the search whose rows were on screen, starting from its first page and total as
+    // they were, so going back to it costs no query.
+    private void RestoreShownSearch() =>
+        StartRun(
+            new SearchRun(_shownSearch, isUserSearch: false)
+            {
+                RestoreShownFirstPage = true,
+                TotalCount = _shownTotalCount,
+            }
+        );
 
     private void CancelSearch()
     {
@@ -545,23 +575,30 @@
                 run.Text,
                 request.StartIndex,
                 request.Count ?? PageSize,
+                includeTotalCount: run.TotalCount is null,
                 user,
                 cancellationToken
             );
+            run.TotalCount ??= page.TotalCount;
 
+            // Never fewer than the rows paged through so far: for a large namespace the total is
+            // a stored count (see PseudonymAppService.CountAsync), which can lag behind it.
+            var totalCount = Math.Max(run.TotalCount ?? 0, request.StartIndex + page.Items.Count);
             var result =
                 new BlazorBlueprint.Primitives.DataGrid.DataGridResult<PseudonymSearchItemDto>
                 {
                     Items = [.. page.Items],
-                    // TotalCount is a long; the grid's pagination footer only accepts int. A
-                    // namespace would need over two billion pseudonyms to overflow this.
-                    TotalItemCount = (int)page.TotalCount,
+                    // The grid's pagination footer only accepts an int. A namespace would need
+                    // over two billion pseudonyms to overflow this.
+                    TotalItemCount = (int)Math.Min(totalCount, int.MaxValue),
                 };
             if (ReferenceEquals(run, _run))
             {
                 _errorMessage = null;
                 _searchFailed = false;
+                _searchTimedOut = false;
                 _shownSearch = run.Text;
+                _shownTotalCount = run.TotalCount;
                 if (request.StartIndex == 0)
                 {
                     _shownFirstPage = result;
@@ -579,7 +616,7 @@
             {
                 _searchInput = _shownSearch;
                 _isSearching = false;
-                StartRun(new SearchRun(_shownSearch, isUserSearch: false) { RestoreShownFirstPage = true });
+                RestoreShownSearch();
             }
 
             return NoItems();
@@ -587,6 +624,22 @@
         catch (VfpsException ex)
         {
             _errorMessage = ex.Message;
+            return NoItems();
+        }
+        catch (TimeoutException)
+        {
+            // A search for part of a value that ran out of time. Back to the rows that were on
+            // screen, as for a failed search below, with the search box keeping what was typed.
+            if (ReferenceEquals(run, _run))
+            {
+                _searchTimedOut = true;
+                _isSearching = false;
+                if (_shownFirstPage is not null)
+                {
+                    RestoreShownSearch();
+                }
+            }
+
             return NoItems();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -609,7 +662,7 @@
                 // fetching it again here would only fail again, in a loop.
                 if (_shownFirstPage is not null)
                 {
-                    StartRun(new SearchRun(_shownSearch, isUserSearch: false) { RestoreShownFirstPage = true });
+                    RestoreShownSearch();
                 }
             }
 

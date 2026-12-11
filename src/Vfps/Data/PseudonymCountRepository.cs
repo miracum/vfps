@@ -82,4 +82,16 @@ public class PseudonymCountRepository(IDbContextFactory<PseudonymContext> contex
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         return await context.PseudonymCounts.AsNoTracking().ToListAsync(cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<PseudonymCount?> FindAsync(
+        string namespaceName,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+        return await context
+            .PseudonymCounts.AsNoTracking()
+            .FirstOrDefaultAsync(row => row.NamespaceName == namespaceName, cancellationToken);
+    }
 }

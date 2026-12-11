@@ -116,12 +116,13 @@ public class CachingPseudonymRepository(
     }
 
     /// <inheritdoc/>
-    public async Task<(IReadOnlyList<Pseudonym> Items, long TotalCount)> SearchByNamespaceAsync(
+    public async Task<(IReadOnlyList<Pseudonym> Items, long? TotalCount)> SearchByNamespaceAsync(
         string namespaceName,
         string? searchText,
         bool includeOriginalValueInSearch,
         int skip,
         int take,
+        bool includeTotalCount,
         CancellationToken cancellationToken
     )
     {
@@ -133,6 +134,7 @@ public class CachingPseudonymRepository(
             includeOriginalValueInSearch,
             skip,
             take,
+            includeTotalCount,
             cancellationToken
         );
     }

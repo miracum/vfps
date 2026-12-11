@@ -1015,6 +1015,12 @@
   <data name="App.Pseudonyms.SearchPlaceholder" xml:space="preserve">
     <value>Search by pseudonym value</value>
   </data>
+  <data name="App.Pseudonyms.SearchTimeoutDescription" xml:space="preserve">
+    <value>Searching for part of a value reads every pseudonym in the namespace, and that took longer than {0} minutes. Enter a whole value to find it directly.</value>
+  </data>
+  <data name="App.Pseudonyms.SearchTimeoutTitle" xml:space="preserve">
+    <value>The search took too long</value>
+  </data>
   <data name="App.Pseudonyms.SearchWithOriginalValuePlaceholder" xml:space="preserve">
     <value>Pseudonym or original value</value>
   </data>

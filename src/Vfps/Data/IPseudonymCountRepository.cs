@@ -36,4 +36,10 @@ public interface IPseudonymCountRepository
     /// reader that also needs to say how current they are (<see cref="PseudonymCount.ComputedAt"/>).
     /// </summary>
     Task<IReadOnlyList<PseudonymCount>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The stored row for one namespace, or null if the last recompute didn't count it - because
+    /// the namespace is newer than that, or no recompute has succeeded yet.
+    /// </summary>
+    Task<PseudonymCount?> FindAsync(string namespaceName, CancellationToken cancellationToken);
 }

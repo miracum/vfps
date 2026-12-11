@@ -488,50 +488,111 @@ public class PseudonymRepository(IDbContextFactory<PseudonymContext> contextFact
         );
     }
 
+    /// <summary>
+    /// How long a substring search by <see cref="SearchByNamespaceAsync"/> may take before it's
+    /// given up with a <see cref="TimeoutException"/>. No index serves a match anywhere inside a
+    /// value, so counting the matches reads the whole namespace - 15s for 100 million pseudonyms
+    /// on an idle server - and finding a page of rare ones can read all of it again in index
+    /// order, which took minutes. Without a deadline of its own the search ran into the
+    /// connection's command timeout instead, and the retrying execution strategy started it
+    /// over, again and again, while the page kept spinning.
+    /// </summary>
+    internal static readonly TimeSpan SubstringSearchTimeout = TimeSpan.FromMinutes(2);
+
     /// <inheritdoc/>
-    public async Task<(IReadOnlyList<Pseudonym> Items, long TotalCount)> SearchByNamespaceAsync(
+    public async Task<(IReadOnlyList<Pseudonym> Items, long? TotalCount)> SearchByNamespaceAsync(
         string namespaceName,
         string? searchText,
         bool includeOriginalValueInSearch,
         int skip,
         int take,
+        bool includeTotalCount,
         CancellationToken cancellationToken
     )
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
-        var query = context.Pseudonyms.AsNoTracking().Where(p => p.NamespaceName == namespaceName);
+        var inNamespace = context
+            .Pseudonyms.AsNoTracking()
+            .Where(p => p.NamespaceName == namespaceName);
 
         var trimmedSearch = string.IsNullOrWhiteSpace(searchText) ? null : searchText.Trim();
-        if (trimmedSearch is not null)
+        if (trimmedSearch is null)
         {
-            if (context.Database.IsNpgsql())
-            {
-                var pattern = $"%{EscapeLikePattern(trimmedSearch)}%";
-                query = includeOriginalValueInSearch
-                    ? query.Where(p =>
-                        EF.Functions.ILike(p.PseudonymValue, pattern, LikeEscapeCharacter)
-                        || EF.Functions.ILike(p.OriginalValue, pattern, LikeEscapeCharacter)
-                    )
-                    : query.Where(p =>
-                        EF.Functions.ILike(p.PseudonymValue, pattern, LikeEscapeCharacter)
-                    );
-            }
-            else
-            {
-                // SQLite (test-only, never production scale - same reasoning as
-                // ListByNamespaceAsync above): EF.Functions.ILike is Npgsql-only, so fall back to
-                // a plain case-insensitive Contains, which EF translates to SQLite's LOWER().
-                var needle = trimmedSearch.ToLowerInvariant();
-                query = includeOriginalValueInSearch
-                    ? query.Where(p =>
-                        p.PseudonymValue.ToLower().Contains(needle)
-                        || p.OriginalValue.ToLower().Contains(needle)
-                    )
-                    : query.Where(p => p.PseudonymValue.ToLower().Contains(needle));
-            }
+            return await PageAsync(inNamespace, skip, take, includeTotalCount, cancellationToken);
         }
 
-        var totalCount = await query.LongCountAsync(cancellationToken);
+        // A whole value first: what is searched for is usually a pseudonym or an original value
+        // copied from somewhere else, and those are lookups in the unique index on the pseudonym
+        // values and in the primary key - milliseconds, against a substring search that reads the
+        // whole namespace. Only when nothing matches whole does the search fall back to parts of
+        // values. The original value is only compared under the same condition as below.
+        var wholeMatches = includeOriginalValueInSearch
+            ? inNamespace.Where(p =>
+                p.PseudonymValue == trimmedSearch || p.OriginalValue == trimmedSearch
+            )
+            : inNamespace.Where(p => p.PseudonymValue == trimmedSearch);
+        if (await wholeMatches.AnyAsync(cancellationToken))
+        {
+            return await PageAsync(wholeMatches, skip, take, includeTotalCount, cancellationToken);
+        }
+
+        IQueryable<Pseudonym> substringMatches;
+        if (context.Database.IsNpgsql())
+        {
+            var pattern = $"%{EscapeLikePattern(trimmedSearch)}%";
+            substringMatches = includeOriginalValueInSearch
+                ? inNamespace.Where(p =>
+                    EF.Functions.ILike(p.PseudonymValue, pattern, LikeEscapeCharacter)
+                    || EF.Functions.ILike(p.OriginalValue, pattern, LikeEscapeCharacter)
+                )
+                : inNamespace.Where(p =>
+                    EF.Functions.ILike(p.PseudonymValue, pattern, LikeEscapeCharacter)
+                );
+        }
+        else
+        {
+            // SQLite (test-only, never production scale - same reasoning as
+            // ListByNamespaceAsync above): EF.Functions.ILike is Npgsql-only, so fall back to
+            // a plain case-insensitive Contains, which EF translates to SQLite's LOWER().
+            var needle = trimmedSearch.ToLowerInvariant();
+            substringMatches = includeOriginalValueInSearch
+                ? inNamespace.Where(p =>
+                    p.PseudonymValue.ToLower().Contains(needle)
+                    || p.OriginalValue.ToLower().Contains(needle)
+                )
+                : inNamespace.Where(p => p.PseudonymValue.ToLower().Contains(needle));
+        }
+
+        // A deadline on the token rather than the command timeout: the retrying execution
+        // strategy (EnableRetryOnFailure in Program.cs) starts a timed-out command over, but never
+        // a canceled one. The command timeout is turned off (0) so that it can't end the search
+        // first.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(SubstringSearchTimeout);
+        context.Database.SetCommandTimeout(0);
+        try
+        {
+            return await PageAsync(substringMatches, skip, take, includeTotalCount, deadline.Token);
+        }
+        catch (OperationCanceledException)
+            when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                $"Searching for part of a value took longer than {SubstringSearchTimeout.TotalMinutes:0.#} minutes."
+            );
+        }
+    }
+
+    private static async Task<(IReadOnlyList<Pseudonym> Items, long? TotalCount)> PageAsync(
+        IQueryable<Pseudonym> query,
+        int skip,
+        int take,
+        bool includeTotalCount,
+        CancellationToken cancellationToken
+    )
+    {
+        long? totalCount = includeTotalCount ? await query.LongCountAsync(cancellationToken) : null;
+
         // Newest first, in exactly the reverse of the keyset index's column order
         // (ix_pseudonyms_namespace_name_created_at_original_value_sequence_number), so an
         // unfiltered page is a backward scan of that index that stops after skip + take rows.

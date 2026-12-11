@@ -86,7 +86,7 @@ No comparative claims against gPAS or E-PIX are on record. Don't invent any.
 ## Evidence on Hand
 
 - Benchmarks with full methodology, hardware and PostgreSQL settings: `website/benchmarks.md`. The
-  headline figures on the docs home page (~12,000 req/s, P99 < 10 ms, < 2 s cold start, ~1,000 req/s
+  headline figures on the docs home page (~13,000 req/s, P99 < 9 ms, < 2 s cold start, ~2,950 req/s
   on 1 CPU and 128 MiB) come from there.
 - Admin UI screenshots in light and dark themes: `website/img/ui/`.
 - Feature documentation is in `website/*.md`, and the API contracts are the protobuf files in

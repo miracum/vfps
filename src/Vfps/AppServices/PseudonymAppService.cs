@@ -20,7 +20,8 @@ public class PseudonymAppService(
     INamespacePermissionChecker permissionChecker,
     PseudonymizationMethodsLookup methodsLookup,
     IDataProtectionProvider dataProtectionProvider,
-    IPrincipalDirectory principalDirectory
+    IPrincipalDirectory principalDirectory,
+    IPseudonymCountRepository pseudonymCountRepository
 ) : IPseudonymAppService
 {
     private const int DefaultPageSize = 25;
@@ -1162,6 +1163,7 @@ public class PseudonymAppService(
         string? searchText,
         int skip,
         int take,
+        bool includeTotalCount,
         ClaimsPrincipal user,
         CancellationToken cancellationToken
     )
@@ -1181,6 +1183,7 @@ public class PseudonymAppService(
 
         var canRevealOriginalValues = permissions.HasReverseLookupAccess(namespaceName);
         var effectiveTake = take <= 0 ? DefaultPageSize : take;
+        var isUnfiltered = string.IsNullOrWhiteSpace(searchText);
 
         var (pseudonyms, totalCount) = await pseudonymRepository.SearchByNamespaceAsync(
             namespaceName,
@@ -1188,8 +1191,15 @@ public class PseudonymAppService(
             canRevealOriginalValues,
             Math.Max(skip, 0),
             effectiveTake,
+            // The unfiltered list's total is CountAsync's, which for a large namespace doesn't
+            // count at all.
+            includeTotalCount && !isUnfiltered,
             cancellationToken
         );
+        if (includeTotalCount && isUnfiltered)
+        {
+            totalCount = await CountForDisplayAsync(namespaceName, cancellationToken);
+        }
 
         // One lookup for the whole page: a page rarely holds more than a couple of creators.
         var creators = await principalDirectory.DescribeCreatorsAsync(
@@ -1214,6 +1224,50 @@ public class PseudonymAppService(
             .ToList();
 
         return new PseudonymSearchPageDto(items, totalCount);
+    }
+
+    /// <summary>
+    /// From how many pseudonyms on, as last stored by the recompute behind the pseudonym count
+    /// metric, <see cref="CountAsync"/> returns that stored count instead of counting. A count
+    /// reads the whole namespace: 3s for 100 million pseudonyms on an idle server, 15s to over
+    /// 30s while they were being created at full speed (website/benchmarks.md). The stored
+    /// count is free to read, and at most one recompute interval old. Below this, a count takes
+    /// tens of milliseconds at most and is exact, which matters most while a namespace is still
+    /// small: one created minutes ago has no stored count yet, or a stored count of zero.
+    /// </summary>
+    internal const long StoredCountThreshold = 1_000_000;
+
+    /// <inheritdoc/>
+    public async Task<long> CountAsync(
+        string namespaceName,
+        ClaimsPrincipal user,
+        CancellationToken cancellationToken
+    )
+    {
+        // removing the `var _` causes: "error CS0201: Only assignment, call, increment, decrement,
+        //  await, and new object expressions can be used as a statement"
+        var _ =
+            await namespaceRepository.FindAsync(namespaceName, cancellationToken)
+            ?? throw new NamespaceNotFoundException(namespaceName);
+        if (!await permissionChecker.HasReadAccessAsync(user, namespaceName, cancellationToken))
+        {
+            throw new ForbiddenException(
+                $"Read access to namespace '{namespaceName}' is required."
+            );
+        }
+
+        return await CountForDisplayAsync(namespaceName, cancellationToken);
+    }
+
+    private async Task<long> CountForDisplayAsync(
+        string namespaceName,
+        CancellationToken cancellationToken
+    )
+    {
+        var stored = await pseudonymCountRepository.FindAsync(namespaceName, cancellationToken);
+        return stored is { Count: >= StoredCountThreshold }
+            ? stored.Count
+            : await pseudonymRepository.CountByNamespaceAsync(namespaceName, cancellationToken);
     }
 
     /// <inheritdoc/>
