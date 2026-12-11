@@ -16,7 +16,8 @@ public partial class _20261211115718_WidenPseudonymizationJobCountersToBigint : 
             type: "bigint",
             nullable: false,
             oldClrType: typeof(int),
-            oldType: "integer");
+            oldType: "integer"
+        );
 
         migrationBuilder.AlterColumn<long>(
             name: "missing_value_count",
@@ -24,7 +25,8 @@ public partial class _20261211115718_WidenPseudonymizationJobCountersToBigint : 
             type: "bigint",
             nullable: false,
             oldClrType: typeof(int),
-            oldType: "integer");
+            oldType: "integer"
+        );
 
         migrationBuilder.AlterColumn<long>(
             name: "bad_data_row_count",
@@ -32,7 +34,8 @@ public partial class _20261211115718_WidenPseudonymizationJobCountersToBigint : 
             type: "bigint",
             nullable: false,
             oldClrType: typeof(int),
-            oldType: "integer");
+            oldType: "integer"
+        );
     }
 
     /// <inheritdoc />
@@ -44,7 +47,8 @@ public partial class _20261211115718_WidenPseudonymizationJobCountersToBigint : 
             type: "integer",
             nullable: false,
             oldClrType: typeof(long),
-            oldType: "bigint");
+            oldType: "bigint"
+        );
 
         migrationBuilder.AlterColumn<int>(
             name: "missing_value_count",
@@ -52,7 +56,8 @@ public partial class _20261211115718_WidenPseudonymizationJobCountersToBigint : 
             type: "integer",
             nullable: false,
             oldClrType: typeof(long),
-            oldType: "bigint");
+            oldType: "bigint"
+        );
 
         migrationBuilder.AlterColumn<int>(
             name: "bad_data_row_count",
@@ -60,6 +65,7 @@ public partial class _20261211115718_WidenPseudonymizationJobCountersToBigint : 
             type: "integer",
             nullable: false,
             oldClrType: typeof(long),
-            oldType: "bigint");
+            oldType: "bigint"
+        );
     }
 }
