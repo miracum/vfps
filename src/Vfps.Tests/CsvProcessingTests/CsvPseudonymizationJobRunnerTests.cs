@@ -49,11 +49,7 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressUnlessCancelledAsync(
                     A<Guid>._,
-                    A<long>._,
-                    A<long>._,
-                    A<int>._,
-                    A<int>._,
-                    A<int>._,
+                    A<CsvJobProgress>._,
                     A<CancellationToken>._
                 )
             )
@@ -73,11 +69,7 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressUnlessCancelledAsync(
                     A<Guid>._,
-                    A<long>._,
-                    A<long>._,
-                    A<int>._,
-                    A<int>._,
-                    A<int>._,
+                    A<CsvJobProgress>._,
                     A<CancellationToken>._
                 )
             )
@@ -607,11 +599,12 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    3,
-                    0,
-                    0,
-                    2,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 3
+                        && p.BadDataRowCount == 0
+                        && p.MissingValueCount == 0
+                        && p.UnresolvedValueCount == 2
+                    ),
                     A<CancellationToken>._
                 )
             )
@@ -642,11 +635,12 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    3,
-                    0,
-                    2,
-                    0,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 3
+                        && p.BadDataRowCount == 0
+                        && p.MissingValueCount == 2
+                        && p.UnresolvedValueCount == 0
+                    ),
                     A<CancellationToken>._
                 )
             )
@@ -676,11 +670,12 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    4,
-                    0,
-                    1,
-                    2,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 4
+                        && p.BadDataRowCount == 0
+                        && p.MissingValueCount == 1
+                        && p.UnresolvedValueCount == 2
+                    ),
                     A<CancellationToken>._
                 )
             )
@@ -833,11 +828,12 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    1,
-                    1,
-                    0,
-                    0,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 1
+                        && p.BadDataRowCount == 1
+                        && p.MissingValueCount == 0
+                        && p.UnresolvedValueCount == 0
+                    ),
                     A<CancellationToken>._
                 )
             )
@@ -881,11 +877,12 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    4,
-                    0,
-                    3,
-                    0,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 4
+                        && p.BadDataRowCount == 0
+                        && p.MissingValueCount == 3
+                        && p.UnresolvedValueCount == 0
+                    ),
                     A<CancellationToken>._
                 )
             )
@@ -928,11 +925,12 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    2,
-                    0,
-                    1,
-                    0,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 2
+                        && p.BadDataRowCount == 0
+                        && p.MissingValueCount == 1
+                        && p.UnresolvedValueCount == 0
+                    ),
                     A<CancellationToken>._
                 )
             )
@@ -1050,11 +1048,12 @@ public class CsvPseudonymizationJobRunnerTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    4,
-                    0,
-                    3,
-                    0,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 4
+                        && p.BadDataRowCount == 0
+                        && p.MissingValueCount == 3
+                        && p.UnresolvedValueCount == 0
+                    ),
                     A<CancellationToken>._
                 )
             )

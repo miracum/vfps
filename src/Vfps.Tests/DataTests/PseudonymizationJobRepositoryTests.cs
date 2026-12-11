@@ -39,11 +39,18 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
 
         var stillActive = await sut.UpdateProgressUnlessCancelledAsync(
             job.Id,
-            bytesProcessed: 4096,
-            rowsProcessed: 200,
-            badDataRowCount: 3,
-            missingValueCount: 7,
-            unresolvedValueCount: 0,
+            new CsvJobProgress(
+                BytesProcessed: 4096,
+                RowsProcessed: 200,
+                BadDataRowCount: 3,
+                MissingValueCount: 7,
+                UnresolvedValueCount: 0,
+                SkippedRowCounts: new Dictionary<string, int>
+                {
+                    ["ParentValueMissing"] = 5,
+                    ["UnknownNamespace"] = 1,
+                }
+            ),
             TestContext.Current.CancellationToken
         );
 
@@ -56,6 +63,11 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
         stored.RowsProcessed.Should().Be(200);
         stored.BadDataRowCount.Should().Be(3);
         stored.MissingValueCount.Should().Be(7);
+        stored
+            .SkippedRowCounts.Should()
+            .BeEquivalentTo(
+                new Dictionary<string, int> { ["ParentValueMissing"] = 5, ["UnknownNamespace"] = 1 }
+            );
         stored.LastUpdatedAt.Should().BeAfter(job.LastUpdatedAt);
     }
 
@@ -75,11 +87,14 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
 
         var stillActive = await sut.UpdateProgressUnlessCancelledAsync(
             job.Id,
-            bytesProcessed: 4096,
-            rowsProcessed: 200,
-            badDataRowCount: 0,
-            missingValueCount: 0,
-            unresolvedValueCount: 0,
+            new CsvJobProgress(
+                BytesProcessed: 4096,
+                RowsProcessed: 200,
+                BadDataRowCount: 0,
+                MissingValueCount: 0,
+                UnresolvedValueCount: 0,
+                SkippedRowCounts: new Dictionary<string, int>()
+            ),
             TestContext.Current.CancellationToken
         );
 
@@ -112,11 +127,14 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
 
         var stillActive = await sut.UpdateProgressUnlessCancelledAsync(
             job.Id,
-            bytesProcessed: 1,
-            rowsProcessed: 1,
-            badDataRowCount: 0,
-            missingValueCount: 0,
-            unresolvedValueCount: 0,
+            new CsvJobProgress(
+                BytesProcessed: 1,
+                RowsProcessed: 1,
+                BadDataRowCount: 0,
+                MissingValueCount: 0,
+                UnresolvedValueCount: 0,
+                SkippedRowCounts: new Dictionary<string, int>()
+            ),
             TestContext.Current.CancellationToken
         );
 
@@ -130,11 +148,14 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
 
         var stillActive = await sut.UpdateProgressUnlessCancelledAsync(
             Guid.NewGuid(),
-            bytesProcessed: 1,
-            rowsProcessed: 1,
-            badDataRowCount: 0,
-            missingValueCount: 0,
-            unresolvedValueCount: 0,
+            new CsvJobProgress(
+                BytesProcessed: 1,
+                RowsProcessed: 1,
+                BadDataRowCount: 0,
+                MissingValueCount: 0,
+                UnresolvedValueCount: 0,
+                SkippedRowCounts: new Dictionary<string, int>()
+            ),
             TestContext.Current.CancellationToken
         );
 

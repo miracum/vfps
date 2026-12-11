@@ -168,6 +168,20 @@
                                 <dd class="bb:tabular-nums">@job.UnresolvedValueCount.ToString("N0")</dd>
                             </div>
                         }
+                        @if (job.SkippedRowCounts.Count > 0)
+                        {
+                            <div>
+                                <dt>@Localizer["App.BatchPage.SkippedRows"]</dt>
+                                <dd>
+                                    <ul>
+                                        @foreach (var (status, count) in job.SkippedRowCounts.OrderByDescending(entry => entry.Value))
+                                        {
+                                            <li title="@BatchDisplay.SkipReasonHelp(status, Localizer)"><span class="bb:tabular-nums">@count.ToString("N0")</span> · @BatchDisplay.SkipReason(status, Localizer)</li>
+                                        }
+                                    </ul>
+                                </dd>
+                            </div>
+                        }
                     </dl>
                     @if (job.Direction is PseudonymizationJobDirection.Pseudonymize or PseudonymizationJobDirection.Depseudonymize)
                     {

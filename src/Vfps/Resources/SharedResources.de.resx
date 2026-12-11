@@ -289,6 +289,45 @@
   <data name="App.Batches.UnresolvedValueTitle" xml:space="preserve">
     <value>Für diese Werte gab es kein Pseudonym, und der Batch sollte keines erzeugen. Sie blieben daher Originalwerte.</value>
   </data>
+  <data name="App.Batches.SkippedRowCountPlural" xml:space="preserve">
+    <value>{0} Zeilen nicht importiert: {1}</value>
+  </data>
+  <data name="App.Batches.SkippedRowCountSingular" xml:space="preserve">
+    <value>{0} Zeile nicht importiert: {1}</value>
+  </data>
+  <data name="App.Batches.SkippedRowReportHint" xml:space="preserve">
+    <value>Im Bericht als {0} markiert.</value>
+  </data>
+  <data name="App.Batches.SkipReason.ParentValueMissing" xml:space="preserve">
+    <value>nicht im übergeordneten Namespace</value>
+  </data>
+  <data name="App.Batches.SkipReason.ParentValueMissing.Help" xml:space="preserve">
+    <value>Der Namespace akzeptiert nur Originalwerte, die im übergeordneten Namespace bereits als Pseudonym existieren.</value>
+  </data>
+  <data name="App.Batches.SkipReason.OriginalValueConflict" xml:space="preserve">
+    <value>Originalwert hat bereits ein anderes Pseudonym</value>
+  </data>
+  <data name="App.Batches.SkipReason.OriginalValueConflict.Help" xml:space="preserve">
+    <value>Der Namespace erlaubt ein Pseudonym pro Originalwert, daher wurde das gespeicherte beibehalten.</value>
+  </data>
+  <data name="App.Batches.SkipReason.PseudonymValueConflict" xml:space="preserve">
+    <value>Pseudonym bereits für einen anderen Wert vergeben</value>
+  </data>
+  <data name="App.Batches.SkipReason.PseudonymValueConflict.Help" xml:space="preserve">
+    <value>Für einen zweiten Originalwert gespeichert, wäre es nicht mehr eindeutig zurückauflösbar.</value>
+  </data>
+  <data name="App.Batches.SkipReason.InvalidOriginalValue" xml:space="preserve">
+    <value>Originalwert besteht die Validierung nicht</value>
+  </data>
+  <data name="App.Batches.SkipReason.InvalidOriginalValue.Help" xml:space="preserve">
+    <value>Der Originalwert passt nicht zum regulären Ausdruck zur Validierung des Namespace.</value>
+  </data>
+  <data name="App.Batches.SkipReason.UnknownNamespace" xml:space="preserve">
+    <value>Namespace nicht gefunden</value>
+  </data>
+  <data name="App.Batches.SkipReason.UnknownNamespace.Help" xml:space="preserve">
+    <value>Die Namespace-Spalte der Zeile nennt einen Namespace, den es nicht gibt.</value>
+  </data>
   <data name="App.Namespaces.ConfigureAccessAction" xml:space="preserve">
     <value>Zugriff konfigurieren</value>
   </data>
@@ -1350,6 +1389,9 @@
   </data>
   <data name="App.BatchPage.UnresolvedValues" xml:space="preserve">
     <value>Werte ohne Pseudonym</value>
+  </data>
+  <data name="App.BatchPage.SkippedRows" xml:space="preserve">
+    <value>Nicht importierte Zeilen</value>
   </data>
   <data name="App.BatchPage.MappedTo" xml:space="preserve">
     <value>geschrieben nach</value>

@@ -255,6 +255,19 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     public int UnresolvedValueCount { get; set; }
 
     /// <summary>
+    /// Rows left out of the result, keyed by the status the job's report gives them - for an
+    /// <see cref="PseudonymizationJobDirection.Import"/>, every <c>PseudonymImportOutcome</c>
+    /// other than <c>Imported</c> and <c>AlreadyPresent</c>, plus <c>UnknownNamespace</c>. Absent
+    /// keys mean zero, so an empty dictionary is a job that skipped nothing.
+    ///
+    /// One column rather than a counter column per reason: the keys are the same words the
+    /// report's status column uses, so a new reason costs no migration, no API change and no
+    /// plumbing - only a label for the UI. <see cref="MissingValueCount"/> stays separate because
+    /// every direction has it. A count only, like the counters above: never which values.
+    /// </summary>
+    public Dictionary<string, int> SkippedRowCounts { get; set; } = [];
+
+    /// <summary>
     /// Sanitized failure message only - never raw row content or a raw exception string, since
     /// this service's entire purpose is protecting the values that would otherwise leak here.
     /// </summary>

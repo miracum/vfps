@@ -289,6 +289,45 @@
   <data name="App.Batches.UnresolvedValueTitle" xml:space="preserve">
     <value>These values had no pseudonym, and the batch was set not to create one, so they stayed as original values.</value>
   </data>
+  <data name="App.Batches.SkippedRowCountPlural" xml:space="preserve">
+    <value>{0} rows not imported: {1}</value>
+  </data>
+  <data name="App.Batches.SkippedRowCountSingular" xml:space="preserve">
+    <value>{0} row not imported: {1}</value>
+  </data>
+  <data name="App.Batches.SkippedRowReportHint" xml:space="preserve">
+    <value>Marked {0} in the report.</value>
+  </data>
+  <data name="App.Batches.SkipReason.ParentValueMissing" xml:space="preserve">
+    <value>not in the parent namespace</value>
+  </data>
+  <data name="App.Batches.SkipReason.ParentValueMissing.Help" xml:space="preserve">
+    <value>The namespace only accepts original values that already exist as pseudonyms in its parent namespace.</value>
+  </data>
+  <data name="App.Batches.SkipReason.OriginalValueConflict" xml:space="preserve">
+    <value>original value already has another pseudonym</value>
+  </data>
+  <data name="App.Batches.SkipReason.OriginalValueConflict.Help" xml:space="preserve">
+    <value>The namespace allows one pseudonym per original value, so the stored one was kept.</value>
+  </data>
+  <data name="App.Batches.SkipReason.PseudonymValueConflict" xml:space="preserve">
+    <value>pseudonym already used for another value</value>
+  </data>
+  <data name="App.Batches.SkipReason.PseudonymValueConflict.Help" xml:space="preserve">
+    <value>Storing it for a second original value would make its reverse lookup ambiguous.</value>
+  </data>
+  <data name="App.Batches.SkipReason.InvalidOriginalValue" xml:space="preserve">
+    <value>original value fails validation</value>
+  </data>
+  <data name="App.Batches.SkipReason.InvalidOriginalValue.Help" xml:space="preserve">
+    <value>The original value doesn't match the namespace's validation regex.</value>
+  </data>
+  <data name="App.Batches.SkipReason.UnknownNamespace" xml:space="preserve">
+    <value>namespace not found</value>
+  </data>
+  <data name="App.Batches.SkipReason.UnknownNamespace.Help" xml:space="preserve">
+    <value>The row's namespace column names a namespace that doesn't exist.</value>
+  </data>
   <data name="App.Namespaces.ConfigureAccessAction" xml:space="preserve">
     <value>Configure access</value>
   </data>
@@ -1350,6 +1389,9 @@
   </data>
   <data name="App.BatchPage.UnresolvedValues" xml:space="preserve">
     <value>Values without a pseudonym</value>
+  </data>
+  <data name="App.BatchPage.SkippedRows" xml:space="preserve">
+    <value>Rows not imported</value>
   </data>
   <data name="App.BatchPage.MappedTo" xml:space="preserve">
     <value>written to</value>

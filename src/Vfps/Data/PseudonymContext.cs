@@ -194,6 +194,33 @@ public class PseudonymContext(DbContextOptions<PseudonymContext> options) : DbCo
             columnMappingsProperty.HasColumnType("jsonb");
         }
 
+        var skippedRowCountsProperty = modelBuilder
+            .Entity<PseudonymizationJob>()
+            .Property(j => j.SkippedRowCounts);
+        skippedRowCountsProperty.HasConversion(
+            new ValueConverter<Dictionary<string, int>, string>(
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                v =>
+                    JsonSerializer.Deserialize<Dictionary<string, int>>(
+                        v,
+                        (JsonSerializerOptions?)null
+                    ) ?? new Dictionary<string, int>()
+            ),
+            new ValueComparer<Dictionary<string, int>>(
+                (a, b) => a!.Count == b!.Count && !a.Except(b).Any(),
+                v => v.Aggregate(0, (hash, entry) => hash ^ entry.GetHashCode()),
+                v => new Dictionary<string, int>(v)
+            )
+        );
+        // Declared rather than left to migrations: for a new NOT NULL column without one, EF fills
+        // existing rows with the CLR default of the column's provider type - "" for a string - and
+        // "" isn't JSON. Going through the converter, this becomes "{}", in every provider.
+        skippedRowCountsProperty.HasDefaultValue(new Dictionary<string, int>());
+        if (Database.IsNpgsql())
+        {
+            skippedRowCountsProperty.HasColumnType("jsonb");
+        }
+
         // One ordinary row per namespace, so there is nothing to configure beyond the key and the
         // foreign key: no value converter, no comparer, and no seeded row (the recompute inserts
         // what it finds). Cascade delete is what makes a removed namespace's count disappear with

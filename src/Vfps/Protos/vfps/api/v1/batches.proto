@@ -236,6 +236,12 @@ message BatchProgress {
   // it - see BATCH_PSEUDONYMIZE_MODE_KEEP_IF_MISSING and BATCH_PSEUDONYMIZE_MODE_REPLACE_IF_MISSING.
   // Always 0 for every other mode.
   int32 unresolved_value_count = 6;
+  // rows left out of the result, counted by the status the batch's output report gives them. For
+  // an import, the keys are the report's rejection statuses, spelled exactly as in the report:
+  // OriginalValueConflict, PseudonymValueConflict, InvalidOriginalValue, ParentValueMissing and
+  // UnknownNamespace. A status that didn't occur has no entry, and more may be added later. Blank
+  // or placeholder cells are counted in missing_value_count instead.
+  map<string, int32> skipped_row_counts = 7;
 }
 
 // how a CSV file is laid out
