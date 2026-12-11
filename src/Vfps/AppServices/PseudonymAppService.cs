@@ -1244,8 +1244,7 @@ public class PseudonymAppService(
         CancellationToken cancellationToken
     )
     {
-        var _ =
-            await namespaceRepository.FindAsync(namespaceName, cancellationToken)
+        await namespaceRepository.FindAsync(namespaceName, cancellationToken)
             ?? throw new NamespaceNotFoundException(namespaceName);
         if (!await permissionChecker.HasReadAccessAsync(user, namespaceName, cancellationToken))
         {
