@@ -28,7 +28,7 @@ public class CsvJobFormatOptionsTests
     private static async Task<(
         IReadOnlyList<string> Header,
         List<string[]> Rows,
-        int Malformed
+        long Malformed
     )> ReadAsync(string csv, PseudonymizationJob job)
     {
         var progress = new CsvJobProgressReporter(
