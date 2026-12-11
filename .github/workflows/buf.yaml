@@ -28,7 +28,7 @@ jobs:
       # base commit - apply the "buf skip breaking" label to a PR that breaks the API on purpose.
       # The action only enables lint and format for pull_request events by default, so both are
       # forced on to keep them running in the merge queue too.
-      - uses: bufbuild/buf-action@85aebf73123b5c15fd5528aaecbf9129cddf7fa7 # v1.6.0
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           input: src/Vfps/Protos
           lint: true
@@ -50,7 +50,7 @@ jobs:
           persist-credentials: false
 
       # same settings and reasoning as the job above
-      - uses: bufbuild/buf-action@85aebf73123b5c15fd5528aaecbf9129cddf7fa7 # v1.6.0
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           input: src/Vfps.Voprf.Contracts
           lint: true
