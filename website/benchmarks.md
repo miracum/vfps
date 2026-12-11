@@ -29,13 +29,13 @@ ghz -n 100000 \
 Sample output running on
 
 ```console
-OS=Windows 11 (10.0.26300.9457/26H2)
+OS=Windows 11 (10.0.26300.10248/26H2)
 12th Gen Intel Core i9-12900K, 1 CPU, 24 logical and 16 physical cores
 32GiB of DDR5 4800MHz RAM
 Samsung SSD 980 Pro 1TiB
-vfps and PostgreSQL 18.6 (Windows x64 binaries) running natively on the same machine.
-.NET SDK=10.0.401, ASP.NET Core Runtime=10.0.12
-vfps Release build (v1.21.0), ASPNETCORE_ENVIRONMENT=Production, Authorization__IsEnabled=false, MetricsPort=0
+vfps and PostgreSQL 19.0 (Windows x64 binaries) running natively on the same machine.
+.NET SDK=11.0.101, ASP.NET Core Runtime=11.0.1
+vfps Release build (3e3d1dc on master, after v1.34.1), ASPNETCORE_ENVIRONMENT=Production, Authorization__IsEnabled=false, MetricsPort=0
 ghz v0.121.0
 ```
 
@@ -43,18 +43,18 @@ ghz v0.121.0
 | ----------------------- | ----------------- | ------------- | ------------ | ------------ |
 | WSL2 + Docker           | off               | 6,586         | 6.69 ms      | 13.37 ms     |
 | WSL2 + Docker           | on                | 7,955         | 5.82 ms      | 10.80 ms     |
-| Native, `fdatasync`     | on                | 11,787–11,986 | 3.81–3.85 ms | 8.80–9.03 ms |
-| Native, `open_datasync` | off               | 15,396–15,431 | 2.35–2.36 ms | 5.17–5.18 ms |
-| Native, `open_datasync` | on                | 17,389–18,284 | 1.88–2.02 ms | 4.58–4.72 ms |
+| Native, `fdatasync`     | on                | 13,033–13,076 | 3.55–3.57 ms | 8.08–8.11 ms |
+| Native, `open_datasync` | off               | 18,280–18,367 | 1.89–1.92 ms | 4.17–4.37 ms |
+| Native, `open_datasync` | on                | 21,980–22,133 | 1.46–1.51 ms | 3.43–3.55 ms |
 
-The native results are the range over two to three consecutive runs of the `ghz` command above, each after at least one
-warm-up run. The first run after starting vfps is noticeably slower (10,961 req/s and a P99 of 7.62 ms without namespace
-caching) while the .NET JIT is still optimizing the hot paths.
+The native results are the range over three consecutive runs of the `ghz` command above, after two warm-up runs. The
+first two runs after starting vfps are noticeably slower (12,029 and 15,295 req/s with `open_datasync` and without
+namespace caching) while the .NET JIT is still optimizing the hot paths.
 
 > **Warning**
 > PostgreSQL on Windows defaults to `wal_sync_method = open_datasync`. On an SSD without power-loss protection, like the
-> Samsung 980 Pro used here, this only writes the WAL into the drive's volatile write cache: `pg_test_fsync` measures 24 µs
-> per 8 kB write with `open_datasync` versus 2.1 ms with `fdatasync`. A power failure can then lose pseudonyms that vfps
+> Samsung 980 Pro used here, this only writes the WAL into the drive's volatile write cache: `pg_test_fsync` measures 25 µs
+> per 8 kB write with `open_datasync` versus 1.9 ms with `fdatasync`. A power failure can then lose pseudonyms that vfps
 > already returned to its clients. Set `wal_sync_method = fdatasync`, as in the configuration below, unless the drive has
 > power-loss protection or its write cache is disabled.
 

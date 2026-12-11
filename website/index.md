@@ -22,10 +22,10 @@ with gRPC, REST and FHIR APIs, an admin UI, and highly available deployments.</p
 
 <div class="vfps-stats" markdown>
 
-<div><strong>~12,000 req/s</strong>pseudonym creation on a single instance</div>
-<div><strong>&lt; 10 ms</strong>P99 request latency</div>
+<div><strong>~13,000 req/s</strong>pseudonym creation on a single instance</div>
+<div><strong>&lt; 9 ms</strong>P99 request latency</div>
 <div><strong>&lt; 2 s</strong>from cold start to first pseudonym</div>
-<div><strong>~1,000 req/s</strong>with just 1 CPU and 128 MiB memory</div>
+<div><strong>~2,950 req/s</strong>with just 1 CPU and 128 MiB memory</div>
 
 </div>
 
