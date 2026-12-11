@@ -1125,7 +1125,7 @@
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.Http": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.Runtime": "[1.21.0, )",
-          "Vfps.Voprf.Client": "[1.34.0, )"
+          "Vfps.Voprf.Client": "[1.34.1, )"
         }
       },
       "vfps.voprf": {
@@ -1138,8 +1138,8 @@
         "type": "Project",
         "dependencies": {
           "Grpc.Net.ClientFactory": "[2.85.0, )",
-          "Vfps.Voprf": "[1.34.0, )",
-          "Vfps.Voprf.Contracts": "[1.34.0, )"
+          "Vfps.Voprf": "[1.34.1, )",
+          "Vfps.Voprf.Contracts": "[1.34.1, )"
         }
       },
       "vfps.voprf.contracts": {
