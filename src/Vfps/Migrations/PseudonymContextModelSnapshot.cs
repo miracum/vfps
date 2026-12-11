@@ -16,7 +16,7 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211115115_AddSkippedRowCountsToPseudonymizationJobs";
+    public override string LastMigrationId => "20261211115718_WidenPseudonymizationJobCountersToBigint";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -412,8 +412,8 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<int>("BadDataRowCount")
-                    .HasColumnType("integer")
+                b.Property<long>("BadDataRowCount")
+                    .HasColumnType("bigint")
                     .HasColumnName("bad_data_row_count");
 
                 b.Property<long>("BytesProcessed")
@@ -476,8 +476,8 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_updated_at");
 
-                b.Property<int>("MissingValueCount")
-                    .HasColumnType("integer")
+                b.Property<long>("MissingValueCount")
+                    .HasColumnType("bigint")
                     .HasColumnName("missing_value_count");
 
                 b.Property<string>("OriginalFileName")
@@ -511,8 +511,8 @@ partial class PseudonymContextModelSnapshot : ModelSnapshot
                     .HasColumnType("bigint")
                     .HasColumnName("total_bytes");
 
-                b.Property<int>("UnresolvedValueCount")
-                    .HasColumnType("integer")
+                b.Property<long>("UnresolvedValueCount")
+                    .HasColumnType("bigint")
                     .HasColumnName("unresolved_value_count");
 
                 b.Property<string>("UnresolvedValueReplacement")
