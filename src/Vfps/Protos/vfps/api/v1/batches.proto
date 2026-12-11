@@ -228,14 +228,14 @@ message BatchProgress {
   int64 rows_processed = 3;
   // rows that were malformed CSV, e.g. with a stray unescaped quote, but could be recovered from.
   // Their fields are passed through as they were.
-  int32 bad_data_row_count = 4;
+  int64 bad_data_row_count = 4;
   // fields left as they were because they were blank or a "missing data" placeholder such as
   // "NA" or "NULL"
-  int32 missing_value_count = 5;
+  int64 missing_value_count = 5;
   // fields left as their original value, or replaced, because the namespace held no pseudonym for
   // it - see BATCH_PSEUDONYMIZE_MODE_KEEP_IF_MISSING and BATCH_PSEUDONYMIZE_MODE_REPLACE_IF_MISSING.
   // Always 0 for every other mode.
-  int32 unresolved_value_count = 6;
+  int64 unresolved_value_count = 6;
   // rows left out of the result, counted by the status the batch's output report gives them. For
   // an import, the keys are the report's rejection statuses, spelled exactly as in the report:
   // OriginalValueConflict, PseudonymValueConflict, InvalidOriginalValue, ParentValueMissing and

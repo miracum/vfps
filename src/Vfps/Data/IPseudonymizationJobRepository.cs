@@ -209,8 +209,8 @@ public record PseudonymizationJobPageCursor(DateTimeOffset CreatedAt, Guid Id);
 public sealed record CsvJobProgress(
     long BytesProcessed,
     long RowsProcessed,
-    int BadDataRowCount,
-    int MissingValueCount,
-    int UnresolvedValueCount,
+    long BadDataRowCount,
+    long MissingValueCount,
+    long UnresolvedValueCount,
     IReadOnlyDictionary<string, long> SkippedRowCounts
 );

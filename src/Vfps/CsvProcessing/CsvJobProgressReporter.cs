@@ -77,7 +77,7 @@ internal sealed class CsvJobProgressReporter(
     /// (see <see cref="CsvJobFormat.CreateReaderOptions"/>), which is why this
     /// lives on a shared object rather than as a local the reporting code below couldn't observe.
     /// </summary>
-    public int BadDataRowCount { get; set; }
+    public long BadDataRowCount { get; set; }
 
     /// <summary>
     /// Values passed through/skipped rather than transformed because they were blank or a
@@ -86,7 +86,7 @@ internal sealed class CsvJobProgressReporter(
     /// <see cref="BadDataRowCount"/> for living here: it's incremented deep inside the per-chunk
     /// flush paths and observed by the reporting code below.
     /// </summary>
-    public int MissingValueCount { get; set; }
+    public long MissingValueCount { get; set; }
 
     /// <summary>
     /// Fields left as their original value (or replaced) because the namespace held no pseudonym for them and
@@ -95,7 +95,7 @@ internal sealed class CsvJobProgressReporter(
     /// Lives here for the same reason as the two counters above: it is incremented deep inside the
     /// per-chunk flush path and observed by the reporting code below.
     /// </summary>
-    public int UnresolvedValueCount { get; set; }
+    public long UnresolvedValueCount { get; set; }
 
     /// <summary>
     /// Rows left out of the result, by the status the report gives them - see

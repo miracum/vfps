@@ -227,7 +227,7 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// OnMalformedRecord handler. The affected field's raw content is kept as-is; this is purely a
     /// count so the UI can flag "N rows had malformed data" without ever storing the data itself.
     /// </summary>
-    public int BadDataRowCount { get; set; }
+    public long BadDataRowCount { get; set; }
 
     /// <summary>
     /// Fields skipped rather than pseudonymized/de-pseudonymized because they were blank or a
@@ -237,7 +237,7 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// a count so the UI can flag "N values were left as-is" without storing the values
     /// themselves.
     /// </summary>
-    public int MissingValueCount { get; set; }
+    public long MissingValueCount { get; set; }
 
     /// <summary>
     /// <see cref="PseudonymizeMode.KeepIfMissing"/> and <see cref="PseudonymizeMode.ReplaceIfMissing"/>
@@ -252,7 +252,7 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// "there was nothing to pseudonymize" versus "there was, and this namespace has never seen
     /// it". Like the counters above, a count only: the values themselves are never stored.
     /// </summary>
-    public int UnresolvedValueCount { get; set; }
+    public long UnresolvedValueCount { get; set; }
 
     /// <summary>
     /// Rows left out of the result, keyed by the status the job's report gives them - for an
