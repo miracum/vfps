@@ -265,7 +265,7 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// plumbing - only a label for the UI. <see cref="MissingValueCount"/> stays separate because
     /// every direction has it. A count only, like the counters above: never which values.
     /// </summary>
-    public Dictionary<string, int> SkippedRowCounts { get; set; } = [];
+    public Dictionary<string, long> SkippedRowCounts { get; set; } = [];
 
     /// <summary>
     /// Sanitized failure message only - never raw row content or a raw exception string, since

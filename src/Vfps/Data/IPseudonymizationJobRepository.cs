@@ -212,5 +212,5 @@ public sealed record CsvJobProgress(
     int BadDataRowCount,
     int MissingValueCount,
     int UnresolvedValueCount,
-    IReadOnlyDictionary<string, int> SkippedRowCounts
+    IReadOnlyDictionary<string, long> SkippedRowCounts
 );

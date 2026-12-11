@@ -101,7 +101,7 @@ internal sealed class CsvJobProgressReporter(
     /// Rows left out of the result, by the status the report gives them - see
     /// <see cref="PseudonymizationJob.SkippedRowCounts"/>. Ordinal keys: they are enum names.
     /// </summary>
-    public Dictionary<string, int> SkippedRowCounts { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, long> SkippedRowCounts { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Counts one row under <paramref name="status"/> in <see cref="SkippedRowCounts"/>.</summary>
     public void CountSkippedRow(string status) =>

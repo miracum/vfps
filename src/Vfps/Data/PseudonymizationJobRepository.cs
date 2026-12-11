@@ -119,7 +119,7 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
     )
     {
         // A copy, not the reporter's live dictionary, which keeps growing as the job runs.
-        var skippedRowCounts = new Dictionary<string, int>(progress.SkippedRowCounts);
+        var skippedRowCounts = new Dictionary<string, long>(progress.SkippedRowCounts);
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await context
@@ -145,7 +145,7 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
     )
     {
         // A copy, not the reporter's live dictionary, which keeps growing as the job runs.
-        var skippedRowCounts = new Dictionary<string, int>(progress.SkippedRowCounts);
+        var skippedRowCounts = new Dictionary<string, long>(progress.SkippedRowCounts);
 
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         var rowsAffected = await context

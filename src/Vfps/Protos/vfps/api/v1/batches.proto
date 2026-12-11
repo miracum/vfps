@@ -241,7 +241,7 @@ message BatchProgress {
   // OriginalValueConflict, PseudonymValueConflict, InvalidOriginalValue, ParentValueMissing and
   // UnknownNamespace. A status that didn't occur has no entry, and more may be added later. Blank
   // or placeholder cells are counted in missing_value_count instead.
-  map<string, int32> skipped_row_counts = 7;
+  map<string, int64> skipped_row_counts = 7;
 }
 
 // how a CSV file is laid out

@@ -45,7 +45,7 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
                 BadDataRowCount: 3,
                 MissingValueCount: 7,
                 UnresolvedValueCount: 0,
-                SkippedRowCounts: new Dictionary<string, int>
+                SkippedRowCounts: new Dictionary<string, long>
                 {
                     ["ParentValueMissing"] = 5,
                     ["UnknownNamespace"] = 1,
@@ -66,7 +66,11 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
         stored
             .SkippedRowCounts.Should()
             .BeEquivalentTo(
-                new Dictionary<string, int> { ["ParentValueMissing"] = 5, ["UnknownNamespace"] = 1 }
+                new Dictionary<string, long>
+                {
+                    ["ParentValueMissing"] = 5,
+                    ["UnknownNamespace"] = 1,
+                }
             );
         stored.LastUpdatedAt.Should().BeAfter(job.LastUpdatedAt);
     }
@@ -93,7 +97,7 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
                 BadDataRowCount: 0,
                 MissingValueCount: 0,
                 UnresolvedValueCount: 0,
-                SkippedRowCounts: new Dictionary<string, int>()
+                SkippedRowCounts: new Dictionary<string, long>()
             ),
             TestContext.Current.CancellationToken
         );
@@ -133,7 +137,7 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
                 BadDataRowCount: 0,
                 MissingValueCount: 0,
                 UnresolvedValueCount: 0,
-                SkippedRowCounts: new Dictionary<string, int>()
+                SkippedRowCounts: new Dictionary<string, long>()
             ),
             TestContext.Current.CancellationToken
         );
@@ -154,7 +158,7 @@ public class PseudonymizationJobRepositoryTests : ServiceTests.ServiceTestBase
                 BadDataRowCount: 0,
                 MissingValueCount: 0,
                 UnresolvedValueCount: 0,
-                SkippedRowCounts: new Dictionary<string, int>()
+                SkippedRowCounts: new Dictionary<string, long>()
             ),
             TestContext.Current.CancellationToken
         );

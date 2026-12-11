@@ -198,24 +198,24 @@ public class PseudonymContext(DbContextOptions<PseudonymContext> options) : DbCo
             .Entity<PseudonymizationJob>()
             .Property(j => j.SkippedRowCounts);
         skippedRowCountsProperty.HasConversion(
-            new ValueConverter<Dictionary<string, int>, string>(
+            new ValueConverter<Dictionary<string, long>, string>(
                 v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
                 v =>
-                    JsonSerializer.Deserialize<Dictionary<string, int>>(
+                    JsonSerializer.Deserialize<Dictionary<string, long>>(
                         v,
                         (JsonSerializerOptions?)null
-                    ) ?? new Dictionary<string, int>()
+                    ) ?? new Dictionary<string, long>()
             ),
-            new ValueComparer<Dictionary<string, int>>(
+            new ValueComparer<Dictionary<string, long>>(
                 (a, b) => a!.Count == b!.Count && !a.Except(b).Any(),
                 v => v.Aggregate(0, (hash, entry) => hash ^ entry.GetHashCode()),
-                v => new Dictionary<string, int>(v)
+                v => new Dictionary<string, long>(v)
             )
         );
         // Declared rather than left to migrations: for a new NOT NULL column without one, EF fills
         // existing rows with the CLR default of the column's provider type - "" for a string - and
         // "" isn't JSON. Going through the converter, this becomes "{}", in every provider.
-        skippedRowCountsProperty.HasDefaultValue(new Dictionary<string, int>());
+        skippedRowCountsProperty.HasDefaultValue(new Dictionary<string, long>());
         if (Database.IsNpgsql())
         {
             skippedRowCountsProperty.HasColumnType("jsonb");
