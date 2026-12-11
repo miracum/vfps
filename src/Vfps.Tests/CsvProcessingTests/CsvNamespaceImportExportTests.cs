@@ -40,11 +40,7 @@ public class CsvNamespaceImportExportTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressUnlessCancelledAsync(
                     A<Guid>._,
-                    A<long>._,
-                    A<long>._,
-                    A<int>._,
-                    A<int>._,
-                    A<int>._,
+                    A<CsvJobProgress>._,
                     A<CancellationToken>._
                 )
             )
@@ -64,11 +60,7 @@ public class CsvNamespaceImportExportTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressUnlessCancelledAsync(
                     A<Guid>._,
-                    A<long>._,
-                    A<long>._,
-                    A<int>._,
-                    A<int>._,
-                    A<int>._,
+                    A<CsvJobProgress>._,
                     A<CancellationToken>._
                 )
             )
@@ -365,16 +357,76 @@ public class CsvNamespaceImportExportTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    2,
-                    0,
-                    1,
-                    0,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 2
+                        && p.BadDataRowCount == 0
+                        && p.MissingValueCount == 1
+                        && p.UnresolvedValueCount == 0
+                    ),
                     A<CancellationToken>._
                 )
             )
             .MustHaveHappened();
         A.CallTo(() => jobRepository.CompleteAsync(job.Id, A<string>._, 2, A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
+    public async Task RunAsync_WithImportDirectionAndRejectedRows_ShouldCountThemPerReasonAndStillComplete()
+    {
+        // Rejected rows don't fail an import - the report marks each one. The batch itself has
+        // to say how many there were and why, or a partial import looks like a complete one.
+        var job = CreateImportJob();
+        FakeFindJob(job);
+        FakeNamespace("ns");
+        FakeInputObject(
+            job,
+            "original,pseudonym\n"
+                + "alice,psn-1\n"
+                + "ParentValueMissing,psn-2\n"
+                + "AlreadyPresent,psn-3\n"
+                + "ParentValueMissing,psn-4\n"
+                + "PseudonymValueConflict,psn-5\n"
+        );
+        // Each row's original value names the outcome it gets, which keeps the expectations
+        // readable without a lookup table.
+        A.CallTo(() =>
+                pseudonymAppService.ImportTrustedBatchAsync(
+                    A<Data.Models.Namespace>._,
+                    A<IReadOnlyList<PseudonymImportEntry>>._,
+                    A<PseudonymCreator>._,
+                    A<CancellationToken>._
+                )
+            )
+            .ReturnsLazily(call =>
+                Task.FromResult<IReadOnlyList<PseudonymImportResult>>([
+                    .. call.GetArgument<IReadOnlyList<PseudonymImportEntry>>(1)!
+                        .Select(e => new PseudonymImportResult(
+                            e,
+                            Enum.TryParse<PseudonymImportOutcome>(e.OriginalValue, out var outcome)
+                                ? outcome
+                                : PseudonymImportOutcome.Imported
+                        )),
+                ])
+            );
+
+        var sut = CreateSut();
+        await sut.RunAsync(job.Id, "test-label", CreateCancellationToken());
+
+        A.CallTo(() =>
+                jobRepository.UpdateProgressAsync(
+                    job.Id,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 5
+                        && p.SkippedRowCounts.Count == 2
+                        && p.SkippedRowCounts["ParentValueMissing"] == 2
+                        && p.SkippedRowCounts["PseudonymValueConflict"] == 1
+                    ),
+                    A<CancellationToken>._
+                )
+            )
+            .MustHaveHappened();
+        A.CallTo(() => jobRepository.CompleteAsync(job.Id, A<string>._, 5, A<CancellationToken>._))
             .MustHaveHappenedOnceExactly();
     }
 
@@ -698,6 +750,17 @@ public class CsvNamespaceImportExportTests
         // Both rows still counted and reported - the report lines up with the input row for row.
         A.CallTo(() => jobRepository.CompleteAsync(job.Id, A<string>._, 2, A<CancellationToken>._))
             .MustHaveHappenedOnceExactly();
+        A.CallTo(() =>
+                jobRepository.UpdateProgressAsync(
+                    job.Id,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.SkippedRowCounts.Count == 1
+                        && p.SkippedRowCounts[CsvNamespaceImporter.UnknownNamespaceStatus] == 1
+                    ),
+                    A<CancellationToken>._
+                )
+            )
+            .MustHaveHappened();
     }
 
     [Fact]
@@ -719,11 +782,12 @@ public class CsvNamespaceImportExportTests
         A.CallTo(() =>
                 jobRepository.UpdateProgressAsync(
                     job.Id,
-                    A<long>._,
-                    2,
-                    0,
-                    1,
-                    0,
+                    A<CsvJobProgress>.That.Matches(p =>
+                        p.RowsProcessed == 2
+                        && p.BadDataRowCount == 0
+                        && p.MissingValueCount == 1
+                        && p.UnresolvedValueCount == 0
+                    ),
                     A<CancellationToken>._
                 )
             )

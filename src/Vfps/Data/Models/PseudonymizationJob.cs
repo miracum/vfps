@@ -227,7 +227,7 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// OnMalformedRecord handler. The affected field's raw content is kept as-is; this is purely a
     /// count so the UI can flag "N rows had malformed data" without ever storing the data itself.
     /// </summary>
-    public int BadDataRowCount { get; set; }
+    public long BadDataRowCount { get; set; }
 
     /// <summary>
     /// Fields skipped rather than pseudonymized/de-pseudonymized because they were blank or a
@@ -237,7 +237,7 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// a count so the UI can flag "N values were left as-is" without storing the values
     /// themselves.
     /// </summary>
-    public int MissingValueCount { get; set; }
+    public long MissingValueCount { get; set; }
 
     /// <summary>
     /// <see cref="PseudonymizeMode.KeepIfMissing"/> and <see cref="PseudonymizeMode.ReplaceIfMissing"/>
@@ -252,7 +252,31 @@ public class PseudonymizationJob : TracksCreationAndUpdates
     /// "there was nothing to pseudonymize" versus "there was, and this namespace has never seen
     /// it". Like the counters above, a count only: the values themselves are never stored.
     /// </summary>
-    public int UnresolvedValueCount { get; set; }
+    public long UnresolvedValueCount { get; set; }
+
+    /// <summary>
+    /// Rows left out of the result, keyed by the status the job's report gives them - for an
+    /// <see cref="PseudonymizationJobDirection.Import"/>, every <c>PseudonymImportOutcome</c>
+    /// other than <c>Imported</c> and <c>AlreadyPresent</c>, plus <c>UnknownNamespace</c>. Absent
+    /// keys mean zero, so an empty dictionary is a job that skipped nothing.
+    ///
+    /// Where a new counter goes:
+    /// <list type="bullet">
+    /// <item>
+    /// A fixed counter with its own meaning, such as <see cref="BadDataRowCount"/>,
+    /// <see cref="MissingValueCount"/> and <see cref="UnresolvedValueCount"/>: its own column and
+    /// its own typed field on the API. It is named in the API, and the UI can treat it on its own.
+    /// </item>
+    /// <item>
+    /// A count of rows per report status: a key in this dictionary, never a column of its own. The
+    /// keys are the same words the report's status column uses, so a new status costs no
+    /// migration, no API change and no plumbing - only a label for the UI (see
+    /// <c>BatchDisplay.SkipReason</c>).
+    /// </item>
+    /// </list>
+    /// A count only, like the counters above: never which values.
+    /// </summary>
+    public Dictionary<string, long> SkippedRowCounts { get; set; } = [];
 
     /// <summary>
     /// Sanitized failure message only - never raw row content or a raw exception string, since

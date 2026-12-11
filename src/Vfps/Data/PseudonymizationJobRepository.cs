@@ -114,24 +114,24 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
     /// <inheritdoc/>
     public async Task UpdateProgressAsync(
         Guid id,
-        long bytesProcessed,
-        long rowsProcessed,
-        int badDataRowCount,
-        int missingValueCount,
-        int unresolvedValueCount,
+        CsvJobProgress progress,
         CancellationToken cancellationToken
     )
     {
+        // A copy, not the reporter's live dictionary, which keeps growing as the job runs.
+        var skippedRowCounts = new Dictionary<string, long>(progress.SkippedRowCounts);
+
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await context
             .PseudonymizationJobs.Where(j => j.Id == id)
             .ExecuteUpdateAsync(
                 s =>
-                    s.SetProperty(j => j.BytesProcessed, bytesProcessed)
-                        .SetProperty(j => j.RowsProcessed, rowsProcessed)
-                        .SetProperty(j => j.BadDataRowCount, badDataRowCount)
-                        .SetProperty(j => j.MissingValueCount, missingValueCount)
-                        .SetProperty(j => j.UnresolvedValueCount, unresolvedValueCount)
+                    s.SetProperty(j => j.BytesProcessed, progress.BytesProcessed)
+                        .SetProperty(j => j.RowsProcessed, progress.RowsProcessed)
+                        .SetProperty(j => j.BadDataRowCount, progress.BadDataRowCount)
+                        .SetProperty(j => j.MissingValueCount, progress.MissingValueCount)
+                        .SetProperty(j => j.UnresolvedValueCount, progress.UnresolvedValueCount)
+                        .SetProperty(j => j.SkippedRowCounts, skippedRowCounts)
                         .SetProperty(j => j.LastUpdatedAt, DateTimeOffset.UtcNow),
                 cancellationToken
             );
@@ -140,14 +140,13 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
     /// <inheritdoc/>
     public async Task<bool> UpdateProgressUnlessCancelledAsync(
         Guid id,
-        long bytesProcessed,
-        long rowsProcessed,
-        int badDataRowCount,
-        int missingValueCount,
-        int unresolvedValueCount,
+        CsvJobProgress progress,
         CancellationToken cancellationToken
     )
     {
+        // A copy, not the reporter's live dictionary, which keeps growing as the job runs.
+        var skippedRowCounts = new Dictionary<string, long>(progress.SkippedRowCounts);
+
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         var rowsAffected = await context
             .PseudonymizationJobs.Where(j =>
@@ -155,11 +154,12 @@ public class PseudonymizationJobRepository(IDbContextFactory<PseudonymContext> c
             )
             .ExecuteUpdateAsync(
                 s =>
-                    s.SetProperty(j => j.BytesProcessed, bytesProcessed)
-                        .SetProperty(j => j.RowsProcessed, rowsProcessed)
-                        .SetProperty(j => j.BadDataRowCount, badDataRowCount)
-                        .SetProperty(j => j.MissingValueCount, missingValueCount)
-                        .SetProperty(j => j.UnresolvedValueCount, unresolvedValueCount)
+                    s.SetProperty(j => j.BytesProcessed, progress.BytesProcessed)
+                        .SetProperty(j => j.RowsProcessed, progress.RowsProcessed)
+                        .SetProperty(j => j.BadDataRowCount, progress.BadDataRowCount)
+                        .SetProperty(j => j.MissingValueCount, progress.MissingValueCount)
+                        .SetProperty(j => j.UnresolvedValueCount, progress.UnresolvedValueCount)
+                        .SetProperty(j => j.SkippedRowCounts, skippedRowCounts)
                         .SetProperty(j => j.LastUpdatedAt, DateTimeOffset.UtcNow),
                 cancellationToken
             );

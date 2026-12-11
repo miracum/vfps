@@ -239,6 +239,7 @@ internal sealed class CsvNamespaceImporter(
                     if (@namespace is null)
                     {
                         statusByRowIndex[i] = UnknownNamespaceStatus;
+                        progress.CountSkippedRow(UnknownNamespaceStatus);
                         continue;
                     }
                 }
@@ -265,7 +266,19 @@ internal sealed class CsvNamespaceImporter(
                 // Positional, as that method's contract promises: one result per entry, in order.
                 for (var i = 0; i < results.Count; i++)
                 {
-                    statusByRowIndex[batch.RowIndexes[i]] = results[i].Outcome.ToString();
+                    var outcome = results[i].Outcome;
+                    statusByRowIndex[batch.RowIndexes[i]] = outcome.ToString();
+
+                    // Counted as well as reported, so a partial import says so on the batch
+                    // itself rather than only in a report nobody opens when it completed fine.
+                    if (
+                        outcome
+                        is not PseudonymImportOutcome.Imported
+                            and not PseudonymImportOutcome.AlreadyPresent
+                    )
+                    {
+                        progress.CountSkippedRow(outcome.ToString());
+                    }
                 }
             }
         }

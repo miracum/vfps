@@ -31,6 +31,28 @@ public static class BatchDisplay
     /// </summary>
     public static double ProgressValue(double percent) => Math.Round(percent);
 
+    /// <summary>
+    /// Why rows counted in <see cref="PseudonymizationJob.SkippedRowCounts"/> under
+    /// <paramref name="status"/> were left out, as a short phrase. A status without a label yet
+    /// shows as itself - the word the report uses - rather than as a missing resource key.
+    /// </summary>
+    public static string SkipReason(string status, IStringLocalizer localizer)
+    {
+        var label = localizer[$"App.Batches.SkipReason.{status}"];
+        return label.ResourceNotFound ? status : label.Value;
+    }
+
+    /// <summary>
+    /// The longer explanation for <see cref="SkipReason"/>'s tooltip, ending with the status the
+    /// report marks those rows with so they can be found in it.
+    /// </summary>
+    public static string SkipReasonHelp(string status, IStringLocalizer localizer)
+    {
+        var help = localizer[$"App.Batches.SkipReason.{status}.Help"];
+        var reportHint = localizer["App.Batches.SkippedRowReportHint", status].Value;
+        return help.ResourceNotFound ? reportHint : $"{help.Value} {reportHint}";
+    }
+
     public static string DirectionLabel(
         PseudonymizationJobDirection direction,
         IStringLocalizer localizer

@@ -149,7 +149,7 @@ else
                                             <span class="bb:min-w-0">@j.ErrorMessage</span>
                                         </div>
                                     }
-                                    @if (j.BadDataRowCount > 0 || j.MissingValueCount > 0 || j.UnresolvedValueCount > 0)
+                                    @if (j.BadDataRowCount > 0 || j.MissingValueCount > 0 || j.UnresolvedValueCount > 0 || j.SkippedRowCounts.Count > 0)
                                     {
                                         @* Where a failed batch's reason goes, so whatever is to be said
                                            about a batch is always found under its name. One line of
@@ -198,6 +198,17 @@ else
                                                             : Localizer["App.Batches.UnresolvedValueCountPlural", j.UnresolvedValueCount].Value)
                                                     </li>
                                                 }
+                                            }
+                                            @* One line per reason, in the report's own words underneath:
+                                               a partial import has to say so here, not only in a report
+                                               nobody opens for a batch that completed. *@
+                                            @foreach (var (status, count) in j.SkippedRowCounts.OrderByDescending(entry => entry.Value))
+                                            {
+                                                <li title="@BatchDisplay.SkipReasonHelp(status, Localizer)">
+                                                    @(count == 1
+                                                        ? Localizer["App.Batches.SkippedRowCountSingular", count, BatchDisplay.SkipReason(status, Localizer)].Value
+                                                        : Localizer["App.Batches.SkippedRowCountPlural", count, BatchDisplay.SkipReason(status, Localizer)].Value)
+                                                </li>
                                             }
                                             </ul>
                                         </div>

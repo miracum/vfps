@@ -55,15 +55,7 @@ public interface IPseudonymizationJobRepository
     /// Bulk-updates progress counters without loading/tracking the entity - called frequently
     /// from the job runner, so avoiding EF change-tracking overhead matters here.
     /// </summary>
-    Task UpdateProgressAsync(
-        Guid id,
-        long bytesProcessed,
-        long rowsProcessed,
-        int badDataRowCount,
-        int missingValueCount,
-        int unresolvedValueCount,
-        CancellationToken cancellationToken
-    );
+    Task UpdateProgressAsync(Guid id, CsvJobProgress progress, CancellationToken cancellationToken);
 
     /// <summary>
     /// <see cref="UpdateProgressAsync"/>, plus the "has this job been cancelled" answer the
@@ -83,11 +75,7 @@ public interface IPseudonymizationJobRepository
     /// </returns>
     Task<bool> UpdateProgressUnlessCancelledAsync(
         Guid id,
-        long bytesProcessed,
-        long rowsProcessed,
-        int badDataRowCount,
-        int missingValueCount,
-        int unresolvedValueCount,
+        CsvJobProgress progress,
         CancellationToken cancellationToken
     );
 
@@ -201,3 +189,28 @@ public interface IPseudonymizationJobRepository
 /// page.
 /// </summary>
 public record PseudonymizationJobPageCursor(DateTimeOffset CreatedAt, Guid Id);
+
+/// <summary>
+/// Everything a CSV job reports on each progress check-in, as one value so a new counter is a new
+/// property here rather than another parameter threaded through the repository and every test
+/// that fakes it.
+/// </summary>
+/// <param name="BytesProcessed">How much of the input file has been read.</param>
+/// <param name="RowsProcessed">Rows written to the output so far.</param>
+/// <param name="BadDataRowCount">See <see cref="Models.PseudonymizationJob.BadDataRowCount"/>.</param>
+/// <param name="MissingValueCount">See <see cref="Models.PseudonymizationJob.MissingValueCount"/>.</param>
+/// <param name="UnresolvedValueCount">
+/// See <see cref="Models.PseudonymizationJob.UnresolvedValueCount"/>.
+/// </param>
+/// <param name="SkippedRowCounts">
+/// Rows left out of the result, keyed by the status the job's report gives them - see
+/// <see cref="Models.PseudonymizationJob.SkippedRowCounts"/>.
+/// </param>
+public sealed record CsvJobProgress(
+    long BytesProcessed,
+    long RowsProcessed,
+    long BadDataRowCount,
+    long MissingValueCount,
+    long UnresolvedValueCount,
+    IReadOnlyDictionary<string, long> SkippedRowCounts
+);

@@ -337,6 +337,7 @@ public class BatchService(IPseudonymizationJobAppService jobAppService)
                 BadDataRowCount = job.BadDataRowCount,
                 MissingValueCount = job.MissingValueCount,
                 UnresolvedValueCount = job.UnresolvedValueCount,
+                SkippedRowCounts = { job.SkippedRowCounts },
             },
         };
 

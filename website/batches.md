@@ -81,7 +81,7 @@ The same page also moves a whole namespace in and out as CSV, as two further kin
   input row plus a `status` column (`Imported`, `AlreadyPresent`, `OriginalValueConflict`,
   `PseudonymValueConflict`, `InvalidOriginalValue`, `ParentValueMissing`, `UnknownNamespace`, or
   `MissingValue` for a blank/placeholder cell), so re-running the same file is a clean no-op and a
-  partial import is inspectable row by row. A namespace that allows multiple pseudonyms per original value grows
+  partial import is inspectable row by row. How many rows were rejected, and for which of these reasons, is also counted on the batch itself (`skipped_row_counts`, keyed by the same status words) and shown in the batch list - so a partially applied import says so without opening the report. A namespace that allows multiple pseudonyms per original value grows
   instead of conflicting, exactly as its generating create path does.
 
 - **Export** writes every original value in a namespace and its pseudonym to a two-column CSV,
