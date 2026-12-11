@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.35.0](https://github.com/miracum/vfps/compare/v1.34.1...v1.35.0) (2026-12-11)
+
+
+### Features
+
+* show skipped row reasons for csv import ([#479](https://github.com/miracum/vfps/issues/479)) ([3e3d1dc](https://github.com/miracum/vfps/commit/3e3d1dc7d27fe8aba095fe0c61900abae5f7262d))
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#485](https://github.com/miracum/vfps/issues/485)) ([c1c74b0](https://github.com/miracum/vfps/commit/c1c74b0b195fa9991461abc6ee1857d5ff9cef84))
+* faster exact-match search and page loading ([#481](https://github.com/miracum/vfps/issues/481)) ([c740208](https://github.com/miracum/vfps/commit/c74020818fc6f71e1d8bdf9b191ddbd7c77080d9))
+
+
+### Miscellaneous Chores
+
+* **deps:** update docker.io/library/postgres docker tag to v19 ([#482](https://github.com/miracum/vfps/issues/482)) ([ba62d98](https://github.com/miracum/vfps/commit/ba62d98fa4390779463fd98cac1c338e62c8ee19))
+* **deps:** update github-actions ([#483](https://github.com/miracum/vfps/issues/483)) ([11ea012](https://github.com/miracum/vfps/commit/11ea01206ab57e1c231b6c63d69576219829b2ba))
+* **deps:** update marocchino/sticky-pull-request-comment action to v4 ([#484](https://github.com/miracum/vfps/issues/484)) ([ca77a9c](https://github.com/miracum/vfps/commit/ca77a9cce18af35b04b9fb83520bff7a31427976))
+
 ## [1.34.1](https://github.com/miracum/vfps/compare/v1.34.0...v1.34.1) (2026-12-10)
 
 
