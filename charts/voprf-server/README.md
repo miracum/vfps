@@ -232,7 +232,7 @@ a generation that no longer means anything; one setting makes that unreachable.
 
 ## Maintainers
 
-| Name    | Email | Url |
+| Name    | Email | URL |
 | ------- | ----- | --- |
 | miracum |       |     |
 
