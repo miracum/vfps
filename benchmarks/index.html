@@ -1277,14 +1277,14 @@
 <p>The native results are the range over three consecutive runs of the <code>ghz</code> command above, after two warm-up runs. The
 first two runs after starting vfps are noticeably slower (12,029 and 15,295 req/s with <code>open_datasync</code> and without
 namespace caching) while the .NET JIT is still optimizing the hot paths.</p>
-<blockquote>
-<p><strong>Warning</strong>
-PostgreSQL on Windows defaults to <code>wal_sync_method = open_datasync</code>. On an SSD without power-loss protection, like the
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>PostgreSQL on Windows defaults to <code>wal_sync_method = open_datasync</code>. On an SSD without power-loss protection, like the
 Samsung 980 Pro used here, this only writes the WAL into the drive's volatile write cache: <code>pg_test_fsync</code> measures 25 µs
 per 8 kB write with <code>open_datasync</code> versus 1.9 ms with <code>fdatasync</code>. A power failure can then lose pseudonyms that vfps
 already returned to its clients. Set <code>wal_sync_method = fdatasync</code>, as in the configuration below, unless the drive has
 power-loss protection or its write cache is disabled.</p>
-</blockquote>
+</div>
 <h3 id="postgresql-setup">PostgreSQL setup<a class="headerlink" href="#postgresql-setup" title="Permanent link">&para;</a></h3>
 <p>Initialize and start a cluster using the <a href="https://www.enterprisedb.com/download-postgresql-binaries">PostgreSQL Windows x64 binaries</a>
 with their <code>bin</code> directory on the <code>PATH</code>, where <code>pwfile.txt</code> contains the superuser password (<code>postgres</code>):</p>
