@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    uses: miracum/.github/.github/workflows/standard-build.yaml@b1cdbae2ba7b6c3603b4f4f700a31053a84fb058 # v1.33.0
+    uses: miracum/.github/.github/workflows/standard-build.yaml@e8c5415311bc15d1e4110b2e23c71e336b121253 # v1.33.2
     permissions:
       contents: write
       id-token: write
@@ -87,7 +87,7 @@ jobs:
     needs:
       - build
       - detect-app-changes
-    uses: miracum/.github/.github/workflows/standard-chart-publish.yaml@b1cdbae2ba7b6c3603b4f4f700a31053a84fb058 # v1.33.0
+    uses: miracum/.github/.github/workflows/standard-chart-publish.yaml@e8c5415311bc15d1e4110b2e23c71e336b121253 # v1.33.2
     permissions:
       contents: read
       packages: write # to push the chart and its signature/attestation to ghcr.io
@@ -197,7 +197,7 @@ jobs:
     needs:
       - build-voprf-server-image
       - detect-app-changes
-    uses: miracum/.github/.github/workflows/standard-chart-publish.yaml@b1cdbae2ba7b6c3603b4f4f700a31053a84fb058 # v1.33.0
+    uses: miracum/.github/.github/workflows/standard-chart-publish.yaml@e8c5415311bc15d1e4110b2e23c71e336b121253 # v1.33.2
     permissions:
       contents: read
       packages: write # to push the chart and its signature/attestation to ghcr.io
@@ -596,7 +596,7 @@ jobs:
           push-to-registry: true
 
   lint:
-    uses: miracum/.github/.github/workflows/standard-lint.yaml@b1cdbae2ba7b6c3603b4f4f700a31053a84fb058 # v1.33.0
+    uses: miracum/.github/.github/workflows/standard-lint.yaml@e8c5415311bc15d1e4110b2e23c71e336b121253 # v1.33.2
     permissions:
       contents: read
       pull-requests: write
