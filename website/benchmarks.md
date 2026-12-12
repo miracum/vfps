@@ -51,12 +51,13 @@ The native results are the range over three consecutive runs of the `ghz` comman
 first two runs after starting vfps are noticeably slower (12,029 and 15,295 req/s with `open_datasync` and without
 namespace caching) while the .NET JIT is still optimizing the hot paths.
 
-> **Warning**
-> PostgreSQL on Windows defaults to `wal_sync_method = open_datasync`. On an SSD without power-loss protection, like the
-> Samsung 980 Pro used here, this only writes the WAL into the drive's volatile write cache: `pg_test_fsync` measures 25 µs
-> per 8 kB write with `open_datasync` versus 1.9 ms with `fdatasync`. A power failure can then lose pseudonyms that vfps
-> already returned to its clients. Set `wal_sync_method = fdatasync`, as in the configuration below, unless the drive has
-> power-loss protection or its write cache is disabled.
+!!! warning
+
+    PostgreSQL on Windows defaults to `wal_sync_method = open_datasync`. On an SSD without power-loss protection, like the
+    Samsung 980 Pro used here, this only writes the WAL into the drive's volatile write cache: `pg_test_fsync` measures 25 µs
+    per 8 kB write with `open_datasync` versus 1.9 ms with `fdatasync`. A power failure can then lose pseudonyms that vfps
+    already returned to its clients. Set `wal_sync_method = fdatasync`, as in the configuration below, unless the drive has
+    power-loss protection or its write cache is disabled.
 
 ### PostgreSQL setup
 

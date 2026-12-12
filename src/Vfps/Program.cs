@@ -990,6 +990,29 @@ if (
     );
 }
 
+// A bare "/" isn't under the "/ui" base, so UsePathBase leaves it alone and it would still match
+// the Home page's "/" route: the page renders, but its circuit then fails to start because the
+// page's address lies outside the base URI it declares. Send it to the UI's real home instead.
+// GET/HEAD only, so a non-browser request to "/" keeps whatever answer it got before.
+app.Use(
+    async (context, next) =>
+    {
+        if (
+            context.Request.Path == "/"
+            && (
+                HttpMethods.IsGet(context.Request.Method)
+                || HttpMethods.IsHead(context.Request.Method)
+            )
+        )
+        {
+            context.Response.Redirect($"{context.Request.PathBase}/ui/");
+            return;
+        }
+
+        await next(context);
+    }
+);
+
 app.UsePathBase("/ui");
 
 // An address under the UI that matches nothing used to come back as an empty 404, which a browser
