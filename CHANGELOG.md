@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.35.1](https://github.com/miracum/vfps/compare/v1.35.0...v1.35.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **ui:** redirect / to /ui/ even without auth ([#487](https://github.com/miracum/vfps/issues/487)) ([92f80e1](https://github.com/miracum/vfps/commit/92f80e1521283944b323f9f9e989757f6f0e77df))
+
+
+### Miscellaneous Chores
+
+* **deps:** update github-actions ([#486](https://github.com/miracum/vfps/issues/486)) ([795428b](https://github.com/miracum/vfps/commit/795428be31f38df9d963184533b73cf83f4cb2fa))
+
 ## [1.35.0](https://github.com/miracum/vfps/compare/v1.34.1...v1.35.0) (2026-12-11)
 
 
