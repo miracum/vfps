@@ -106,7 +106,7 @@ services:
       - "127.0.0.1:9000:9000"
 
   vfps:
-    image: ghcr.io/miracum/vfps:${VFPS_IMAGE_TAG:-v1.35.1} # x-release-please-version
+    image: ghcr.io/miracum/vfps:${VFPS_IMAGE_TAG:-v1.35.2} # x-release-please-version
     restart: unless-stopped
     depends_on:
       postgresql:

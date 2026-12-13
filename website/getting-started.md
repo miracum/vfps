@@ -14,7 +14,7 @@ PostgreSQL database and SeaweedFS as object storage straight from an OCI artifac
 <!-- x-release-please-start-version -->
 
 ```sh
-docker compose -f oci://ghcr.io/miracum/vfps/compose/getting-started:v1.35.1 up
+docker compose -f oci://ghcr.io/miracum/vfps/compose/getting-started:v1.35.2 up
 ```
 
 <!-- x-release-please-end -->

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.2](https://github.com/miracum/vfps/compare/v1.35.1...v1.35.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* include s3 in demo compose ([#489](https://github.com/miracum/vfps/issues/489)) ([77089ba](https://github.com/miracum/vfps/commit/77089bafb83ee53aedb2bbd494b3beb79d02ec1a))
+
 ## [1.35.1](https://github.com/miracum/vfps/compare/v1.35.0...v1.35.1) (2026-12-12)
 
 
