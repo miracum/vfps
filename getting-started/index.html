@@ -1124,15 +1124,15 @@
 <h2 id="run-it">Run it<a class="headerlink" href="#run-it" title="Permanent link">&para;</a></h2>
 <div class="admonition info">
 <p class="admonition-title">Info</p>
-<p>This stack is for trying vfps out, not for keeping data: it uses a well-known database
-password, stores everything in an anonymous volume, and has authentication turned off. See
-<a href="../deployment/production/">Production deployment</a> to run vfps for real.</p>
+<p>This stack is for trying vfps out, not for keeping data: it uses well-known database and
+object storage credentials, stores everything in anonymous volumes, and has authentication
+turned off. See <a href="../deployment/production/">Production deployment</a> to run vfps for real.</p>
 </div>
-<p>With <a href="https://docs.docker.com/compose/install/">Docker Compose</a> 2.34 or later, start vfps and a
-PostgreSQL database straight from an OCI artifact:</p>
+<p>With <a href="https://docs.docker.com/compose/install/">Docker Compose</a> 2.34 or later, start vfps, a
+PostgreSQL database and SeaweedFS as object storage straight from an OCI artifact:</p>
 <!-- x-release-please-start-version -->
 
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>oci://ghcr.io/miracum/vfps/compose/getting-started:v1.35.1<span class="w"> </span>up
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>oci://ghcr.io/miracum/vfps/compose/getting-started:v1.35.2<span class="w"> </span>up
 </span></code></pre></div>
 <!-- x-release-please-end -->
 
@@ -1149,6 +1149,10 @@ PostgreSQL database straight from an OCI artifact:</p>
 pseudonym in the <a href="../admin-ui/">admin UI</a>:</p>
 <p><img alt="View of the test namespace" src="../img/ui/ui-getting-started-light.png#only-light" />
 <img alt="View of the test namespace" src="../img/ui/ui-getting-started-dark.png#only-dark" /></p>
+<p>The stack also creates a <code>demo</code> namespace on startup, with 16-character random hex pseudonyms, to
+pseudonymize into right away. It includes object storage, so <a href="../batches/">CSV batches</a> work too -
+from the admin UI, or with the API example there after replacing the <code>development</code> namespace with
+<code>demo</code>.</p>
 <p>To stop the stack and delete everything it stored:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>-p<span class="w"> </span>vfps-getting-started<span class="w"> </span>down<span class="w"> </span>--volumes
 </span></code></pre></div>
