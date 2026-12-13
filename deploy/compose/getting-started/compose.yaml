@@ -1,11 +1,12 @@
-# The quickest way to try vfps: PostgreSQL and vfps, nothing else, and nothing to clone. CI
-# publishes this file as an OCI artifact next to the image it runs, so it starts with
+# The quickest way to try vfps: PostgreSQL, SeaweedFS as S3-compatible object storage for CSV
+# batches, and vfps, nothing else, and nothing to clone. CI publishes this file as an OCI artifact
+# next to the image it runs, so it starts with
 #
 #   docker compose -f oci://ghcr.io/miracum/vfps/compose/getting-started:<version> up
 #
-# Not a deployment. The database password is a well-known default, the data lives in an anonymous
-# volume, and authentication is off - anyone who can reach the ports can create and read every
-# pseudonym, which is why both are bound to 127.0.0.1.
+# Not a deployment. The database and object storage credentials are well-known defaults, the data
+# lives in anonymous volumes, and authentication is off - anyone who can reach the ports can create
+# and read every pseudonym, which is why all of them are bound to 127.0.0.1.
 #
 # The artifact holds this file and nothing else, so it has to stay self-contained: no bind mounts
 # (Compose publishes the mount declaration, not the file behind it) and no build section. Image
@@ -51,12 +52,70 @@ services:
       retries: 30
       start_period: 5s
 
+  # Batch files never pass through vfps: it hands out presigned URLs, and the browser or API client
+  # uploads and downloads straight to and from S3. A presigned URL's signature covers its Host, so
+  # vfps has to sign with an S3 address that means the same thing inside its container as on the
+  # user's machine. That's why vfps runs in this service's network namespace (see network_mode
+  # below): there http://localhost:9000 reaches SeaweedFS, just as it does on the host through the
+  # published port. It's also why the S3 port is the same inside and out - publishing it under any
+  # other host port would break every presigned URL. vfps's own ports are published here too,
+  # since a service in another's network namespace can't publish any of its own.
+  seaweedfs:
+    image: docker.io/chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    restart: unless-stopped
+    command:
+      - mini
+      - -dir=/data
+      - -s3.port=9000
+      - -master.telemetry=false
+      - -webdav=false
+      - -admin.ui=false
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+    environment:
+      # the S3 admin identity vfps signs with
+      AWS_ACCESS_KEY_ID: vfps
+      # kics-scan ignore-line
+      AWS_SECRET_ACCESS_KEY: vfps-seaweedfs-secret
+      # created on startup if it doesn't exist yet
+      S3_BUCKET: vfps-batches
+    healthcheck:
+      # the S3 /healthz endpoint is ready before the bucket is created, so check the bucket instead
+      test:
+        - CMD-SHELL
+        - curl -sf -o /dev/null -I --aws-sigv4 "aws:amz:us-east-1:s3" --user "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" "http://localhost:9000/$$S3_BUCKET" # gitleaks:allow
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+        reservations:
+          memory: 512m
+    security_opt:
+      - "no-new-privileges:true"
+    privileged: false
+    ports:
+      # vfps: REST API, admin UI and gRPC over HTTP/1.1, HTTP/2 and HTTP/3
+      - "127.0.0.1:8080:8080"
+      # vfps: HTTP/2-only for plaintext gRPC
+      - "127.0.0.1:8081:8081"
+      # S3 API - the same port on both sides, see above
+      - "127.0.0.1:9000:9000"
+
   vfps:
     image: ghcr.io/miracum/vfps:${VFPS_IMAGE_TAG:-v1.35.1} # x-release-please-version
     restart: unless-stopped
     depends_on:
       postgresql:
         condition: service_healthy
+      # vfps applies the bucket's CORS and lifecycle rules on startup
+      seaweedfs:
+        condition: service_healthy
+    # shares seaweedfs's network namespace, and with it its published ports - see seaweedfs above
+    network_mode: service:seaweedfs
     # more headroom than compose.yaml's 128m at the repository root: someone trying vfps out is
     # likely to spend their time in the admin UI, which needs more than the API does - see
     # compose.test.yaml for the measurements
@@ -81,8 +140,18 @@ services:
       PGUSER: postgres
       # kics-scan ignore-line
       PGPASSWORD: postgres
-    ports:
-      # REST API, admin UI and gRPC over HTTP/1.1, HTTP/2 and HTTP/3
-      - "127.0.0.1:8080:8080"
-      # HTTP/2-only for plaintext gRPC
-      - "127.0.0.1:8081:8081"
+      # a namespace to pseudonymize into right away, created on startup unless it already exists
+      Init__v1__Namespaces__0__Name: demo
+      Init__v1__Namespaces__0__Description: "A demo namespace for trying out vfps"
+      Init__v1__Namespaces__0__PseudonymGenerationMethod: FullRandomHexEncoded
+      Init__v1__Namespaces__0__PseudonymLength: "16"
+      S3__IsEnabled: "true"
+      # localhost is seaweedfs here, sharing its network namespace, and on the host too
+      S3__ServiceUrl: "http://localhost:9000"
+      S3__AccessKey: vfps
+      # kics-scan ignore-line
+      S3__SecretKey: vfps-seaweedfs-secret
+      S3__Bucket: vfps-batches
+      # the admin UI uploads from the browser, which may have opened it under either name
+      S3__AllowedOrigins__0: "http://localhost:8080"
+      S3__AllowedOrigins__1: "http://127.0.0.1:8080"

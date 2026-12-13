@@ -14,8 +14,8 @@ Supports horizontal service replication for highly-available deployments.
 ## Run it
 
 > **Warning**
-> This stack is for trying vfps out, not for keeping data: it uses a well-known database password,
-> stores everything in an anonymous volume, and has authentication turned off. See
+> This stack is for trying vfps out, not for keeping data: it uses well-known database and object
+> storage credentials, stores everything in anonymous volumes, and has authentication turned off. See
 > [Production deployment](https://miracum.github.io/vfps/deployment/production/) to run vfps for real.
 
 With Docker Compose 2.34 or later, and without cloning this repository:
