@@ -523,6 +523,60 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"originalValue": "to be pseudonymized"}'
 
+      # Into the demo namespace the stack creates on startup, so this checks that exists too. The
+      # presigned URLs point at object storage as vfps sees it, so following them from the runner
+      # proves the stack's S3 address works from outside the containers - the part most likely to
+      # break.
+      - name: Pseudonymize a CSV file through a batch
+        run: |
+          VFPS=http://127.0.0.1:8080
+          printf 'patient_id,age\nP-001,42\nP-002,57\n' > patients.csv
+
+          curl --fail-with-body -sS -X POST "$VFPS/v1/batches" \
+            -H "Content-Type: application/json" \
+            -d '{"originalFileName": "patients.csv", "transform": {"direction": "BATCH_TRANSFORM_DIRECTION_PSEUDONYMIZE", "columnMappings": [{"sourceColumn": "patient_id", "namespace": "demo"}]}}' \
+            > batch.json
+          BATCH_ID=$(jq -r .batch.id batch.json)
+
+          curl --fail-with-body -sS -X PUT "$(jq -r .upload.uri batch.json)" \
+            -H "Content-Type: $(jq -r '.upload.headers["Content-Type"]' batch.json)" \
+            --data-binary @patients.csv
+
+          for _ in $(seq 60); do
+            curl --fail-with-body -sS "$VFPS/v1/batches/$BATCH_ID" > batch.json
+            STATE=$(jq -r .batch.state batch.json)
+            case "$STATE" in
+              BATCH_STATE_AWAITING_UPLOAD | BATCH_STATE_QUEUED | BATCH_STATE_RUNNING) sleep 2 ;;
+              *) break ;;
+            esac
+          done
+          if [ "$STATE" != BATCH_STATE_COMPLETED ]; then
+            echo "::error::batch ended in $STATE"
+            jq . batch.json
+            exit 1
+          fi
+
+          curl --fail-with-body -sS "$(jq -r .download.uri batch.json)" -o patients-pseudonymized.csv
+          cat patients-pseudonymized.csv
+          # same header and row count as the input, and none of the original identifiers - the
+          # output has CRLF line endings, as RFC 4180 has it
+          [ "$(wc -l < patients-pseudonymized.csv)" -eq 3 ]
+          head -n 1 patients-pseudonymized.csv | tr -d '\r' | grep -qx 'patient_id,age'
+          if grep -q 'P-00' patients-pseudonymized.csv; then
+            echo "::error::output still contains original identifiers"
+            exit 1
+          fi
+
+      # the admin UI uploads from the browser, so object storage has to allow its origin
+      - name: Check the bucket's CORS rule allows the admin UI's origin
+        run: |
+          curl -sS -o /dev/null -D headers.txt -X OPTIONS "$(jq -r .download.uri batch.json)" \
+            -H "Origin: http://localhost:8080" \
+            -H "Access-Control-Request-Method: PUT" \
+            -H "Access-Control-Request-Headers: content-type"
+          cat headers.txt
+          grep -qi '^access-control-allow-origin: http://localhost:8080' headers.txt
+
       - name: Print compose logs and stop the stack
         if: always()
         run: |

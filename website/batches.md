@@ -11,8 +11,9 @@ storage.
 
 A batch's input and output bytes never pass through the vfps process itself: the admin UI, or an
 API client, uploads directly to a presigned S3 PUT URL and downloads directly from a presigned S3
-GET URL, and a Hangfire background job streams the file S3-to-S3. See `compose.yaml`'s `s3` profile
-for a local SeaweedFS setup usable for manual testing.
+GET URL, and a Hangfire background job streams the file S3-to-S3. The
+[getting started](getting-started.md) stack comes with object storage, so batches work there out of
+the box; `compose.yaml` at the repository root has a SeaweedFS service for development.
 
 A batch transforming a file runs in one of two directions: **Pseudonymize** (replace original values with their pseudonym - requires write access to every namespace used) or **De-pseudonymize** (replace pseudonym values with their original value - requires reverse-lookup access, since this reveals data). A pseudonym with no match in its namespace during de-pseudonymization is left unchanged in the output rather than failing the batch.
 

@@ -4,12 +4,12 @@
 
 !!! info
 
-    This stack is for trying vfps out, not for keeping data: it uses a well-known database
-    password, stores everything in an anonymous volume, and has authentication turned off. See
-    [Production deployment](deployment/production.md) to run vfps for real.
+    This stack is for trying vfps out, not for keeping data: it uses well-known database and
+    object storage credentials, stores everything in anonymous volumes, and has authentication
+    turned off. See [Production deployment](deployment/production.md) to run vfps for real.
 
-With [Docker Compose](https://docs.docker.com/compose/install/) 2.34 or later, start vfps and a
-PostgreSQL database straight from an OCI artifact:
+With [Docker Compose](https://docs.docker.com/compose/install/) 2.34 or later, start vfps, a
+PostgreSQL database and SeaweedFS as object storage straight from an OCI artifact:
 
 <!-- x-release-please-start-version -->
 
@@ -36,6 +36,11 @@ pseudonym in the [admin UI](admin-ui.md):
 
 ![View of the test namespace](img/ui/ui-getting-started-light.png#only-light)
 ![View of the test namespace](img/ui/ui-getting-started-dark.png#only-dark)
+
+The stack also creates a `demo` namespace on startup, with 16-character random hex pseudonyms, to
+pseudonymize into right away. It includes object storage, so [CSV batches](batches.md) work too -
+from the admin UI, or with the API example there after replacing the `development` namespace with
+`demo`.
 
 To stop the stack and delete everything it stored:
 
